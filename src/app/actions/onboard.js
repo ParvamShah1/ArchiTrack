@@ -1,0 +1,172 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
+import { setTenantCookie } from '@/lib/tenant'
+import { redirect } from 'next/navigation'
+import {
+  PLYWOOD_MEASUREMENTS, PLYWOOD_THICKNESS,
+  BOARD_MEASUREMENTS, BOARD_THICKNESS,
+  MDF_COLORS, MDF_THICKNESS,
+  FLEXI_TYPES, FLEXI_THICKNESS
+} from '@/lib/constants'
+
+export async function createTenantAndOnboard(formData) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { error: 'Not authenticated' }
+  }
+
+  const serviceClient = createServiceClient()
+
+  const name = formData.get('name')
+  const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+  const suffix = Math.random().toString(36).substring(2, 7)
+  const slug = `${baseSlug}-${suffix}`
+
+  // Upload logo if provided
+  let logoUrl = null
+  const logoFile = formData.get('logo')
+  if (logoFile && logoFile.size > 0) {
+    const ext = logoFile.name.split('.').pop().toLowerCase()
+    const filePath = `${slug}-${Date.now()}.${ext}`
+
+    const { data: uploadData, error: uploadError } = await serviceClient
+      .storage
+      .from('logos')
+      .upload(filePath, logoFile, {
+        cacheControl: '3600',
+        upsert: false,
+      })
+
+    if (uploadError) {
+      console.error('Logo upload error:', uploadError)
+    } else {
+      const { data: urlData } = serviceClient
+        .storage
+        .from('logos')
+        .getPublicUrl(uploadData.path)
+
+      logoUrl = urlData.publicUrl
+    }
+  }
+
+  // Create tenant
+  const { data: tenant, error: tenantError } = await serviceClient
+    .from('tenants')
+    .insert([{
+      name,
+      slug,
+      business_name: formData.get('business_name') || name,
+      address: formData.get('address') || null,
+      phone: formData.get('phone') || null,
+      email: formData.get('email') || user.email,
+      gstin: formData.get('gstin') || null,
+      tagline: formData.get('tagline') || null,
+      brand_color: formData.get('brand_color') || '#B01C1E',
+      logo_url: logoUrl,
+    }])
+    .select()
+    .single()
+
+  if (tenantError) {
+    return { error: tenantError.message }
+  }
+
+  // Create tenant member (owner)
+  const { error: memberError } = await serviceClient
+    .from('tenant_members')
+    .insert([{
+      tenant_id: tenant.id,
+      user_id: user.id,
+      email: user.email,
+      role: 'owner',
+    }])
+
+  if (memberError) {
+    return { error: memberError.message }
+  }
+
+  // Create default product config
+  const productConfigs = [
+    {
+      tenant_id: tenant.id,
+      product_type: 'Plywood',
+      measurements: PLYWOOD_MEASUREMENTS,
+      thicknesses: PLYWOOD_THICKNESS,
+      grades: [],
+    },
+    {
+      tenant_id: tenant.id,
+      product_type: 'Board',
+      measurements: BOARD_MEASUREMENTS,
+      thicknesses: BOARD_THICKNESS,
+      grades: [],
+    },
+    {
+      tenant_id: tenant.id,
+      product_type: 'MDF',
+      measurements: [],
+      thicknesses: MDF_THICKNESS,
+      grades: MDF_COLORS,
+    },
+    {
+      tenant_id: tenant.id,
+      product_type: 'Flexi',
+      measurements: [],
+      thicknesses: FLEXI_THICKNESS,
+      grades: FLEXI_TYPES,
+    },
+  ]
+
+  const { error: configError } = await serviceClient
+    .from('product_config')
+    .insert(productConfigs)
+
+  if (configError) {
+    console.error('Error creating product config:', configError)
+  }
+
+  // Initialize MDF + Flexi inventory
+  const mdfConfig = { grades: MDF_COLORS, thicknesses: MDF_THICKNESS }
+  const flexiConfig = { grades: FLEXI_TYPES, thicknesses: FLEXI_THICKNESS }
+
+  const combinations = []
+
+  for (const color of mdfConfig.grades) {
+    for (const thickness of mdfConfig.thicknesses) {
+      combinations.push({
+        tenant_id: tenant.id,
+        product_type: 'MDF',
+        company_id: null,
+        grade: color,
+        measurement: null,
+        thickness,
+        quantity: 0,
+      })
+    }
+  }
+
+  for (const type of flexiConfig.grades) {
+    for (const thickness of flexiConfig.thicknesses) {
+      combinations.push({
+        tenant_id: tenant.id,
+        product_type: 'Flexi',
+        company_id: null,
+        grade: type,
+        measurement: null,
+        thickness,
+        quantity: 0,
+      })
+    }
+  }
+
+  if (combinations.length > 0) {
+    await serviceClient.from('inventory').insert(combinations)
+  }
+
+  await setTenantCookie(tenant.id)
+  redirect('/dashboard')
+}

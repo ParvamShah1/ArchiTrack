@@ -1,0 +1,131 @@
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse } from 'next/server'
+
+function isExemptRoute(pathname) {
+  return pathname.startsWith('/login') ||
+    pathname.startsWith('/onboard') ||
+    pathname.startsWith('/select-tenant')
+}
+
+export async function middleware(request) {
+  let response = NextResponse.next({
+    request: {
+      headers: request.headers,
+    },
+  })
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          )
+          response = NextResponse.next({
+            request,
+          })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          )
+        },
+      },
+    }
+  )
+
+  const pathname = request.nextUrl.pathname
+
+  // Public routes that don't need auth
+  if (pathname === '/') {
+    return response
+  }
+
+  // No Supabase auth cookie at all → definitely not logged in
+  const hasAuthCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
+  if (!hasAuthCookie && !pathname.startsWith('/login')) {
+    // Clear stale tenant cookie too
+    const res = NextResponse.redirect(new URL('/login', request.url))
+    res.cookies.delete('x-tenant-id')
+    return res
+  }
+
+  // Auth check (always needed to validate session)
+  const { data: { user } } = await supabase.auth.getUser()
+
+  // Unauthenticated → login
+  if (!user && !pathname.startsWith('/login')) {
+    const res = NextResponse.redirect(new URL('/login', request.url))
+    res.cookies.delete('x-tenant-id')
+    return res
+  }
+
+  // Authenticated on login → dashboard
+  if (user && pathname.startsWith('/login')) {
+    return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
+
+  // Exempt routes — no tenant resolution needed
+  if (!user || isExemptRoute(pathname)) {
+    return response
+  }
+
+  // Check tenant cookie
+  const tenantId = request.cookies.get('x-tenant-id')?.value
+
+  if (tenantId) {
+    // Validate this tenant actually belongs to this user
+    const { data: membership } = await supabase
+      .from('tenant_members')
+      .select('tenant_id')
+      .eq('user_id', user.id)
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
+
+    if (membership) {
+      // Valid — proceed
+      return response
+    }
+
+    // Invalid cookie (belongs to another user) — clear it and re-resolve
+    response.cookies.delete('x-tenant-id')
+  }
+
+  // No valid tenant cookie — resolve from memberships
+  const { data: memberships, error: membershipError } = await supabase
+    .from('tenant_members')
+    .select('tenant_id')
+    .eq('user_id', user.id)
+
+  if (membershipError) {
+    console.error('Middleware: tenant_members query failed:', membershipError.message)
+    return response
+  }
+
+  const count = memberships?.length || 0
+
+  if (count === 0) {
+    return NextResponse.redirect(new URL('/onboard', request.url))
+  }
+
+  if (count === 1) {
+    const redirectResponse = NextResponse.redirect(new URL(pathname, request.url))
+    redirectResponse.cookies.set('x-tenant-id', memberships[0].tenant_id, {
+      path: '/',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 365,
+    })
+    return redirectResponse
+  }
+
+  return NextResponse.redirect(new URL('/select-tenant', request.url))
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+}

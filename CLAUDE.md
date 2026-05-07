@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+SwatikPly — a **multi-tenant SaaS** store management system for plywood/board retail businesses. Tracks inventory (Plywood, Board, MDF, Flexi), customers, challans (delivery notes), payments, and sales reports. Each business (tenant) gets isolated data, customizable branding, and per-tenant product configuration.
+
+## Commands
+
+- `npm run dev` — start dev server (Next.js 16, port 3000)
+- `npm run build` — production build
+- `npm run lint` — ESLint
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router) with React 19, JavaScript (no TypeScript)
+- **Database**: Supabase (PostgreSQL with RLS) — multi-tenant via `tenant_id` column on every table
+- **Styling**: Tailwind CSS 3 + Radix UI primitives (brand colors via CSS custom properties)
+- **Forms**: react-hook-form + zod validation
+- **Icons**: lucide-react
+- **PDF**: jspdf + html2canvas (for challan printing)
+
+## Architecture
+
+### Multi-Tenancy
+- Every business table has a `tenant_id UUID NOT NULL` column
+- RLS policies use `get_user_tenant_ids()` function to isolate data per tenant
+- Active tenant stored in `x-tenant-id` httpOnly cookie, managed by middleware
+- Tenant context: `src/lib/tenant.js` provides `getTenantId()`, `getTenant()`, `setTenantCookie()`
+- Branding (name, logo, color, GSTIN) is per-tenant and stored in `tenants` table
+
+### Supabase Clients (src/lib/supabase/)
+Three Supabase client factories — use the right one:
+- `server.js` → `createClient()` — for Server Components and Server Actions (cookie-based auth)
+- `client.js` → `createClient()` — for Client Components (browser auth)
+- `service.js` → `createServiceClient()` — bypasses RLS using service_role key, **server-side only**
+
+### Server Actions (src/app/actions/)
+All data mutations and queries go through Server Actions (`'use server'`). Each domain has its own file: `auth.js`, `inventory.js`, `challans.js`, `customers.js`, `payments.js`, `companies.js`, `sites.js`, `laminates.js`, `reports.js`, `tenant.js`, `onboard.js`. **Every action that touches business data must call `getTenantId()` and scope queries with `.eq('tenant_id', tenantId)`.** Actions use `revalidatePath()` after mutations.
+
+### Auth & Roles
+- Middleware (`src/middleware.js`) protects all routes and handles tenant resolution:
+  - No tenant cookie + 0 tenants → redirect to `/onboard`
+  - No tenant cookie + 1 tenant → auto-set cookie
+  - No tenant cookie + multiple tenants → redirect to `/select-tenant`
+- Role system via `tenant_members` table: `owner`, `manager`, `staff`, `viewer`
+- `owner` has same permissions as `manager` but cannot be removed
+- Dashboard sales reports are manager/owner-only
+
+### Route Structure
+All app routes are under `src/app/`:
+- `/login` — auth page (generic branding)
+- `/onboard` — new business setup form
+- `/select-tenant` — tenant picker (for users with multiple businesses)
+- `/dashboard` — main dashboard (sales reports for managers)
+- `/dashboard/inventory` — inventory management with sub-routes per product type
+- `/dashboard/inventory/companies` — plywood company management
+- `/dashboard/challans` — delivery challans (create, view, print with dynamic tenant branding)
+- `/dashboard/customers` — customer management with payment tracking
+- `/dashboard/sites` — site/project management with laminate tracking
+
+### Database Schema
+SQL migrations live in `database/`. Core tables (all with `tenant_id`):
+- `tenants` — business info, branding, GSTIN
+- `tenant_members` — user↔tenant mapping with roles
+- `product_config` — per-tenant measurement/thickness/grade options
+- `companies`, `inventory`, `customers`, `challans`, `challan_items`, `payments`, `sites`, `laminate_entries`
+
+All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe).
+
+### Product Types & Constants
+Default measurements, thicknesses, and grades are in `src/lib/constants.js` (used as fallback). Per-tenant config is stored in `product_config` table and read by `inventory-generator.js`. Product types: Plywood (has company_id), Board (has company_id), MDF (has color via grade field), Flexi (has type via grade field).
+
+## Key Patterns
+
+- Pages are Server Components that fetch data; interactive parts are Client Components
+- Inventory items use upsert logic — creating a duplicate item adds to existing quantity
+- Path alias `@/` maps to `src/` (configured in jsconfig.json)
+- Brand colors use CSS custom properties (`--color-brand`) set dynamically from tenant data in dashboard layout
+- Tenant branding flows: layout.js reads tenant → sets CSS vars + passes props to navbar/components

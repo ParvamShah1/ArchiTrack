@@ -1,0 +1,46 @@
+import { getProductConfigs } from '@/app/actions/product-config'
+import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
+import { redirect } from 'next/navigation'
+import ProductConfigEditor from './product-config-editor'
+import BusinessInfoDisplay from './business-info-display'
+
+export default async function SettingsPage() {
+  const role = await getUserRole()
+
+  if (role !== 'owner' && role !== 'manager') {
+    redirect('/dashboard')
+  }
+
+  const [configs, tenant] = await Promise.all([
+    getProductConfigs(),
+    getTenant(),
+  ])
+
+  return (
+    <div>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight text-brand">Settings</h1>
+        <p className="text-neutral-600 mt-1">Manage your business configuration</p>
+      </div>
+
+      {/* Business Info */}
+      <BusinessInfoDisplay tenant={tenant} />
+
+      {/* Product Configuration */}
+      <div className="mt-8">
+        <h2 className="text-xl font-bold mb-4">Product Configuration</h2>
+        <p className="text-neutral-600 text-sm mb-6">
+          Customize measurements, thicknesses, and grades for each product type.
+          New companies created will use these values to auto-generate inventory.
+        </p>
+
+        <div className="space-y-6">
+          {configs.map((config) => (
+            <ProductConfigEditor key={config.id} config={config} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
