@@ -34,10 +34,10 @@ SwatikPly — a **multi-tenant SaaS** store management system for plywood/board 
 Three Supabase client factories — use the right one:
 - `server.js` → `createClient()` — for Server Components and Server Actions (cookie-based auth)
 - `client.js` → `createClient()` — for Client Components (browser auth)
-- `service.js` → `createServiceClient()` — bypasses RLS using service_role key, **server-side only**
+- `service.js` → `createServiceClient()` — bypasses RLS using service_role key, **server-side only**, used primarily in `onboard.js` for initial tenant/member creation before RLS context exists
 
 ### Server Actions (src/app/actions/)
-All data mutations and queries go through Server Actions (`'use server'`). Each domain has its own file: `auth.js`, `inventory.js`, `challans.js`, `customers.js`, `payments.js`, `companies.js`, `sites.js`, `laminates.js`, `reports.js`, `tenant.js`, `onboard.js`. **Every action that touches business data must call `getTenantId()` and scope queries with `.eq('tenant_id', tenantId)`.** Actions use `revalidatePath()` after mutations.
+All data mutations and queries go through Server Actions (`'use server'`). Each domain has its own file: `auth.js`, `inventory.js`, `challans.js`, `customers.js`, `payments.js`, `companies.js`, `sites.js`, `laminates.js`, `reports.js`, `tenant.js`, `onboard.js`, `product-config.js`, `inventory-generator.js`. **Every action that touches business data must call `getTenantId()` and scope queries with `.eq('tenant_id', tenantId)`.** Actions use `revalidatePath()` after mutations. Error convention: actions return `{ error: string }` on failure or `{ success: true, data: ... }` on success.
 
 ### Auth & Roles
 - Middleware (`src/middleware.js`) protects all routes and handles tenant resolution:
@@ -54,11 +54,14 @@ All app routes are under `src/app/`:
 - `/onboard` — new business setup form
 - `/select-tenant` — tenant picker (for users with multiple businesses)
 - `/dashboard` — main dashboard (sales reports for managers)
-- `/dashboard/inventory` — inventory management with sub-routes per product type
+- `/dashboard/inventory` — inventory management with sub-routes per product type (plywood, board, mdf, flexi)
 - `/dashboard/inventory/companies` — plywood company management
+- `/dashboard/inventory/board-companies` — board company management
 - `/dashboard/challans` — delivery challans (create, view, print with dynamic tenant branding)
 - `/dashboard/customers` — customer management with payment tracking
+- `/dashboard/customers/[id]/payments` — per-customer payment history (manager/owner only)
 - `/dashboard/sites` — site/project management with laminate tracking
+- `/dashboard/settings` — business info and product config editor
 
 ### Database Schema
 SQL migrations live in `database/`. Core tables (all with `tenant_id`):
@@ -79,3 +82,7 @@ Default measurements, thicknesses, and grades are in `src/lib/constants.js` (use
 - Path alias `@/` maps to `src/` (configured in jsconfig.json)
 - Brand colors use CSS custom properties (`--color-brand`) set dynamically from tenant data in dashboard layout
 - Tenant branding flows: layout.js reads tenant → sets CSS vars + passes props to navbar/components
+- Role checks: `getUserRole()` returns role string; manager-level access = `role === 'manager' || role === 'owner'`
+- No test suite is configured — no Jest, Vitest, or Cypress setup exists
+- Utility functions in `src/lib/utils.js`: `cn()` (Tailwind class merge), `formatDate()` (DD-MMM-YYYY), `formatPhone()` (XXXXX XXXXX)
+- Custom hook: `src/lib/hooks/useDebounce.js` — debounce for search inputs

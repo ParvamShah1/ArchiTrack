@@ -14,6 +14,7 @@ export default function Navbar({ tenantName = 'SwatikPly', logoUrl }) {
     { href: '/dashboard/customers', label: 'Customers' },
     { href: '/dashboard/sites', label: 'Site Details' },
     { href: '/dashboard/inventory', label: 'Inventory' },
+    { href: '/dashboard/code-to-code', label: 'Code to Code' },
     { href: '/dashboard/challans', label: 'Challans' },
     { href: '/dashboard/settings', label: 'Settings' }
   ]

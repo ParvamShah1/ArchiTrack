@@ -4,8 +4,10 @@ import { updateStock } from '@/app/actions/inventory'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 
 export default function StockUpdateModal({ item, onClose }) {
+  useEscapeKey(onClose)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [type, setType] = useState('addition')
   const router = useRouter()

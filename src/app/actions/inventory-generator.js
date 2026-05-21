@@ -15,7 +15,7 @@ import {
 } from '@/lib/constants'
 
 // Get product config for a tenant, falling back to hardcoded constants
-async function getProductConfig(supabase, tenantId, productType) {
+async function getProductConfigForType(supabase, tenantId, productType) {
   const { data } = await supabase
     .from('product_config')
     .select('measurements, thicknesses, grades')
@@ -25,7 +25,7 @@ async function getProductConfig(supabase, tenantId, productType) {
 
   if (data) return data
 
-  // Fallback to constants
+  // Fallback to constants for default types
   switch (productType) {
     case 'Plywood':
       return { measurements: PLYWOOD_MEASUREMENTS, thicknesses: PLYWOOD_THICKNESS, grades: [] }
@@ -40,26 +40,42 @@ async function getProductConfig(supabase, tenantId, productType) {
   }
 }
 
-// Generate all plywood inventory combinations for a company
-export async function generateInventoryForCompany(companyId, tenantId = null) {
+// Generic: generate all inventory combinations for a company of any product type
+export async function generateInventoryForCompany(companyId, productType, tenantId = null) {
   const supabase = await createClient()
   if (!tenantId) tenantId = await getTenantId()
 
-  const config = await getProductConfig(supabase, tenantId, 'Plywood')
+  const config = await getProductConfigForType(supabase, tenantId, productType)
   const combinations = []
 
-  for (const measurement of config.measurements) {
-    for (const thickness of config.thicknesses) {
-      combinations.push({
-        tenant_id: tenantId,
-        product_type: 'Plywood',
-        company_id: companyId,
-        grade: null,
-        measurement,
-        thickness,
-        quantity: 0,
-        notes: null
-      })
+  const hasMeasurements = config.measurements && config.measurements.length > 0
+  const hasGrades = config.grades && config.grades.length > 0
+  const hasThicknesses = config.thicknesses && config.thicknesses.length > 0
+
+  // Use [null] as placeholder when a dimension is empty so we still get combos
+  const measurementList = hasMeasurements ? config.measurements : [null]
+  const gradeList = hasGrades ? config.grades : [null]
+  const thicknessList = hasThicknesses ? config.thicknesses : [null]
+
+  // Need at least one configured dimension
+  if (!hasMeasurements && !hasGrades && !hasThicknesses) {
+    return { success: true, count: 0 }
+  }
+
+  for (const measurement of measurementList) {
+    for (const grade of gradeList) {
+      for (const thickness of thicknessList) {
+        combinations.push({
+          tenant_id: tenantId,
+          product_type: productType,
+          company_id: companyId,
+          grade,
+          measurement,
+          thickness,
+          quantity: 0,
+          notes: null
+        })
+      }
     }
   }
 
@@ -79,108 +95,11 @@ export async function generateInventoryForCompany(companyId, tenantId = null) {
   return { success: true, count: data?.length || 0 }
 }
 
-// Generate all board inventory combinations for a company
-export async function generateInventoryForBoardCompany(companyId, tenantId = null) {
-  const supabase = await createClient()
-  if (!tenantId) tenantId = await getTenantId()
-
-  const config = await getProductConfig(supabase, tenantId, 'Board')
-  const combinations = []
-
-  for (const measurement of config.measurements) {
-    for (const thickness of config.thicknesses) {
-      combinations.push({
-        tenant_id: tenantId,
-        product_type: 'Board',
-        company_id: companyId,
-        grade: null,
-        measurement,
-        thickness,
-        quantity: 0,
-        notes: null
-      })
-    }
-  }
-
-  if (combinations.length === 0) return { success: true, count: 0 }
-
-  const { data, error } = await supabase
-    .from('inventory')
-    .insert(combinations)
-    .select()
-
-  if (error) {
-    console.error('Error generating board inventory for company:', error)
-    return { error: error.message }
-  }
-
-  revalidatePath('/dashboard/inventory')
-  return { success: true, count: data?.length || 0 }
-}
-
-// Generate all MDF/Flexi combinations (one-time setup)
-export async function generateAllNonPlywoodInventory(tenantId = null) {
-  const supabase = await createClient()
-  if (!tenantId) tenantId = await getTenantId()
-
-  const combinations = []
-
-  // MDF combinations
-  const mdfConfig = await getProductConfig(supabase, tenantId, 'MDF')
-  for (const color of mdfConfig.grades) {
-    for (const thickness of mdfConfig.thicknesses) {
-      combinations.push({
-        tenant_id: tenantId,
-        product_type: 'MDF',
-        company_id: null,
-        grade: color,
-        measurement: null,
-        thickness,
-        quantity: 0,
-        notes: null
-      })
-    }
-  }
-
-  // Flexi combinations
-  const flexiConfig = await getProductConfig(supabase, tenantId, 'Flexi')
-  for (const type of flexiConfig.grades) {
-    for (const thickness of flexiConfig.thicknesses) {
-      combinations.push({
-        tenant_id: tenantId,
-        product_type: 'Flexi',
-        company_id: null,
-        grade: type,
-        measurement: null,
-        thickness,
-        quantity: 0,
-        notes: null
-      })
-    }
-  }
-
-  if (combinations.length === 0) return { success: true, count: 0 }
-
-  const { data, error } = await supabase
-    .from('inventory')
-    .insert(combinations)
-    .select()
-
-  if (error) {
-    console.error('Error generating non-plywood inventory:', error)
-    return { error: error.message }
-  }
-
-  revalidatePath('/dashboard/inventory')
-  return { success: true, count: data?.length || 0 }
-}
-
 // Initialize inventory system (call once per tenant)
 export async function initializeInventory(tenantId = null) {
   const supabase = await createClient()
   if (!tenantId) tenantId = await getTenantId()
 
-  // Get all companies for this tenant
   const { data: companies, error: companiesError } = await supabase
     .from('companies')
     .select('id, name, product_type')
@@ -193,28 +112,15 @@ export async function initializeInventory(tenantId = null) {
 
   let totalCreated = 0
 
-  // Generate inventory for each company
   if (companies && companies.length > 0) {
     for (const company of companies) {
-      let result
-      if (company.product_type === 'Board') {
-        result = await generateInventoryForBoardCompany(company.id, tenantId)
-      } else {
-        result = await generateInventoryForCompany(company.id, tenantId)
-      }
+      const result = await generateInventoryForCompany(company.id, company.product_type, tenantId)
       if (result.error) {
         return { error: `Failed for company ${company.name}: ${result.error}` }
       }
       totalCreated += result.count || 0
     }
   }
-
-  // Generate MDF and Flexi inventory
-  const nonPlywoodResult = await generateAllNonPlywoodInventory(tenantId)
-  if (nonPlywoodResult.error) {
-    return { error: 'Failed to generate MDF/Flexi: ' + nonPlywoodResult.error }
-  }
-  totalCreated += nonPlywoodResult.count || 0
 
   return { success: true, totalCreated }
 }

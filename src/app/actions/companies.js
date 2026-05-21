@@ -53,71 +53,43 @@ export async function createCompany(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const productType = formData.get('product_type') || 'Plywood'
-
-  const companyData = {
-    tenant_id: tenantId,
-    name: formData.get('name'),
-    product_type: productType,
-  }
+  const productType = formData.get('product_type')
+  const slug = formData.get('slug')
 
   const { data, error } = await supabase
     .from('companies')
-    .insert([companyData])
+    .insert([{
+      tenant_id: tenantId,
+      name: formData.get('name'),
+      product_type: productType,
+    }])
     .select()
     .single()
 
-  if (error) {
-    return { error: error.message }
-  }
+  if (error) return { error: error.message }
 
-  // Auto-generate all inventory combinations for this company
-  if (productType === 'Plywood') {
-    const { generateInventoryForCompany } = await import('./inventory-generator')
-    await generateInventoryForCompany(data.id, tenantId)
-  } else if (productType === 'Board') {
-    const { generateInventoryForBoardCompany } = await import('./inventory-generator')
-    await generateInventoryForBoardCompany(data.id, tenantId)
-  }
+  // Auto-generate inventory combinations for this company
+  const { generateInventoryForCompany } = await import('./inventory-generator')
+  await generateInventoryForCompany(data.id, productType, tenantId)
 
   revalidatePath('/dashboard/inventory')
-
-  if (productType === 'Board') {
-    redirect('/dashboard/inventory/board-companies')
-  }
-  redirect('/dashboard/inventory/companies')
+  redirect(`/dashboard/inventory/${slug}/companies`)
 }
 
 // Update company
 export async function updateCompany(id, formData) {
   const supabase = await createClient()
-
-  const companyData = {
-    name: formData.get('name'),
-  }
+  const slug = formData.get('slug')
 
   const { error } = await supabase
     .from('companies')
-    .update(companyData)
+    .update({ name: formData.get('name') })
     .eq('id', id)
 
-  if (error) {
-    return { error: error.message }
-  }
-
-  // Get the company to know its product_type for redirect
-  const { data: company } = await supabase
-    .from('companies')
-    .select('product_type')
-    .eq('id', id)
-    .single()
+  if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
-
-  if (company?.product_type === 'Board') {
-    redirect('/dashboard/inventory/board-companies')
-  }
-  redirect('/dashboard/inventory/companies')
+  redirect(`/dashboard/inventory/${slug}/companies`)
 }
 
 // Delete company
@@ -129,9 +101,7 @@ export async function deleteCompany(id) {
     .delete()
     .eq('id', id)
 
-  if (error) {
-    return { error: error.message }
-  }
+  if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
   return { success: true }

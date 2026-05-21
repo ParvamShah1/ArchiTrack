@@ -6,8 +6,12 @@ import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
 import './print-styles.css'
 
-export default async function ChallanViewPage({ params }) {
+export default async function ChallanViewPage({ params, searchParams }) {
   const { id } = await params
+  const resolvedSearchParams = await searchParams
+  const fromUrl = resolvedSearchParams?.from || '/dashboard/challans'
+  const backLabel = fromUrl.includes('/payments') ? 'Back to Payments' : 'Back to Challans'
+
   const [challan, tenant] = await Promise.all([
     getChallan(id),
     getTenant(),
@@ -21,11 +25,11 @@ export default async function ChallanViewPage({ params }) {
     <div>
       <div className="mb-8 print:hidden">
         <Link
-          href="/dashboard/challans"
+          href={fromUrl}
           className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
         >
           <ArrowLeft size={20} />
-          Back to Challans
+          {backLabel}
         </Link>
 
         <div className="flex justify-between items-start">

@@ -1,8 +1,10 @@
 import { getProductConfigs } from '@/app/actions/product-config'
+import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
+import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 
 export default async function SettingsPage() {
@@ -12,9 +14,10 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant] = await Promise.all([
+  const [configs, tenant, productTypes] = await Promise.all([
     getProductConfigs(),
     getTenant(),
+    getProductTypes(),
   ])
 
   return (
@@ -26,6 +29,11 @@ export default async function SettingsPage() {
 
       {/* Business Info */}
       <BusinessInfoDisplay tenant={tenant} />
+
+      {/* Product Types */}
+      <div className="mt-8">
+        <ProductTypesEditor productTypes={productTypes} />
+      </div>
 
       {/* Product Configuration */}
       <div className="mt-8">

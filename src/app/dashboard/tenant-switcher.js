@@ -1,11 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { switchTenant } from '@/app/actions/tenant'
 import { ChevronDown, Building2 } from 'lucide-react'
+import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 
 export default function TenantSwitcher({ tenants, currentTenantId }) {
   const [isOpen, setIsOpen] = useState(false)
+  const handleClose = useCallback(() => setIsOpen(false), [])
+  useEscapeKey(handleClose, isOpen)
 
   const currentTenant = tenants.find(t => t.tenant_id === currentTenantId)
 

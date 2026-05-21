@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import InventoryGrid from '../inventory-grid'
 
-export default function BoardInventoryView({ groupedData, measurements, thicknesses }) {
+export default function ProductInventoryView({ groupedData, measurements, thicknesses, grades, productType, slug }) {
   const companies = Object.values(groupedData)
   const [selectedCompanyId, setSelectedCompanyId] = useState(companies[0]?.id || '')
 
@@ -11,7 +11,7 @@ export default function BoardInventoryView({ groupedData, measurements, thicknes
     return (
       <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
         <p className="text-neutral-600 text-lg">
-          No board inventory yet. Add companies to get started.
+          No {productType.toLowerCase()} inventory yet. Add companies to get started.
         </p>
       </div>
     )
@@ -21,7 +21,6 @@ export default function BoardInventoryView({ groupedData, measurements, thicknes
 
   return (
     <div className="bg-white border border-neutral-200 rounded-2xl p-8">
-      {/* Company Selector */}
       <div className="mb-8">
         <label className="block text-sm font-medium text-neutral-700 mb-3">
           Select Company
@@ -39,13 +38,12 @@ export default function BoardInventoryView({ groupedData, measurements, thicknes
         </select>
       </div>
 
-      {/* Inventory Grid */}
       {selectedCompany && (
         <InventoryGrid
           items={selectedCompany.items}
           measurements={measurements}
           thicknesses={thicknesses}
-          productType="Board"
+          productType={productType}
         />
       )}
     </div>

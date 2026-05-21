@@ -1,74 +1,75 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { updateInventoryItem } from '@/app/actions/inventory'
 import { useRouter } from 'next/navigation'
 
-export default function InventoryGrid({ 
-  items, 
-  measurements, 
-  thicknesses,
-  productType 
-}) {
+/**
+ * Detects which 2 dimensions are configured from items and renders a rows × columns grid.
+ * Possible axes: measurement, thickness, grade.
+ * If only 1 dimension → simple card grid.
+ * If 2 dimensions → table with rows × columns.
+ */
+export default function InventoryGrid({ items, measurements, thicknesses, productType }) {
   const [isEditing, setIsEditing] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const router = useRouter()
 
-  // Initialize quantities from items
+  // Detect which dimensions exist from the actual items
+  const dims = useMemo(() => {
+    const uniqueMeasurements = [...new Set(items.filter(i => i.measurement).map(i => i.measurement))]
+    const uniqueGrades = [...new Set(items.filter(i => i.grade).map(i => i.grade))]
+    const uniqueThicknesses = [...new Set(items.filter(i => i.thickness).map(i => i.thickness))]
+
+    // Build axes: pick row and column from whichever 2 dimensions exist
+    const axes = []
+    if (uniqueMeasurements.length > 0) axes.push({ field: 'measurement', label: 'Size', values: uniqueMeasurements })
+    if (uniqueGrades.length > 0) axes.push({ field: 'grade', label: 'Grade', values: uniqueGrades })
+    if (uniqueThicknesses.length > 0) axes.push({ field: 'thickness', label: 'Thickness', values: uniqueThicknesses })
+
+    return axes
+  }, [items])
+
+  // Build a key for each item based on its dimension values
+  function itemKey(item) {
+    return dims.map(d => item[d.field] || '').join('|')
+  }
+
+  // Initialize quantities
   useEffect(() => {
-    const initialQuantities = {}
+    const init = {}
     items.forEach(item => {
-      const key = productType === 'MDF' || productType === 'Flexi' 
-        ? item.thickness 
-        : `${item.measurement}-${item.thickness}`
-      initialQuantities[key] = {
-        id: item.id,
-        quantity: item.quantity
-      }
+      init[itemKey(item)] = { id: item.id, quantity: item.quantity }
     })
-    setQuantities(initialQuantities)
-  }, [items, productType])
+    setQuantities(init)
+  }, [items, dims])
 
   const handleQuantityChange = (key, newQuantity) => {
     setQuantities(prev => ({
       ...prev,
-      [key]: {
-        ...prev[key],
-        quantity: parseInt(newQuantity) || 0
-      }
+      [key]: { ...prev[key], quantity: parseInt(newQuantity) || 0 }
     }))
     setHasChanges(true)
   }
 
   const handleSave = async () => {
     setIsSaving(true)
-    
-    // Update all changed items
     for (const [key, data] of Object.entries(quantities)) {
       const originalItem = items.find(item => item.id === data.id)
       if (originalItem && originalItem.quantity !== data.quantity) {
         const formData = new FormData()
         formData.append('product_type', originalItem.product_type)
-        formData.append('thickness', originalItem.thickness)
         formData.append('quantity', data.quantity.toString())
         formData.append('notes', originalItem.notes || '')
-        
-        if (originalItem.company_id) {
-          formData.append('company_id', originalItem.company_id)
-        }
-        if (originalItem.grade) {
-          formData.append('grade', originalItem.grade)
-        }
-        if (originalItem.measurement) {
-          formData.append('measurement', originalItem.measurement)
-        }
-        
+        if (originalItem.company_id) formData.append('company_id', originalItem.company_id)
+        if (originalItem.grade) formData.append('grade', originalItem.grade)
+        if (originalItem.measurement) formData.append('measurement', originalItem.measurement)
+        if (originalItem.thickness) formData.append('thickness', originalItem.thickness)
         await updateInventoryItem(data.id, formData)
       }
     }
-    
     setIsSaving(false)
     setIsEditing(false)
     setHasChanges(false)
@@ -76,65 +77,64 @@ export default function InventoryGrid({
   }
 
   const handleCancel = () => {
-    // Reset to original quantities
-    const initialQuantities = {}
+    const init = {}
     items.forEach(item => {
-      const key = productType === 'MDF' || productType === 'Flexi' 
-        ? item.thickness 
-        : `${item.measurement}-${item.thickness}`
-      initialQuantities[key] = {
-        id: item.id,
-        quantity: item.quantity
-      }
+      init[itemKey(item)] = { id: item.id, quantity: item.quantity }
     })
-    setQuantities(initialQuantities)
+    setQuantities(init)
     setIsEditing(false)
     setHasChanges(false)
   }
 
-  // For MDF and Flexi (no measurements, just thickness)
-  if (productType === 'MDF' || productType === 'Flexi') {
+  const editButtons = (
+    <div className="flex justify-end gap-2 mb-4">
+      {!isEditing ? (
+        <button
+          onClick={() => setIsEditing(true)}
+          className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
+        >
+          Edit
+        </button>
+      ) : (
+        <>
+          <button
+            onClick={handleCancel}
+            className="px-4 py-2 bg-neutral-200 hover:bg-neutral-300 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!hasChanges || isSaving}
+            className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSaving ? 'Saving...' : 'Save Changes'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+
+  // Only 1 dimension → simple card grid
+  if (dims.length <= 1) {
+    const axis = dims[0]
+    if (!axis) return <p className="text-neutral-500 text-center py-8">No inventory items</p>
+
     return (
       <div>
-        <div className="flex justify-end gap-2 mb-4">
-          {!isEditing ? (
-            <button
-              onClick={() => setIsEditing(true)}
-              className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
-            >
-              Edit
-            </button>
-          ) : (
-            <>
-              <button
-                onClick={handleCancel}
-                className="px-4 py-2 bg-neutral-200 hover:bg-neutral-300 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={!hasChanges || isSaving}
-                className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSaving ? 'Saving...' : 'Save Changes'}
-              </button>
-            </>
-          )}
-        </div>
-
+        {editButtons}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {thicknesses.map(thickness => {
-            const data = quantities[thickness]
+          {axis.values.map(val => {
+            const data = quantities[val]
             return (
-              <div key={thickness} className="border border-neutral-200 rounded-lg p-3">
-                <div className="text-sm font-medium text-neutral-600 mb-2">{thickness}</div>
+              <div key={val} className="border border-neutral-200 rounded-lg p-3">
+                <div className="text-sm font-medium text-neutral-600 mb-2">{val}</div>
                 {isEditing ? (
                   <input
                     type="number"
                     min="0"
                     value={data?.quantity || 0}
-                    onChange={(e) => handleQuantityChange(thickness, e.target.value)}
+                    onChange={(e) => handleQuantityChange(val, e.target.value)}
                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 ) : (
@@ -148,61 +148,38 @@ export default function InventoryGrid({
     )
   }
 
-  // For Plywood and Board (measurements × thickness grid)
+  // 2 dimensions → table (first dim = rows, second dim = columns)
+  const rowAxis = dims[0]
+  const colAxis = dims[1]
+
   return (
     <div>
-      <div className="flex justify-end gap-2 mb-4">
-        {!isEditing ? (
-          <button
-            onClick={() => setIsEditing(true)}
-            className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
-          >
-            Edit
-          </button>
-        ) : (
-          <>
-            <button
-              onClick={handleCancel}
-              className="px-4 py-2 bg-neutral-200 hover:bg-neutral-300 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={!hasChanges || isSaving}
-              className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </>
-        )}
-      </div>
-
+      {editButtons}
       <div className="overflow-x-auto rounded-xl border border-neutral-200">
         <table className="w-full border-collapse">
           <thead>
             <tr>
               <th className="bg-neutral-100 p-4 text-left font-semibold border-b border-neutral-200 whitespace-nowrap sticky left-0 z-10">
-                Size
+                {rowAxis.label}
               </th>
-              {thicknesses.map(thickness => (
-                <th key={thickness} className="bg-neutral-100 p-4 text-center font-semibold border-b border-neutral-200 whitespace-nowrap">
-                  {thickness}
+              {colAxis.values.map(col => (
+                <th key={col} className="bg-neutral-100 p-4 text-center font-semibold border-b border-neutral-200 whitespace-nowrap">
+                  {col}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {measurements.map((measurement, idx) => (
-              <tr key={measurement} className={idx % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}>
-                <td className="p-4 font-medium border-b border-neutral-200">
-                  {measurement}
+            {rowAxis.values.map((row, idx) => (
+              <tr key={row} className={idx % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}>
+                <td className="p-4 font-medium border-b border-neutral-200 sticky left-0 z-10 bg-inherit">
+                  {row}
                 </td>
-                {thicknesses.map(thickness => {
-                  const key = `${measurement}-${thickness}`
+                {colAxis.values.map(col => {
+                  const key = `${row}|${col}`
                   const data = quantities[key]
                   return (
-                    <td key={thickness} className="p-4 text-center border-b border-neutral-200">
+                    <td key={col} className="p-4 text-center border-b border-neutral-200">
                       {isEditing ? (
                         <input
                           type="number"

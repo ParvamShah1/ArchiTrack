@@ -18,13 +18,22 @@ export default async function ChallansPage() {
             <p className="text-neutral-600 mt-1">Create and manage delivery challans</p>
           </div>
 
-          <Link
-            href="/dashboard/challans/create"
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
-          >
-            <Plus size={20} />
-            New Challan
-          </Link>
+          <div className="flex gap-3">
+            <Link
+              href="/dashboard/challans/create?walkin=true"
+              className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors"
+            >
+              <Plus size={20} />
+              Walk-in Receipt
+            </Link>
+            <Link
+              href="/dashboard/challans/create"
+              className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+            >
+              <Plus size={20} />
+              New Challan
+            </Link>
+          </div>
         </div>
       </div>
 

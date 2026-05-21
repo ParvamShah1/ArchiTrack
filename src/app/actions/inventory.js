@@ -73,20 +73,18 @@ export async function createInventoryItem(formData) {
   const productType = formData.get('product_type')
   const quantity = parseInt(formData.get('quantity'))
 
-  const usesCompany = productType === 'Plywood' || productType === 'Board'
-
   const inventoryData = {
     tenant_id: tenantId,
     product_type: productType,
-    company_id: usesCompany ? formData.get('company_id') : null,
-    grade: !usesCompany ? formData.get('grade') : null,
-    measurement: (productType === 'Plywood' || productType === 'Board') ? formData.get('measurement') : null,
+    company_id: formData.get('company_id') || null,
+    grade: formData.get('grade') || null,
+    measurement: formData.get('measurement') || null,
     thickness: formData.get('thickness'),
     quantity: quantity,
     notes: formData.get('notes') || null,
   }
 
-  // Check if item already exists
+  // Check if item already exists (same product, company, grade, measurement, thickness)
   let query = supabase
     .from('inventory')
     .select('id, quantity')
@@ -94,42 +92,40 @@ export async function createInventoryItem(formData) {
     .eq('product_type', productType)
     .eq('thickness', inventoryData.thickness)
 
-  if (usesCompany) {
+  if (inventoryData.company_id) {
     query = query.eq('company_id', inventoryData.company_id)
-    if (inventoryData.measurement) {
-      query = query.eq('measurement', inventoryData.measurement)
-    }
   } else {
+    query = query.is('company_id', null)
+  }
+
+  if (inventoryData.grade) {
     query = query.eq('grade', inventoryData.grade)
-    if (inventoryData.measurement) {
-      query = query.eq('measurement', inventoryData.measurement)
-    } else {
-      query = query.is('measurement', null)
-    }
+  } else {
+    query = query.is('grade', null)
+  }
+
+  if (inventoryData.measurement) {
+    query = query.eq('measurement', inventoryData.measurement)
+  } else {
+    query = query.is('measurement', null)
   }
 
   const { data: existing } = await query.maybeSingle()
 
   if (existing) {
-    // Update existing item - add to quantity
     const newQuantity = existing.quantity + quantity
     const { error } = await supabase
       .from('inventory')
       .update({ quantity: newQuantity })
       .eq('id', existing.id)
 
-    if (error) {
-      return { error: error.message }
-    }
+    if (error) return { error: error.message }
   } else {
-    // Create new item
     const { error } = await supabase
       .from('inventory')
       .insert([inventoryData])
 
-    if (error) {
-      return { error: error.message }
-    }
+    if (error) return { error: error.message }
   }
 
   revalidatePath('/dashboard/inventory')
@@ -140,15 +136,11 @@ export async function createInventoryItem(formData) {
 export async function updateInventoryItem(id, formData) {
   const supabase = await createClient()
 
-  const productType = formData.get('product_type')
-
-  const usesCompany = productType === 'Plywood' || productType === 'Board'
-
   const inventoryData = {
-    product_type: productType,
-    company_id: usesCompany ? formData.get('company_id') : null,
-    grade: !usesCompany ? formData.get('grade') : null,
-    measurement: (productType === 'Plywood' || productType === 'Board') ? formData.get('measurement') : null,
+    product_type: formData.get('product_type'),
+    company_id: formData.get('company_id') || null,
+    grade: formData.get('grade') || null,
+    measurement: formData.get('measurement') || null,
     thickness: formData.get('thickness'),
     quantity: parseInt(formData.get('quantity')),
     notes: formData.get('notes') || null,
@@ -159,9 +151,7 @@ export async function updateInventoryItem(id, formData) {
     .update(inventoryData)
     .eq('id', id)
 
-  if (error) {
-    return { error: error.message }
-  }
+  if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
   return { success: true }
@@ -176,9 +166,7 @@ export async function deleteInventoryItem(id) {
     .delete()
     .eq('id', id)
 
-  if (error) {
-    return { error: error.message }
-  }
+  if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
   return { success: true }
@@ -188,32 +176,23 @@ export async function deleteInventoryItem(id) {
 export async function updateStock(id, quantityChange) {
   const supabase = await createClient()
 
-  // Get current quantity
   const { data: item, error: fetchError } = await supabase
     .from('inventory')
     .select('quantity')
     .eq('id', id)
     .single()
 
-  if (fetchError) {
-    return { error: fetchError.message }
-  }
+  if (fetchError) return { error: fetchError.message }
 
   const newQuantity = item.quantity + quantityChange
+  if (newQuantity < 0) return { error: 'Insufficient stock' }
 
-  if (newQuantity < 0) {
-    return { error: 'Insufficient stock' }
-  }
-
-  // Update quantity
   const { error: updateError } = await supabase
     .from('inventory')
     .update({ quantity: newQuantity })
     .eq('id', id)
 
-  if (updateError) {
-    return { error: updateError.message }
-  }
+  if (updateError) return { error: updateError.message }
 
   revalidatePath('/dashboard/inventory')
   return { success: true, newQuantity }

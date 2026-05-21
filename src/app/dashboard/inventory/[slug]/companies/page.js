@@ -1,0 +1,69 @@
+import { getCompanies } from '@/app/actions/companies'
+import { getProductTypeBySlug } from '@/app/actions/product-types'
+import Link from 'next/link'
+import { ArrowLeft, Plus } from 'lucide-react'
+import { notFound } from 'next/navigation'
+import CompanyCard from './company-card'
+
+export default async function CompaniesPage({ params }) {
+  const { slug } = await params
+  const productType = await getProductTypeBySlug(slug)
+
+  if (!productType) notFound()
+
+  const companies = await getCompanies(productType.name)
+
+  return (
+    <div>
+      <div className="mb-8">
+        <Link
+          href={`/dashboard/inventory/${slug}`}
+          className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
+        >
+          <ArrowLeft size={20} />
+          Back to {productType.name} Inventory
+        </Link>
+
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-brand">
+              {productType.name} Companies
+            </h1>
+            <p className="text-neutral-600 mt-1">
+              Manage {productType.name.toLowerCase()} suppliers
+            </p>
+          </div>
+
+          <Link
+            href={`/dashboard/inventory/${slug}/companies/new`}
+            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+          >
+            <Plus size={20} />
+            Add Company
+          </Link>
+        </div>
+      </div>
+
+      {companies.length === 0 ? (
+        <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
+          <p className="text-neutral-600 text-lg mb-4">
+            No companies yet for {productType.name}.
+          </p>
+          <Link
+            href={`/dashboard/inventory/${slug}/companies/new`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+          >
+            <Plus size={20} />
+            Add First Company
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {companies.map(company => (
+            <CompanyCard key={company.id} company={company} slug={slug} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

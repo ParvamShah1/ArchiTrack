@@ -4,11 +4,16 @@ import { useState } from 'react'
 import { updateChallan } from '@/app/actions/challans'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2, Package } from 'lucide-react'
+import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
+import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 
 export default function EditChallanForm({ challan, inventory, customers, initialSites }) {
   const router = useRouter()
+  const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Walk-in toggle — initialized from challan
+  const [isWalkin, setIsWalkin] = useState(challan.is_walkin || false)
 
   // Form fields — pre-populated from challan
   const [selectedCustomerId, setSelectedCustomerId] = useState(challan.customer_id || '')
@@ -89,16 +94,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     const inventoryItem = inventory.find(i => i.id === inventoryId)
     if (!inventoryItem) return
 
-    let description = ''
-    if (inventoryItem.product_type === 'Plywood') {
-      description = `${inventoryItem.company?.name} Plywood ${inventoryItem.measurement} ${inventoryItem.thickness}`
-    } else if (inventoryItem.product_type === 'Board') {
-      description = `${inventoryItem.company?.name} Board ${inventoryItem.measurement} ${inventoryItem.thickness}`
-    } else if (inventoryItem.product_type === 'MDF') {
-      description = `${inventoryItem.grade} MDF ${inventoryItem.thickness}`
-    } else if (inventoryItem.product_type === 'Flexi') {
-      description = `${inventoryItem.grade} Flexi ${inventoryItem.thickness}`
-    }
+    const description = [inventoryItem.company?.name, inventoryItem.product_type, inventoryItem.grade, inventoryItem.measurement, inventoryItem.thickness].filter(Boolean).join(' ')
 
     const newItem = {
       id: Date.now(),
@@ -173,11 +169,12 @@ export default function EditChallanForm({ challan, inventory, customers, initial
 
     const formData = new FormData()
     formData.append('customer_name', customerName)
-    formData.append('customer_id', selectedCustomerId)
-    formData.append('site_id', selectedSiteId)
+    formData.append('customer_id', isWalkin ? '' : selectedCustomerId)
+    formData.append('site_id', isWalkin ? '' : selectedSiteId)
     formData.append('site_address', siteAddress)
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
+    formData.append('is_walkin', isWalkin ? 'true' : 'false')
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
@@ -202,13 +199,49 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white border border-neutral-200 rounded-2xl p-8">
+    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white border border-neutral-200 rounded-2xl p-8">
+      {/* Walk-in Toggle */}
+      <div className="flex items-center gap-3 mb-6 p-4 bg-neutral-50 rounded-xl border border-neutral-200">
+        <button
+          type="button"
+          onClick={() => {
+            setIsWalkin(false)
+            setCustomerName('')
+            setPhone('')
+            setSelectedCustomerId('')
+            setSiteAddress('')
+          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+            !isWalkin ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          <Users size={16} />
+          Existing Customer
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setIsWalkin(true)
+            setSelectedCustomerId('')
+            setSites([])
+            setSelectedSiteId('')
+            setSiteAddress('')
+          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+            isWalkin ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          <UserX size={16} />
+          Walk-in Customer
+        </button>
+      </div>
+
       {/* Header Fields */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {/* Challan Number (read-only) */}
         <div>
           <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Challan No.
+            {isWalkin ? 'Receipt No.' : 'Challan No.'}
           </label>
           <input
             type="text"
@@ -218,50 +251,85 @@ export default function EditChallanForm({ challan, inventory, customers, initial
           />
         </div>
 
-        {/* Customer Selection */}
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Select Customer <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={selectedCustomerId}
-            onChange={handleCustomerChange}
-            required
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">Select a customer...</option>
-            {customers?.map(customer => (
-              <option key={customer.id} value={customer.id}>
-                {customer.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {isWalkin ? (
+          <>
+            {/* Walk-in: Customer Name (text input) */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Customer Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                required
+                placeholder="Enter customer name"
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
 
-        {/* Site Selection */}
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Select Site (Optional)
-          </label>
-          <select
-            value={selectedSiteId}
-            onChange={handleSiteChange}
-            disabled={!selectedCustomerId || sites.length === 0}
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-          >
-            <option value="">Select a site...</option>
-            {sites.map(site => (
-              <option key={site.id} value={site.id}>
-                {site.address} {site.flat_number ? `(${site.flat_number})` : ''}
-              </option>
-            ))}
-          </select>
-        </div>
+            {/* Walk-in: Phone (editable) */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Phone Number
+              </label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Enter phone number"
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Existing: Customer Selection */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Select Customer <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={selectedCustomerId}
+                onChange={handleCustomerChange}
+                required
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Select a customer...</option>
+                {customers?.map(customer => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        {/* Site Address (manual or auto-filled) */}
+            {/* Existing: Site Selection */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Select Site (Optional)
+              </label>
+              <select
+                value={selectedSiteId}
+                onChange={handleSiteChange}
+                disabled={!selectedCustomerId || sites.length === 0}
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+              >
+                <option value="">Select a site...</option>
+                {sites.map(site => (
+                  <option key={site.id} value={site.id}>
+                    {site.address} {site.flat_number ? `(${site.flat_number})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+
+        {/* Site Address */}
         <div>
           <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Site Address
+            {isWalkin ? 'Address' : 'Site Address'}
           </label>
           <input
             type="text"
@@ -272,37 +340,41 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                 setSelectedSiteId('')
               }
             }}
-            placeholder="Auto-filled from site or type manually"
+            placeholder={isWalkin ? 'Enter address (optional)' : 'Auto-filled from site or type manually'}
             className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        {/* Phone Number */}
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Phone Number
-          </label>
-          <input
-            type="text"
-            value={phone}
-            readOnly
-            className="w-full px-4 py-3 bg-neutral-100 border border-neutral-300 rounded-xl text-neutral-500 cursor-not-allowed"
-          />
-        </div>
+        {!isWalkin && (
+          <>
+            {/* Phone Number (read-only for existing) */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Phone Number
+              </label>
+              <input
+                type="text"
+                value={phone}
+                readOnly
+                className="w-full px-4 py-3 bg-neutral-100 border border-neutral-300 rounded-xl text-neutral-500 cursor-not-allowed"
+              />
+            </div>
 
-        {/* Additional Phone */}
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
-            Additional Phone
-          </label>
-          <input
-            type="text"
-            value={additionalPhone}
-            onChange={(e) => setAdditionalPhone(e.target.value)}
-            placeholder="Enter alternate number"
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
+            {/* Additional Phone */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Additional Phone
+              </label>
+              <input
+                type="text"
+                value={additionalPhone}
+                onChange={(e) => setAdditionalPhone(e.target.value)}
+                placeholder="Enter alternate number"
+                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </>
+        )}
 
         {/* Date */}
         <div>
@@ -336,16 +408,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
           >
             <option value="">Select inventory item...</option>
             {inventory.map(item => {
-              let label = ''
-              if (item.product_type === 'Plywood') {
-                label = `${item.company?.name} Plywood ${item.measurement} ${item.thickness} (Stock: ${item.quantity})`
-              } else if (item.product_type === 'Board') {
-                label = `${item.company?.name} Board ${item.measurement} ${item.thickness} (Stock: ${item.quantity})`
-              } else if (item.product_type === 'MDF') {
-                label = `${item.grade} MDF ${item.thickness} (Stock: ${item.quantity})`
-              } else if (item.product_type === 'Flexi') {
-                label = `${item.grade} Flexi ${item.thickness} (Stock: ${item.quantity})`
-              }
+              const label = [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
               return (
                 <option key={item.id} value={item.id}>{label}</option>
               )
@@ -714,7 +777,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       <div className="flex justify-end gap-3">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => router.push(`/dashboard/challans/${challan.id}`)}
           className="px-6 py-3 bg-neutral-200 hover:bg-neutral-300 rounded-xl font-medium transition-colors"
         >
           Cancel
@@ -724,7 +787,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isSubmitting ? 'Updating...' : 'Update Challan'}
+          {isSubmitting ? 'Updating...' : (isWalkin ? 'Update Receipt' : 'Update Challan')}
         </button>
       </div>
     </form>

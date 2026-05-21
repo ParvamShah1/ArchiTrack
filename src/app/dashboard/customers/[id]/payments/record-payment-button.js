@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { recordPayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
+import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 
 export default function RecordPaymentButton({ customerId, customerName, totalPending }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -44,6 +45,8 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     setLoading(false)
     setError(null)
   }
+
+  useEscapeKey(handleClose, isOpen)
 
   return (
     <>

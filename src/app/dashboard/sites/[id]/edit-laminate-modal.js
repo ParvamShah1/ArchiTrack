@@ -4,8 +4,10 @@ import { updateLaminate } from '@/app/actions/laminates'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
+import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 
 export default function EditLaminateModal({ laminate, siteId, onClose }) {
+  useEscapeKey(onClose)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
 

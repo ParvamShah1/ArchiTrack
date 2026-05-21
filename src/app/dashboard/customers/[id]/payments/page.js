@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import RecordPaymentButton from './record-payment-button'
+import DownloadLedgerButton from './download-ledger-button'
 import PaymentFilters from './payment-filters'
 import PaymentHistory from './payment-history'
 
@@ -63,11 +64,21 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
             <p className="text-neutral-600 mt-1">Payment tracking and history</p>
           </div>
 
-          <RecordPaymentButton
-            customerId={id}
-            customerName={customer.name}
-            totalPending={total_pending}
-          />
+          <div className="flex gap-3">
+            <DownloadLedgerButton
+              customer={customer}
+              challans={challans}
+              payments={payments}
+              totalBilled={total_billed}
+              totalPaid={total_paid}
+              totalPending={total_pending}
+            />
+            <RecordPaymentButton
+              customerId={id}
+              customerName={customer.name}
+              totalPending={total_pending}
+            />
+          </div>
         </div>
       </div>
 
@@ -133,7 +144,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
                     </td>
                     <td className="py-3 px-4 text-center">
                       <Link
-                        href={`/dashboard/challans/${challan.id}`}
+                        href={`/dashboard/challans/${challan.id}?from=/dashboard/customers/${id}/payments`}
                         className="text-brand hover:text-brand-dark text-sm font-medium hover:underline transition-colors"
                       >
                         View

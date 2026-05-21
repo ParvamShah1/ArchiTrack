@@ -113,7 +113,8 @@ export async function createChallan(formData) {
         transport_charges: transportCharges,
         labour_charges: labourCharges,
         total_amount: totalAmount,
-        notes: formData.get('notes') || null
+        notes: formData.get('notes') || null,
+        is_walkin: formData.get('is_walkin') === 'true'
       }])
       .select()
       .single()
@@ -256,7 +257,8 @@ export async function updateChallan(challanId, formData) {
         transport_charges: transportCharges,
         labour_charges: labourCharges,
         total_amount: totalAmount,
-        notes: formData.get('notes') || null
+        notes: formData.get('notes') || null,
+        is_walkin: formData.get('is_walkin') === 'true'
       })
       .eq('id', challanId)
 

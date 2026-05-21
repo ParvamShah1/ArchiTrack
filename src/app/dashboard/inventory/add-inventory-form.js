@@ -1,66 +1,20 @@
 'use client'
 
 import { createInventoryItem } from '@/app/actions/inventory'
-import {
-  PLYWOOD_MEASUREMENTS,
-  PLYWOOD_THICKNESS,
-  BOARD_MEASUREMENTS,
-  BOARD_THICKNESS,
-  MDF_COLORS,
-  MDF_THICKNESS,
-  FLEXI_TYPES,
-  FLEXI_THICKNESS,
-  PRODUCT_TYPES
-} from '@/lib/constants'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-export default function AddInventoryForm({ companies, boardCompanies }) {
+export default function AddInventoryForm({ productTypes, productConfigs, allCompanies }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [productType, setProductType] = useState('Plywood')
+  const [productType, setProductType] = useState(productTypes[0]?.name || '')
   const router = useRouter()
 
-  const usesCompany = productType === 'Plywood' || productType === 'Board'
-
-  // Dynamic options based on product type
-  const getMeasurements = () => {
-    if (productType === 'Plywood') return PLYWOOD_MEASUREMENTS
-    if (productType === 'Board') return BOARD_MEASUREMENTS
-    return [] // MDF and Flexi don't use measurements
-  }
-
-  const getThickness = () => {
-    if (productType === 'Plywood') return PLYWOOD_THICKNESS
-    if (productType === 'Board') return BOARD_THICKNESS
-    if (productType === 'MDF') return MDF_THICKNESS
-    if (productType === 'Flexi') return FLEXI_THICKNESS
-    return []
-  }
-
-  const getGradeOptions = () => {
-    if (productType === 'MDF') return MDF_COLORS
-    if (productType === 'Flexi') return FLEXI_TYPES
-    return []
-  }
-
-  const getGradeLabel = () => {
-    if (productType === 'MDF') return 'Color'
-    if (productType === 'Flexi') return 'Type'
-    return 'Grade'
-  }
-
-  const getCompanyList = () => {
-    if (productType === 'Plywood') return companies || []
-    if (productType === 'Board') return boardCompanies || []
-    return []
-  }
-
-  const measurements = getMeasurements()
-  const thicknesses = getThickness()
-  const gradeOptions = getGradeOptions()
-  const gradeLabel = getGradeLabel()
-  const companyList = getCompanyList()
-  const showMeasurement = productType === 'Plywood' || productType === 'Board'
+  // Get config for selected product type
+  const config = productConfigs.find(c => c.product_type === productType)
+  const measurements = config?.measurements || []
+  const thicknesses = config?.thicknesses || []
+  const grades = config?.grades || []
+  const companies = allCompanies.filter(c => c.product_type === productType)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -75,7 +29,7 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
     } else {
       e.target.reset()
       setIsSubmitting(false)
-      setProductType('Plywood')
+      setProductType(productTypes[0]?.name || '')
       router.refresh()
     }
   }
@@ -96,34 +50,35 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
             required
             className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           >
-            {PRODUCT_TYPES.map((type) => (
-              <option key={type} value={type}>{type}</option>
+            {productTypes.map((type) => (
+              <option key={type.id} value={type.name}>{type.name}</option>
             ))}
           </select>
         </div>
 
-        {/* Company (for Plywood and Board) or Grade/Color/Type (for MDF/Flexi) */}
-        {usesCompany ? (
-          <div>
-            <label htmlFor="company_id" className="block text-sm font-medium mb-2">
-              Company <span className="text-red-500">*</span>
-            </label>
-            <select
-              id="company_id"
-              name="company_id"
-              required
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              <option value="">Select company</option>
-              {companyList.map((company) => (
-                <option key={company.id} value={company.id}>{company.name}</option>
-              ))}
-            </select>
-          </div>
-        ) : (
+        {/* Company */}
+        <div>
+          <label htmlFor="company_id" className="block text-sm font-medium mb-2">
+            Company <span className="text-red-500">*</span>
+          </label>
+          <select
+            id="company_id"
+            name="company_id"
+            required
+            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+          >
+            <option value="">Select company</option>
+            {companies.map((company) => (
+              <option key={company.id} value={company.id}>{company.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Grade (if configured) */}
+        {grades.length > 0 && (
           <div>
             <label htmlFor="grade" className="block text-sm font-medium mb-2">
-              {gradeLabel} <span className="text-red-500">*</span>
+              Grade <span className="text-red-500">*</span>
             </label>
             <select
               id="grade"
@@ -131,16 +86,16 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
               required
               className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             >
-              <option value="">Select {gradeLabel.toLowerCase()}</option>
-              {gradeOptions.map((option) => (
-                <option key={option} value={option}>{option}</option>
+              <option value="">Select grade</option>
+              {grades.map((grade) => (
+                <option key={grade} value={grade}>{grade}</option>
               ))}
             </select>
           </div>
         )}
 
-        {/* Measurement (only for Plywood and Board) */}
-        {showMeasurement && (
+        {/* Measurement (if configured) */}
+        {measurements.length > 0 && (
           <div>
             <label htmlFor="measurement" className="block text-sm font-medium mb-2">
               Measurement <span className="text-red-500">*</span>
@@ -152,8 +107,8 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
               className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="">Select measurement</option>
-              {measurements.map((measurement) => (
-                <option key={measurement} value={measurement}>{measurement}</option>
+              {measurements.map((m) => (
+                <option key={m} value={m}>{m}</option>
               ))}
             </select>
           </div>
@@ -171,8 +126,8 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
             className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           >
             <option value="">Select thickness</option>
-            {thicknesses.map((thickness) => (
-              <option key={thickness} value={thickness}>{thickness}</option>
+            {thicknesses.map((t) => (
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </div>
@@ -194,7 +149,6 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
         </div>
       </div>
 
-      {/* Notes */}
       <div>
         <label htmlFor="notes" className="block text-sm font-medium mb-2">
           Notes <span className="text-neutral-400">(Optional)</span>
@@ -208,7 +162,6 @@ export default function AddInventoryForm({ companies, boardCompanies }) {
         />
       </div>
 
-      {/* Submit Button */}
       <button
         type="submit"
         disabled={isSubmitting}

@@ -1,95 +1,130 @@
 'use client'
 
-import { Printer } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Printer, Share2 } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 
+function buildPDF(canvas, imgWidth, pdfWidth, pdfHeight, xOffset, yOffset) {
+  const pdf = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a5'
+  })
+
+  const imgHeight = (canvas.height * imgWidth) / canvas.width
+
+  if (imgHeight <= pdfHeight - 10) {
+    const imgData = canvas.toDataURL('image/png')
+    pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight)
+  } else {
+    const pageContentHeight = pdfHeight - 10
+    const scaleFactor = canvas.width / imgWidth
+    const pageCanvasHeight = pageContentHeight * scaleFactor
+    let remainingHeight = canvas.height
+    let sourceY = 0
+
+    while (remainingHeight > 0) {
+      const sliceHeight = Math.min(pageCanvasHeight, remainingHeight)
+      const pageCanvas = document.createElement('canvas')
+      pageCanvas.width = canvas.width
+      pageCanvas.height = sliceHeight
+      const ctx = pageCanvas.getContext('2d')
+      ctx.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
+
+      const pageImgData = pageCanvas.toDataURL('image/png')
+      const pageImgHeight = (sliceHeight * imgWidth) / canvas.width
+
+      if (sourceY > 0) {
+        pdf.addPage()
+      }
+      pdf.addImage(pageImgData, 'PNG', xOffset, yOffset, imgWidth, pageImgHeight)
+
+      sourceY += sliceHeight
+      remainingHeight -= sliceHeight
+    }
+  }
+
+  return pdf
+}
+
+async function renderChallanCanvas() {
+  const element = document.querySelector('.print-challan')
+  if (!element) return null
+
+  const origStyles = {
+    border: element.style.border,
+    borderRadius: element.style.borderRadius,
+    padding: element.style.padding,
+    margin: element.style.margin,
+    width: element.style.width,
+    maxWidth: element.style.maxWidth
+  }
+
+  element.style.border = 'none'
+  element.style.borderRadius = '0'
+  element.style.padding = '0'
+  element.style.margin = '0'
+  element.style.width = '130mm'
+  element.style.maxWidth = '130mm'
+
+  await new Promise(resolve => setTimeout(resolve, 100))
+
+  const canvas = await html2canvas(element, {
+    scale: 3,
+    useCORS: true,
+    logging: false,
+    backgroundColor: '#ffffff',
+    width: element.scrollWidth,
+    height: element.scrollHeight
+  })
+
+  Object.assign(element.style, origStyles)
+
+  return canvas
+}
+
 export default function ChallanPrint({ challan, tenant }) {
+  const [isMobile, setIsMobile] = useState(false)
+  const [isSharing, setIsSharing] = useState(false)
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   async function generatePDF() {
-    const element = document.querySelector('.print-challan')
-    if (!element) return
+    const canvas = await renderChallanCanvas()
+    if (!canvas) return
 
-    const originalBorder = element.style.border
-    const originalBorderRadius = element.style.borderRadius
-    const originalPadding = element.style.padding
-    const originalMargin = element.style.margin
-    const originalWidth = element.style.width
-    const originalMaxWidth = element.style.maxWidth
-
-    element.style.border = 'none'
-    element.style.borderRadius = '0'
-    element.style.padding = '0'
-    element.style.margin = '0'
-    element.style.width = '130mm'
-    element.style.maxWidth = '130mm'
-
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    const canvas = await html2canvas(element, {
-      scale: 3,
-      useCORS: true,
-      logging: false,
-      backgroundColor: '#ffffff',
-      width: element.scrollWidth,
-      height: element.scrollHeight
-    })
-
-    element.style.border = originalBorder
-    element.style.borderRadius = originalBorderRadius
-    element.style.padding = originalPadding
-    element.style.margin = originalMargin
-    element.style.width = originalWidth
-    element.style.maxWidth = originalMaxWidth
-
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a5'
-    })
-
-    const pdfWidth = 148
-    const pdfHeight = 210
-    const imgWidth = 130
-    const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-    const xOffset = (pdfWidth - imgWidth) / 2
-    const yOffset = 5
-
-    // If content fits on one page
-    if (imgHeight <= pdfHeight - 10) {
-      const imgData = canvas.toDataURL('image/png')
-      pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight)
-    } else {
-      // Multi-page: slice the canvas into page-sized chunks
-      const pageContentHeight = pdfHeight - 10
-      const scaleFactor = canvas.width / imgWidth
-      const pageCanvasHeight = pageContentHeight * scaleFactor
-      let remainingHeight = canvas.height
-      let sourceY = 0
-
-      while (remainingHeight > 0) {
-        const sliceHeight = Math.min(pageCanvasHeight, remainingHeight)
-        const pageCanvas = document.createElement('canvas')
-        pageCanvas.width = canvas.width
-        pageCanvas.height = sliceHeight
-        const ctx = pageCanvas.getContext('2d')
-        ctx.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
-
-        const pageImgData = pageCanvas.toDataURL('image/png')
-        const pageImgHeight = (sliceHeight * imgWidth) / canvas.width
-
-        if (sourceY > 0) {
-          pdf.addPage()
-        }
-        pdf.addImage(pageImgData, 'PNG', xOffset, yOffset, imgWidth, pageImgHeight)
-
-        sourceY += sliceHeight
-        remainingHeight -= sliceHeight
-      }
-    }
-
+    const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
     pdf.save(`Challan_${challan.challan_number}.pdf`)
+  }
+
+  async function handleShareWhatsApp() {
+    setIsSharing(true)
+    try {
+      const canvas = await renderChallanCanvas()
+      if (!canvas) return
+
+      const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
+      const blob = pdf.output('blob')
+      const file = new File([blob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
+
+      await navigator.share({
+        files: [file],
+        title: `Challan ${challan.challan_number}`,
+        text: `Challan ${challan.challan_number} - ${challan.customer_name}`
+      })
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert('Sharing failed. Try downloading the PDF instead.')
+      }
+    } finally {
+      setIsSharing(false)
+    }
   }
 
   function handlePrint() {
@@ -100,7 +135,7 @@ export default function ChallanPrint({ challan, tenant }) {
     <div>
       {/* Action Buttons */}
       <div className="mb-6 print-hidden">
-        <div className="flex gap-3 mb-3">
+        <div className="flex gap-3 mb-3 flex-wrap">
           <button
             onClick={generatePDF}
             className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
@@ -115,6 +150,16 @@ export default function ChallanPrint({ challan, tenant }) {
             <Printer size={20} />
             Print
           </button>
+          {isMobile && (
+            <button
+              onClick={handleShareWhatsApp}
+              disabled={isSharing}
+              className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Share2 size={20} />
+              {isSharing ? 'Sharing...' : 'Share'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -154,7 +199,9 @@ function ChallanTemplate({ challan, tenant }) {
           )}
         </div>
 
-        <h2 className="text-sm font-bold text-center mb-4">DELIVERY CHALLAN</h2>
+        <h2 className="text-sm font-bold text-center mb-4">
+          {challan.is_walkin ? 'RECEIPT' : 'DELIVERY CHALLAN'}
+        </h2>
 
         {/* Challan Details */}
         <div className="flex justify-between mb-3 text-xs">

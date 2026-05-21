@@ -5,7 +5,7 @@ import { Edit, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
-export default function CompanyCard({ company }) {
+export default function CompanyCard({ company, slug }) {
   const router = useRouter()
 
   async function handleDelete() {
@@ -28,7 +28,7 @@ export default function CompanyCard({ company }) {
         <h3 className="text-lg font-bold text-neutral-900">{company.name}</h3>
         <div className="flex gap-1">
           <Link
-            href={`/dashboard/inventory/board-companies/${company.id}/edit`}
+            href={`/dashboard/inventory/${slug}/companies/${company.id}/edit`}
             className="p-2 text-neutral-600 hover:bg-neutral-100 rounded-lg transition-colors"
           >
             <Edit size={16} />

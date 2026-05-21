@@ -1,0 +1,251 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { searchPanels } from '@/app/actions/code-to-code'
+import { useDebounce } from '@/lib/hooks/use-debounce'
+import { Search, Plus, Minus, Trash2, Send, ShoppingCart } from 'lucide-react'
+
+export default function OrderSection() {
+  const [search, setSearch] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [showResults, setShowResults] = useState(false)
+  const [cart, setCart] = useState([])
+  const [lockedPartyId, setLockedPartyId] = useState(null)
+  const [lockedPartyName, setLockedPartyName] = useState('')
+  const debouncedSearch = useDebounce(search, 300)
+  const searchRef = useRef(null)
+
+  useEffect(() => {
+    async function doSearch() {
+      if (debouncedSearch.length < 1) {
+        setSearchResults([])
+        setShowResults(false)
+        return
+      }
+      const results = await searchPanels(debouncedSearch)
+      setSearchResults(results)
+      setShowResults(true)
+    }
+    doSearch()
+  }, [debouncedSearch])
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowResults(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  function addToCart(panel) {
+    if (cart.length === 0) {
+      setLockedPartyId(panel.party.id)
+      setLockedPartyName(panel.party.name)
+    } else if (panel.party.id !== lockedPartyId) {
+      alert(`All items must be from the same party (${lockedPartyName}). This panel belongs to "${panel.party.name}".`)
+      return
+    }
+
+    if (cart.find(item => item.panel.id === panel.id)) {
+      alert('This panel is already in the cart.')
+      return
+    }
+
+    setCart([...cart, { panel, quantity: 1 }])
+    setSearch('')
+    setSearchResults([])
+    setShowResults(false)
+  }
+
+  function updateQuantity(panelId, qty) {
+    setCart(cart.map(item =>
+      item.panel.id === panelId ? { ...item, quantity: Math.max(1, qty) } : item
+    ))
+  }
+
+  function removeFromCart(panelId) {
+    const newCart = cart.filter(item => item.panel.id !== panelId)
+    setCart(newCart)
+    if (newCart.length === 0) {
+      setLockedPartyId(null)
+      setLockedPartyName('')
+    }
+  }
+
+  function clearCart() {
+    setCart([])
+    setLockedPartyId(null)
+    setLockedPartyName('')
+  }
+
+  function handleSendOrder() {
+    if (cart.length === 0) return
+
+    const date = new Date().toLocaleDateString('en-IN')
+    let message = `*Order - ${lockedPartyName}*\n`
+    message += `Date: ${date}\n\n`
+
+    cart.forEach((item, index) => {
+      message += `${index + 1}. ${item.panel.design_code} - Qty: ${item.quantity}\n`
+    })
+
+    message += `\n*Total Items: ${cart.length}*`
+    message += `\n*Total Quantity: ${cart.reduce((sum, item) => sum + item.quantity, 0)}*`
+
+    const encoded = encodeURIComponent(message)
+    window.open(`https://wa.me/?text=${encoded}`, '_blank')
+  }
+
+  const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0)
+
+  return (
+    <div className="space-y-6">
+      {/* Search */}
+      <div ref={searchRef} className="relative">
+        <div className="relative">
+          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <input
+            type="text"
+            placeholder="Search by panel no or design code..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            onFocus={() => searchResults.length > 0 && setShowResults(true)}
+            className="w-full pl-10 pr-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-lg"
+          />
+        </div>
+
+        {showResults && searchResults.length > 0 && (
+          <div className="absolute z-20 w-full mt-2 bg-white border border-neutral-200 rounded-xl shadow-lg max-h-72 overflow-y-auto">
+            {searchResults.map(panel => {
+              const isInCart = cart.find(item => item.panel.id === panel.id)
+              const isDifferentParty = lockedPartyId && panel.party.id !== lockedPartyId
+              return (
+                <button
+                  key={panel.id}
+                  onClick={() => addToCart(panel)}
+                  disabled={isInCart}
+                  className={`w-full px-4 py-3 text-left flex items-center justify-between gap-4 transition-colors ${
+                    isInCart
+                      ? 'bg-neutral-50 text-neutral-400 cursor-not-allowed'
+                      : isDifferentParty
+                        ? 'hover:bg-amber-50'
+                        : 'hover:bg-neutral-50'
+                  }`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3">
+                      <span className="font-semibold text-neutral-900">{panel.panel_no}</span>
+                      <span className="text-neutral-400">|</span>
+                      <span className="text-neutral-700">{panel.design_code}</span>
+                    </div>
+                    <div className="text-sm text-neutral-500 mt-0.5">{panel.party?.name}</div>
+                  </div>
+                  {isInCart ? (
+                    <span className="text-xs text-neutral-400 shrink-0">In cart</span>
+                  ) : isDifferentParty ? (
+                    <span className="text-xs text-amber-500 shrink-0">Different party</span>
+                  ) : (
+                    <Plus size={18} className="text-brand shrink-0" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {showResults && search.length >= 1 && searchResults.length === 0 && (
+          <div className="absolute z-20 w-full mt-2 bg-white border border-neutral-200 rounded-xl shadow-lg px-4 py-6 text-center text-neutral-500">
+            No panels found
+          </div>
+        )}
+      </div>
+
+      {/* Cart */}
+      {cart.length > 0 && (
+        <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+          {/* Cart header */}
+          <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <ShoppingCart size={20} className="text-brand" />
+              <span className="font-semibold text-neutral-900">Order Items</span>
+              <span className="bg-brand text-white text-xs px-2.5 py-1 rounded-full font-medium">
+                {lockedPartyName}
+              </span>
+            </div>
+            <button
+              onClick={clearCart}
+              className="text-sm text-red-500 hover:text-red-700 transition-colors"
+            >
+              Clear All
+            </button>
+          </div>
+
+          {/* Cart items */}
+          <div className="divide-y divide-neutral-100">
+            {cart.map(item => (
+              <div key={item.panel.id} className="px-6 py-4 flex items-center gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-neutral-900">{item.panel.design_code}</div>
+                  <div className="text-sm text-neutral-500">Panel: {item.panel.panel_no}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
+                    disabled={item.quantity <= 1}
+                    className="p-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    value={item.quantity}
+                    onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
+                    className="w-14 text-center py-1.5 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                  />
+                  <button
+                    onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
+                    className="p-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+                <button
+                  onClick={() => removeFromCart(item.panel.id)}
+                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Cart footer */}
+          <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="text-sm text-neutral-600">
+                <span className="font-medium">{cart.length}</span> items, <span className="font-medium">{totalQuantity}</span> total qty
+              </div>
+            </div>
+            <button
+              onClick={handleSendOrder}
+              className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 transition-colors"
+            >
+              <Send size={18} />
+              Send Order via WhatsApp
+            </button>
+          </div>
+        </div>
+      )}
+
+      {cart.length === 0 && (
+        <div className="text-center py-12 text-neutral-400">
+          <ShoppingCart size={48} className="mx-auto mb-3 opacity-30" />
+          <p>Search and add panels to start an order</p>
+        </div>
+      )}
+    </div>
+  )
+}

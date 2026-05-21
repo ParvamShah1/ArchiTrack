@@ -39,7 +39,14 @@ export default function ChallanList({ challans, userRole }) {
             {challans.map((challan) => (
               <tr key={challan.id} className="hover:bg-neutral-50">
                 <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}</td>
-                <td className="px-6 py-4 whitespace-nowrap">{challan.customer_name}</td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  {challan.customer_name}
+                  {challan.is_walkin && (
+                    <span className="ml-2 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
+                      Walk-in
+                    </span>
+                  )}
+                </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   {new Date(challan.date).toLocaleDateString('en-IN')}
                 </td>

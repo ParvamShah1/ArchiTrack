@@ -89,6 +89,22 @@ export async function createTenantAndOnboard(formData) {
     return { error: memberError.message }
   }
 
+  // Create default product types
+  const defaultTypes = [
+    { tenant_id: tenant.id, name: 'Plywood', slug: 'plywood', sort_order: 0 },
+    { tenant_id: tenant.id, name: 'Board', slug: 'board', sort_order: 1 },
+    { tenant_id: tenant.id, name: 'MDF', slug: 'mdf', sort_order: 2 },
+    { tenant_id: tenant.id, name: 'Flexi', slug: 'flexi', sort_order: 3 },
+  ]
+
+  const { error: typesError } = await serviceClient
+    .from('product_types')
+    .insert(defaultTypes)
+
+  if (typesError) {
+    console.error('Error creating product types:', typesError)
+  }
+
   // Create default product config
   const productConfigs = [
     {
