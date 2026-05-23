@@ -84,7 +84,7 @@ async function renderChallanCanvas() {
   return canvas
 }
 
-export default function ChallanPrint({ challan, tenant }) {
+export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
 
@@ -113,10 +113,14 @@ export default function ChallanPrint({ challan, tenant }) {
       const blob = pdf.output('blob')
       const file = new File([blob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
 
+      const fromName = tenant?.business_name || tenant?.name || 'Business'
+      const docLabel = challan.is_walkin ? 'Receipt' : 'Challan'
+      const shareText = `*From:* ${fromName}\n*To:* ${challan.customer_name}\n${docLabel} #${challan.challan_number}`
+
       await navigator.share({
         files: [file],
-        title: `Challan ${challan.challan_number}`,
-        text: `Challan ${challan.challan_number} - ${challan.customer_name}`
+        title: `${docLabel} ${challan.challan_number}`,
+        text: shareText
       })
     } catch (err) {
       if (err.name !== 'AbortError') {
@@ -163,24 +167,33 @@ export default function ChallanPrint({ challan, tenant }) {
         </div>
       </div>
 
-      <ChallanTemplate challan={challan} tenant={tenant} />
+      <ChallanTemplate challan={challan} tenant={tenant} logoDataUrl={logoDataUrl} />
     </div>
   )
 }
 
 // Separate component for challan template
-function ChallanTemplate({ challan, tenant }) {
+function ChallanTemplate({ challan, tenant, logoDataUrl }) {
   const businessName = tenant?.business_name || tenant?.name || 'Business Name'
   const tagline = tenant?.tagline || ''
   const address = tenant?.address || ''
   const phone = tenant?.phone || ''
   const gstin = tenant?.gstin || ''
+  const logoUrl = logoDataUrl || ''
 
   return (
     <div className="print-challan bg-white border border-neutral-200 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="max-w-[140mm] mx-auto">
         {/* Header */}
         <div className="text-center mb-4">
+          {logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={`${businessName} logo`}
+              className="mx-auto mb-2 h-12 w-auto object-contain"
+            />
+          )}
           <h1 className="text-lg font-bold text-red-800 mb-1">
             {businessName}
           </h1>

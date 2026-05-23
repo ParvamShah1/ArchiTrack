@@ -5,7 +5,7 @@ import { searchPanels } from '@/app/actions/code-to-code'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { Search, Plus, Minus, Trash2, Send, ShoppingCart } from 'lucide-react'
 
-export default function OrderSection() {
+export default function OrderSection({ showroomName }) {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [showResults, setShowResults] = useState(false)
@@ -84,8 +84,10 @@ export default function OrderSection() {
     if (cart.length === 0) return
 
     const date = new Date().toLocaleDateString('en-IN')
-    let message = `*Order - ${lockedPartyName}*\n`
+    let message = `*From:* ${showroomName || 'Business'}\n`
+    message += `*To:* ${lockedPartyName}\n`
     message += `Date: ${date}\n\n`
+    message += `*Order*\n`
 
     cart.forEach((item, index) => {
       message += `${index + 1}. ${item.panel.design_code} - Qty: ${item.quantity}\n`

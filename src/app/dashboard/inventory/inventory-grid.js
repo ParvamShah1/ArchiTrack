@@ -10,27 +10,34 @@ import { useRouter } from 'next/navigation'
  * If only 1 dimension → simple card grid.
  * If 2 dimensions → table with rows × columns.
  */
-export default function InventoryGrid({ items, measurements, thicknesses, productType }) {
+export default function InventoryGrid({ items, measurements, thicknesses, grades, productType }) {
   const [isEditing, setIsEditing] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const router = useRouter()
 
-  // Detect which dimensions exist from the actual items
+  // Order axis values by product_config (user-entered order), then append any
+  // item-only values that aren't in config (e.g. legacy inventory after config edit).
   const dims = useMemo(() => {
-    const uniqueMeasurements = [...new Set(items.filter(i => i.measurement).map(i => i.measurement))]
-    const uniqueGrades = [...new Set(items.filter(i => i.grade).map(i => i.grade))]
-    const uniqueThicknesses = [...new Set(items.filter(i => i.thickness).map(i => i.thickness))]
+    function orderedValues(field, configOrder) {
+      const inItems = new Set(items.filter(i => i[field]).map(i => i[field]))
+      const ordered = (configOrder || []).filter(v => inItems.has(v))
+      const extras = [...inItems].filter(v => !(configOrder || []).includes(v))
+      return [...ordered, ...extras]
+    }
 
-    // Build axes: pick row and column from whichever 2 dimensions exist
+    const orderedMeasurements = orderedValues('measurement', measurements)
+    const orderedGrades = orderedValues('grade', grades)
+    const orderedThicknesses = orderedValues('thickness', thicknesses)
+
     const axes = []
-    if (uniqueMeasurements.length > 0) axes.push({ field: 'measurement', label: 'Size', values: uniqueMeasurements })
-    if (uniqueGrades.length > 0) axes.push({ field: 'grade', label: 'Grade', values: uniqueGrades })
-    if (uniqueThicknesses.length > 0) axes.push({ field: 'thickness', label: 'Thickness', values: uniqueThicknesses })
+    if (orderedMeasurements.length > 0) axes.push({ field: 'measurement', label: 'Size', values: orderedMeasurements })
+    if (orderedGrades.length > 0) axes.push({ field: 'grade', label: 'Grade', values: orderedGrades })
+    if (orderedThicknesses.length > 0) axes.push({ field: 'thickness', label: 'Thickness', values: orderedThicknesses })
 
     return axes
-  }, [items])
+  }, [items, measurements, thicknesses, grades])
 
   // Build a key for each item based on its dimension values
   function itemKey(item) {

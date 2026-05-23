@@ -46,3 +46,24 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-brand);
 }
+
+/* Hero backdrop blobs (warm-tone, slow drift) */
+@keyframes blob-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(40px, -28px, 0) scale(1.08); }
+}
+@keyframes blob-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-32px, 36px, 0) scale(0.94); }
+}
+@keyframes blob-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(20px, 40px, 0) scale(1.05); }
+}
+.animate-blob-a { animation: blob-drift-a 18s ease-in-out infinite; }
+.animate-blob-b { animation: blob-drift-b 22s ease-in-out infinite; }
+.animate-blob-c { animation: blob-drift-c 26s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blob-a, .animate-blob-b, .animate-blob-c { animation: none; }
+}

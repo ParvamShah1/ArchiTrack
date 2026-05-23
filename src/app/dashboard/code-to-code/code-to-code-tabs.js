@@ -12,7 +12,7 @@ const TABS = [
   { key: 'order', label: 'Order', icon: ShoppingCart }
 ]
 
-export default function CodeToCodeTabs({ parties, panels }) {
+export default function CodeToCodeTabs({ parties, panels, showroomName }) {
   const [activeTab, setActiveTab] = useState('panels')
 
   return (
@@ -40,7 +40,7 @@ export default function CodeToCodeTabs({ parties, panels }) {
 
       {activeTab === 'panels' && <PanelsSection panels={panels} parties={parties} />}
       {activeTab === 'parties' && <PartiesSection parties={parties} />}
-      {activeTab === 'order' && <OrderSection />}
+      {activeTab === 'order' && <OrderSection showroomName={showroomName} />}
     </div>
   )
 }

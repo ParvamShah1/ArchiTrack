@@ -7,6 +7,7 @@ import { getSitesByCustomer } from '@/app/actions/sites'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
+import SearchableSelect from '@/components/searchable-select'
 
 export default function CreateChallanForm({ nextChallanNumber, inventory, customers }) {
   const router = useRouter()
@@ -37,8 +38,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [labourCharges, setLabourCharges] = useState(0)
 
   // Handle Customer Selection
-  async function handleCustomerChange(e) {
-    const customerId = e.target.value
+  async function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId)
 
     // Reset site selection
@@ -63,8 +63,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   }
 
   // Handle Site Selection
-  function handleSiteChange(e) {
-      const siteId = e.target.value
+  function handleSiteChange(siteId) {
       setSelectedSiteId(siteId)
 
       const site = sites.find(s => s.id === siteId)
@@ -282,19 +281,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 Select Customer <span className="text-red-500">*</span>
               </label>
-              <select
+              <SearchableSelect
                 value={selectedCustomerId}
                 onChange={handleCustomerChange}
                 required
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Select a customer...</option>
-                {customers?.map(customer => (
-                    <option key={customer.id} value={customer.id}>
-                        {customer.name}
-                    </option>
-                ))}
-              </select>
+                placeholder="Search customer..."
+                options={(customers || []).map(c => ({ value: c.id, label: c.name }))}
+              />
             </div>
 
             {/* Existing: Site Selection */}
@@ -302,19 +295,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Select Site (Optional)
                 </label>
-                <select
+                <SearchableSelect
                     value={selectedSiteId}
                     onChange={handleSiteChange}
                     disabled={!selectedCustomerId || sites.length === 0}
-                    className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                >
-                    <option value="">Select a site...</option>
-                    {sites.map(site => (
-                        <option key={site.id} value={site.id}>
-                            {site.address} {site.flat_number ? `(${site.flat_number})` : ''}
-                        </option>
-                    ))}
-                </select>
+                    clearable
+                    placeholder="Search site..."
+                    options={sites.map(site => ({
+                      value: site.id,
+                      label: `${site.address}${site.flat_number ? ` (${site.flat_number})` : ''}`
+                    }))}
+                />
             </div>
           </>
         )}
@@ -390,23 +381,15 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <label className="block text-sm font-medium text-neutral-700 mb-2">
             Add from Inventory
           </label>
-          <select
-            onChange={(e) => {
-              if (e.target.value) {
-                addInventoryItem(e.target.value)
-                e.target.value = ''
-              }
-            }}
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">Select inventory item...</option>
-            {inventory.map(item => {
-              const label = [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
-              return (
-                <option key={item.id} value={item.id}>{label}</option>
-              )
-            })}
-          </select>
+          <SearchableSelect
+            value=""
+            onChange={(id) => { if (id) addInventoryItem(id) }}
+            placeholder="Search inventory item..."
+            options={inventory.map(item => ({
+              value: item.id,
+              label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
+            }))}
+          />
         </div>
 
         <div className="flex items-end">

@@ -43,6 +43,7 @@ export default function ProductInventoryView({ groupedData, measurements, thickn
           items={selectedCompany.items}
           measurements={measurements}
           thicknesses={thicknesses}
+          grades={grades}
           productType={productType}
         />
       )}

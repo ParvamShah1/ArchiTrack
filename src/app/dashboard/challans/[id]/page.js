@@ -6,6 +6,19 @@ import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
 import './print-styles.css'
 
+async function fetchImageAsDataUrl(url) {
+  if (!url) return null
+  try {
+    const res = await fetch(url, { cache: 'force-cache' })
+    if (!res.ok) return null
+    const contentType = res.headers.get('content-type') || 'image/png'
+    const buffer = Buffer.from(await res.arrayBuffer())
+    return `data:${contentType};base64,${buffer.toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
 export default async function ChallanViewPage({ params, searchParams }) {
   const { id } = await params
   const resolvedSearchParams = await searchParams
@@ -20,6 +33,8 @@ export default async function ChallanViewPage({ params, searchParams }) {
   if (!challan) {
     notFound()
   }
+
+  const logoDataUrl = await fetchImageAsDataUrl(tenant?.logo_url)
 
   return (
     <div>
@@ -52,7 +67,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
         </div>
       </div>
 
-      <ChallanPrint challan={challan} tenant={tenant} />
+      <ChallanPrint challan={challan} tenant={tenant} logoDataUrl={logoDataUrl} />
     </div>
   )
 }
