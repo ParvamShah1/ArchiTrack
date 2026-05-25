@@ -109,23 +109,44 @@ export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
       const canvas = await renderChallanCanvas()
       if (!canvas) return
 
-      const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
-      const blob = pdf.output('blob')
-      const file = new File([blob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
-
       const fromName = tenant?.business_name || tenant?.name || 'Business'
       const docLabel = challan.is_walkin ? 'Receipt' : 'Challan'
       const shareText = `*From:* ${fromName}\n*To:* ${challan.customer_name}\n${docLabel} #${challan.challan_number}`
+      const title = `${docLabel} ${challan.challan_number}`
 
-      await navigator.share({
-        files: [file],
-        title: `${docLabel} ${challan.challan_number}`,
-        text: shareText
-      })
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        alert('Sharing failed. Try downloading the PDF instead.')
+      // Prefer PDF (proper document). If the browser can't share PDFs (Samsung
+      // Internet, Mi Browser etc. throw on application/pdf), fall back to JPEG
+      // — same canvas, same content, just a more widely supported MIME type.
+      async function tryShare(file) {
+        if (!navigator.canShare || !navigator.canShare({ files: [file] })) return false
+        try {
+          await navigator.share({ files: [file], title, text: shareText })
+          return true
+        } catch (err) {
+          if (err.name === 'AbortError') return 'aborted'
+          return false
+        }
       }
+
+      // 1. Try PDF
+      const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
+      const pdfBlob = pdf.output('blob')
+      const pdfFile = new File([pdfBlob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
+      const pdfResult = await tryShare(pdfFile)
+      if (pdfResult === true || pdfResult === 'aborted') return
+
+      // 2. Fall back to JPEG
+      const jpegBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+      if (jpegBlob) {
+        const jpegFile = new File([jpegBlob], `Challan_${challan.challan_number}.jpg`, { type: 'image/jpeg' })
+        const imgResult = await tryShare(jpegFile)
+        if (imgResult === true || imgResult === 'aborted') return
+      }
+
+      alert('Sharing isn\'t available in this browser. Use Download PDF instead.')
+    } catch (err) {
+      if (err.name === 'AbortError') return
+      alert('Sharing failed. Try Download PDF instead.')
     } finally {
       setIsSharing(false)
     }
