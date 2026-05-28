@@ -21,14 +21,14 @@ export default async function CreateChallanPage() {
       <div className="mb-8">
         <Link
           href="/dashboard/challans"
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
         >
           <ArrowLeft size={20} />
           Back to Challans
         </Link>
 
         <h1 className="text-3xl font-bold tracking-tight text-brand">Create Challan / Receipt</h1>
-        <p className="text-neutral-600 mt-1">Add items from inventory or custom entries</p>
+        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Add items from inventory or custom entries</p>
       </div>
 
       <Suspense>

@@ -65,7 +65,7 @@ export const getDashboardContext = cache(async () => {
   // Single query: get this user's membership with tenant info
   const { data: memberships } = await supabase
     .from('tenant_members')
-    .select('tenant_id, role, tenants(id, name, slug, business_name, logo_url, brand_color)')
+    .select('tenant_id, role, tenants(id, name, slug, business_name, logo_url, brand_color, brand_text_color)')
     .eq('user_id', user.id)
 
   const allTenants = memberships || []

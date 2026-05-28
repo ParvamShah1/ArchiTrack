@@ -4,6 +4,7 @@ import { createLaminate } from '@/app/actions/laminates'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
+import { todayLocal } from '@/lib/utils'
 
 export default function AddLaminateForm({ siteId }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -33,7 +34,7 @@ export default function AddLaminateForm({ siteId }) {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 bg-brand text-white px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+        className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
       >
         <Plus size={20} />
         Add Laminate Entry
@@ -42,7 +43,7 @@ export default function AddLaminateForm({ siteId }) {
   }
 
   return (
-    <div className="bg-neutral-50 border border-neutral-200 rounded-xl p-6">
+    <div className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6">
       <h3 className="font-semibold mb-4">Add New Laminate Entry</h3>
       
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -57,7 +58,7 @@ export default function AddLaminateForm({ siteId }) {
               id="room"
               name="room"
               required
-              className="w-full px-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               placeholder="e.g., Living Room, Bedroom 1"
             />
           </div>
@@ -72,7 +73,7 @@ export default function AddLaminateForm({ siteId }) {
               id="model_name"
               name="model_name"
               required
-              className="w-full px-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               placeholder="e.g., Premium Oak"
             />
           </div>
@@ -87,8 +88,8 @@ export default function AddLaminateForm({ siteId }) {
               id="date"
               name="date"
               required
-              defaultValue={new Date().toISOString().split('T')[0]}
-              className="w-full px-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              defaultValue={todayLocal()}
+              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
         </div>
@@ -103,7 +104,7 @@ export default function AddLaminateForm({ siteId }) {
             name="description"
             required
             rows={2}
-            className="w-full px-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+            className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
             placeholder="Describe the laminate details"
           />
         </div>
@@ -111,13 +112,13 @@ export default function AddLaminateForm({ siteId }) {
         {/* Notes */}
         <div>
           <label htmlFor="notes" className="block text-sm font-medium mb-2">
-            Notes <span className="text-neutral-400">(Optional)</span>
+            Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
           </label>
           <textarea
             id="notes"
             name="notes"
             rows={2}
-            className="w-full px-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+            className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
             placeholder="Additional notes"
           />
         </div>
@@ -127,14 +128,14 @@ export default function AddLaminateForm({ siteId }) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex-1 bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
           >
             {isSubmitting ? 'Adding...' : 'Add Entry'}
           </button>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="px-6 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors"
+            className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
           >
             Cancel
           </button>

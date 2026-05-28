@@ -1,43 +1,69 @@
+/* Tailwind's dark: variants are now scoped to @media not print via the
+ * darkMode config (see tailwind.config.js). For the dashboard's outer
+ * containers and any custom CSS in globals.css that still uses .dark, we add
+ * explicit print overrides below so the printed page is always plain white.
+ */
 @media print {
-    @page {
-        size: auto;
-        margin: 8mm;
-    }
+  @page {
+    size: auto;
+    margin: 5mm 8mm;
+  }
 
-    * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 
-    body {
-        margin: 0;
-        padding: 0;
-    }
+  /* Force light theme for everything during print, regardless of the dashboard's
+     current theme or any .dark-scoped raw CSS in globals.css. */
+  html,
+  html.dark,
+  html.dark body,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+    margin: 0;
+    padding: 0;
+  }
 
-    /* Hide only buttons and navigation */
-    .print-hidden {
-        display: none !important;
-    }
+  /* The dashboard layout's outer wrapper has `dark:bg-[#131315]` and similar
+     utilities. Wipe any background painted by ancestors of the challan so the
+     printed page sits on plain white. */
+  body > div,
+  body > div > div,
+  main {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
 
-    .print-challan {
-        width: 130mm;
-        margin: 0 auto;
-        padding: 0;
-        box-sizing: border-box;
-        border: none !important;
-        border-radius: 0 !important;
-    }
+  /* Hide everything that isn't the challan — dashboard chrome shouldn't print */
+  nav,
+  header,
+  aside,
+  .print-hidden {
+    display: none !important;
+  }
 
-    /* Let table rows break across pages */
-    table {
-        page-break-inside: auto;
-    }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
 
-    tr {
-        page-break-inside: avoid;
-    }
+  .print-challan {
+    width: 130mm;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 
-    thead {
-        display: table-header-group;
-    }
+  /* Let table rows break across pages gracefully */
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  thead { display: table-header-group; }
 }

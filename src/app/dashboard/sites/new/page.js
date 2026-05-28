@@ -29,19 +29,19 @@ export default async function NewSitePage({ searchParams }) {
       <div className="mb-8">
         <Link
           href="/dashboard/sites"
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-black mb-4 transition-colors"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
           Back to Sites
         </Link>
         <h1 className="text-3xl font-bold tracking-tight text-brand">Add New Site</h1>
-        <p className="text-neutral-600 mt-1">
+        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
           Create a new site for <span className="font-semibold">{customer.name}</span>
         </p>
       </div>
 
       {/* Form */}
-      <div className="bg-white border border-neutral-200 rounded-2xl p-8 max-w-2xl">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 max-w-2xl">
         <form action={handleCreate} className="space-y-6">
           {/* Site Name */}
           <div>
@@ -53,7 +53,7 @@ export default async function NewSitePage({ searchParams }) {
               id="flat_number"
               name="flat_number"
               required
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
               placeholder="e.g., A-101, Flat 5B, Villa 3"
             />
           </div>
@@ -68,7 +68,7 @@ export default async function NewSitePage({ searchParams }) {
               name="address"
               required
               rows={3}
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
               placeholder="Enter complete address"
             />
           </div>
@@ -77,13 +77,13 @@ export default async function NewSitePage({ searchParams }) {
           <div className="flex gap-3 pt-4">
             <button
               type="submit"
-              className="flex-1 bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
             >
               Create Site
             </button>
             <Link
               href="/dashboard/sites"
-              className="px-6 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors text-center"
+              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
             >
               Cancel
             </Link>

@@ -2,15 +2,22 @@
 
 import { useState, useEffect } from 'react'
 import { BarChart3 } from 'lucide-react'
-import { 
-  getProductsByCompany, 
-  getProductsByGrade, 
+import {
+  getProductsByCompany,
+  getProductsByGrade,
   getProductSales,
   getSalesByType,
   getSalesByCompany,
   getSalesByBoardGrade,
   getGradesByType
 } from '@/app/actions/reports'
+import {
+  istToday,
+  istDaysAgo,
+  istStartOfMonth,
+  istStartOfPrevMonth,
+  istEndOfPrevMonth,
+} from '@/lib/ist'
 
 export default function SalesReports({ productTypes, companies, boardGrades, boardCompanies }) {
   const [selectedType, setSelectedType] = useState('')
@@ -137,31 +144,27 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
     setLoading(false)
   }
 
-  // Helper function to get date range based on filter
+  // Compute the date range for the current filter. All boundaries in IST.
   function getDateRange() {
-    const today = new Date()
     let startDate = null
     let endDate = null
 
     switch (dateRange) {
       case 'last_7_days':
-        startDate = new Date(today)
-        startDate.setDate(today.getDate() - 7)
-        startDate = startDate.toISOString().split('T')[0]
+        startDate = istDaysAgo(7)
+        endDate = istToday()
         break
-      
+
       case 'this_month':
-        startDate = new Date(today.getFullYear(), today.getMonth(), 1)
-        startDate = startDate.toISOString().split('T')[0]
+        startDate = istStartOfMonth()
+        endDate = istToday()
         break
-      
+
       case 'last_month':
-        startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-        endDate = new Date(today.getFullYear(), today.getMonth(), 0)
-        startDate = startDate.toISOString().split('T')[0]
-        endDate = endDate.toISOString().split('T')[0]
+        startDate = istStartOfPrevMonth()
+        endDate = istEndOfPrevMonth()
         break
-      
+
       case 'custom':
         startDate = customStart || null
         endDate = customEnd || null
@@ -221,11 +224,11 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
       : 'Select Category'
 
   return (
-    <div className="bg-white border border-neutral-200 rounded-2xl p-6">
+    <div className="bg-white dark:bg-[#1a1a1d] border border-neutral-200 dark:border-white/5 rounded-2xl p-5 sm:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-neutral-200 flex-wrap gap-4">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-neutral-200 dark:border-white/5 flex-wrap gap-4">
         <div className="flex items-center gap-3">
-          <div className="bg-brand text-white p-2 rounded-lg">
+          <div className="bg-brand text-brand-contrast p-2 rounded-lg">
             <BarChart3 className="w-5 h-5" />
           </div>
           <h2 className="text-2xl font-bold text-brand">Sales Reports</h2>
@@ -233,39 +236,25 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
         
         {/* Date Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-neutral-100/50 p-1 rounded-lg border border-neutral-200">
-            <button
-              onClick={() => setDateRange('last_7_days')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                dateRange === 'last_7_days' ? 'bg-brand text-white font-semibold' : 'text-neutral-600 hover:text-brand hover:bg-brand/5'
-              }`}
-            >
-              Last 7 Days
-            </button>
-            <button
-              onClick={() => setDateRange('this_month')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                dateRange === 'this_month' ? 'bg-brand text-white font-semibold' : 'text-neutral-600 hover:text-brand hover:bg-brand/5'
-              }`}
-            >
-              This Month
-            </button>
-            <button
-              onClick={() => setDateRange('last_month')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                dateRange === 'last_month' ? 'bg-brand text-white font-semibold' : 'text-neutral-600 hover:text-brand hover:bg-brand/5'
-              }`}
-            >
-              Last Month
-            </button>
-            <button
-              onClick={() => setDateRange('custom')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                dateRange === 'custom' ? 'bg-brand text-white font-semibold' : 'text-neutral-600 hover:text-brand hover:bg-brand/5'
-              }`}
-            >
-              Custom
-            </button>
+          <div className="flex items-center gap-2 bg-neutral-100/50 dark:bg-white/5 p-1 rounded-lg border border-neutral-200 dark:border-white/10">
+            {[
+              { key: 'last_7_days', label: 'Last 7 Days' },
+              { key: 'this_month', label: 'This Month' },
+              { key: 'last_month', label: 'Last Month' },
+              { key: 'custom', label: 'Custom' },
+            ].map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setDateRange(opt.key)}
+                className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+                  dateRange === opt.key
+                    ? 'bg-brand text-brand-contrast font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-300 hover:text-brand hover:bg-brand/5 dark:hover:bg-white/10'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           {dateRange === 'custom' && (
@@ -274,14 +263,14 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-3 py-1.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
-              <span className="text-neutral-400">-</span>
+              <span className="text-neutral-400 dark:text-neutral-500">-</span>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-3 py-1.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           )}
@@ -292,13 +281,13 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         {/* Product Type Dropdown */}
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             1. Product Type
           </label>
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="w-full px-4 py-2.5 border border-neutral-300 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
+            className="w-full px-4 py-2.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
           >
             <option value="">-- Choose Type --</option>
             {productTypes.map(type => (
@@ -309,14 +298,14 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
 
         {/* Category Dropdown (Company or Grade) */}
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             2. {secondDropdownLabel}
           </label>
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             disabled={!selectedType || availableCategories.length === 0}
-            className="w-full px-4 py-2.5 border border-neutral-300 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 dark:disabled:bg-neutral-900 disabled:text-neutral-400 dark:disabled:text-neutral-600 disabled:cursor-not-allowed"
           >
             <option value="">-- Choose {isCompanyBased ? 'Company' : 'Type'} --</option>
             {availableCategories.map(option => (
@@ -329,14 +318,14 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
 
         {/* Specific Product Dropdown */}
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             3. Specific Product
           </label>
           <select
             value={selectedProduct}
             onChange={(e) => setSelectedProduct(e.target.value)}
             disabled={!selectedCategory || products.length === 0}
-            className="w-full px-4 py-2.5 border border-neutral-300 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 dark:disabled:bg-neutral-900 disabled:text-neutral-400 dark:disabled:text-neutral-600 disabled:cursor-not-allowed"
           >
             <option value="">-- Choose Product --</option>
             {products.map(product => (
@@ -350,25 +339,25 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
 
       {/* Loading State */}
       {loading && (
-        <div className="text-center py-12 bg-neutral-50 rounded-xl">
+        <div className="text-center py-12 bg-neutral-50 dark:bg-neutral-900 rounded-xl">
           <div className="inline-block w-8 h-8 border-4 border-brand border-t-transparent rounded-full animate-spin mb-3"></div>
-          <p className="font-medium text-neutral-600">Loading...</p>
+          <p className="font-medium text-neutral-600 dark:text-neutral-400">Loading...</p>
         </div>
       )}
 
       {/* Sales Results */}
       {!loading && salesData && (
-        <div className="border border-neutral-200 rounded-xl overflow-hidden">
+        <div className="border border-neutral-200 dark:border-white/10 rounded-xl overflow-hidden">
           {/* Total Summary */}
-          <div className="bg-brand text-white p-6">
+          <div className="bg-brand text-brand-contrast p-6">
             <h3 className="text-lg font-bold mb-4">Total Sales</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
-                <p className="text-sm text-neutral-300 mb-1">Total Quantity Sold</p>
+                <p className="text-sm text-brand-contrast/70 mb-1">Total Quantity Sold</p>
                 <p className="text-4xl font-bold">{salesData.totalQuantity}</p>
               </div>
               <div>
-                <p className="text-sm text-neutral-300 mb-1">Total Revenue</p>
+                <p className="text-sm text-brand-contrast/70 mb-1">Total Revenue</p>
                 <p className="text-4xl font-bold">₹{salesData.totalRevenue.toLocaleString('en-IN')}</p>
               </div>
             </div>
@@ -379,34 +368,34 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="bg-neutral-50 border-b border-neutral-200">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 uppercase">Challan #</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 uppercase">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 uppercase">Customer</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase">Quantity</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase">Rate</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase">Amount</th>
+                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-white/10">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Challan #</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Date</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Customer</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Quantity</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Rate</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {salesData.data.map((sale) => (
-                    <tr key={sale.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-neutral-900">
+                    <tr key={sale.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                      <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">
                         {sale.challan?.challan_number}
                       </td>
-                      <td className="px-4 py-3 text-neutral-600">
+                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
                         {sale.challan?.date ? new Date(sale.challan.date).toLocaleDateString('en-IN') : '-'}
                       </td>
-                      <td className="px-4 py-3 text-neutral-900">
+                      <td className="px-4 py-3 text-neutral-900 dark:text-neutral-100">
                         {sale.challan?.customer_name}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-neutral-900">
+                      <td className="px-4 py-3 text-right font-semibold text-neutral-900 dark:text-neutral-100">
                         {sale.quantity}
                       </td>
-                      <td className="px-4 py-3 text-right text-neutral-600">
+                      <td className="px-4 py-3 text-right text-neutral-600 dark:text-neutral-400">
                         {sale.rate ? `₹${sale.rate.toFixed(2)}` : '-'}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-neutral-900">
+                      <td className="px-4 py-3 text-right font-bold text-neutral-900 dark:text-neutral-100">
                         ₹{sale.amount.toFixed(2)}
                       </td>
                     </tr>
@@ -419,7 +408,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
           {/* No Sales Message */}
           {salesData.data && salesData.data.length === 0 && (
             <div className="p-12 text-center">
-              <p className="text-lg font-medium text-neutral-600">No sales found for this product</p>
+              <p className="text-lg font-medium text-neutral-600 dark:text-neutral-400">No sales found for this product</p>
             </div>
           )}
         </div>
@@ -427,10 +416,10 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
 
       {/* Empty State */}
       {!loading && !salesData && (
-        <div className="border-2 border-dashed border-neutral-300 rounded-xl p-12 text-center">
-          <BarChart3 className="w-16 h-16 mx-auto mb-4 text-neutral-400" />
-          <p className="text-neutral-600 font-medium">Select a product to view sales data</p>
-          <p className="text-sm text-neutral-500 mt-2">Choose product type, then category, then specific product</p>
+        <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-12 text-center">
+          <BarChart3 className="w-16 h-16 mx-auto mb-4 text-neutral-400 dark:text-neutral-500" />
+          <p className="text-neutral-600 dark:text-neutral-400 font-medium">Select a product to view sales data</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2">Choose product type, then category, then specific product</p>
         </div>
       )}
     </div>

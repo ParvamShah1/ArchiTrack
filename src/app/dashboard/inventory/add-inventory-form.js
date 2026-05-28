@@ -48,7 +48,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
             value={productType}
             onChange={(e) => setProductType(e.target.value)}
             required
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           >
             {productTypes.map((type) => (
               <option key={type.id} value={type.name}>{type.name}</option>
@@ -65,7 +65,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
             id="company_id"
             name="company_id"
             required
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           >
             <option value="">Select company</option>
             {companies.map((company) => (
@@ -84,7 +84,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
               id="grade"
               name="grade"
               required
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="">Select grade</option>
               {grades.map((grade) => (
@@ -104,7 +104,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
               id="measurement"
               name="measurement"
               required
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="">Select measurement</option>
               {measurements.map((m) => (
@@ -123,7 +123,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
             id="thickness"
             name="thickness"
             required
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           >
             <option value="">Select thickness</option>
             {thicknesses.map((t) => (
@@ -143,7 +143,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
             name="quantity"
             required
             min="0"
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
             placeholder="0"
           />
         </div>
@@ -151,13 +151,13 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
 
       <div>
         <label htmlFor="notes" className="block text-sm font-medium mb-2">
-          Notes <span className="text-neutral-400">(Optional)</span>
+          Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
         </label>
         <textarea
           id="notes"
           name="notes"
           rows={2}
-          className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+          className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
           placeholder="Additional notes"
         />
       </div>
@@ -165,7 +165,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
+        className="w-full bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
       >
         {isSubmitting ? 'Adding...' : 'Add to Inventory'}
       </button>

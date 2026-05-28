@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
+import BrandColorEditor from './brand-color-editor'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -24,11 +25,16 @@ export default async function SettingsPage() {
     <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight text-brand">Settings</h1>
-        <p className="text-neutral-600 mt-1">Manage your business configuration</p>
+        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your business configuration</p>
       </div>
 
       {/* Business Info */}
       <BusinessInfoDisplay tenant={tenant} />
+
+      {/* Brand Color */}
+      <div className="mt-8">
+        <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />
+      </div>
 
       {/* Product Types */}
       <div className="mt-8">
@@ -38,7 +44,7 @@ export default async function SettingsPage() {
       {/* Product Configuration */}
       <div className="mt-8">
         <h2 className="text-xl font-bold mb-4">Product Configuration</h2>
-        <p className="text-neutral-600 text-sm mb-6">
+        <p className="text-neutral-600 dark:text-neutral-400 text-sm mb-6">
           Customize measurements, thicknesses, and grades for each product type.
           New companies created will use these values to auto-generate inventory.
         </p>

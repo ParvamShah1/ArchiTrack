@@ -28,6 +28,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Dark mode: tell the browser to use dark form controls, scrollbars, etc. */
+html.dark {
+  color-scheme: dark;
+}
+html.dark body {
+  background: #0a0a0a;
+  color: #f5f5f5;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -43,27 +52,24 @@ body {
   border-radius: 4px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: #404040;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-brand);
 }
 
-/* Hero backdrop blobs (warm-tone, slow drift) */
-@keyframes blob-drift-a {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(40px, -28px, 0) scale(1.08); }
+/* Force the challan print template back to light no matter the dashboard theme */
+@media print {
+  html.dark, html.dark body {
+    background: white !important;
+    color: black !important;
+  }
+  .print-challan, .print-challan * {
+    background: white !important;
+    color: black !important;
+    border-color: #d4d4d4 !important;
+  }
 }
-@keyframes blob-drift-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-32px, 36px, 0) scale(0.94); }
-}
-@keyframes blob-drift-c {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(20px, 40px, 0) scale(1.05); }
-}
-.animate-blob-a { animation: blob-drift-a 18s ease-in-out infinite; }
-.animate-blob-b { animation: blob-drift-b 22s ease-in-out infinite; }
-.animate-blob-c { animation: blob-drift-c 26s ease-in-out infinite; }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-blob-a, .animate-blob-b, .animate-blob-c { animation: none; }
-}

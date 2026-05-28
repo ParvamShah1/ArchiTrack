@@ -1,0 +1,171 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  LayoutDashboard, Package, FileText, Users, Building2,
+  Code2, Settings, ChevronsLeft, ChevronsRight,
+  Menu, X
+} from 'lucide-react'
+
+const LINKS = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
+  { href: '/dashboard/challans', label: 'Challans', icon: FileText },
+  { href: '/dashboard/customers', label: 'Customers', icon: Users },
+  { href: '/dashboard/sites', label: 'Sites', icon: Building2 },
+  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+]
+
+const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
+
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl }) {
+  const pathname = usePathname()
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  // Restore collapsed pref after mount (avoid SSR mismatch)
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(COLLAPSED_KEY)
+      if (stored === '1') setCollapsed(true)
+    } catch {}
+  }, [])
+
+  function toggleCollapse() {
+    const next = !collapsed
+    setCollapsed(next)
+    try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0') } catch {}
+  }
+
+  // Close mobile drawer on navigation
+  useEffect(() => { setMobileOpen(false) }, [pathname])
+
+  // Lock scroll while mobile drawer is open
+  useEffect(() => {
+    if (mobileOpen) document.body.style.overflow = 'hidden'
+    else document.body.style.overflow = ''
+    return () => { document.body.style.overflow = '' }
+  }, [mobileOpen])
+
+  const isActive = (href) => {
+    if (href === '/dashboard') return pathname === '/dashboard'
+    return pathname.startsWith(href)
+  }
+
+  // Reusable nav list (used by both desktop sidebar and mobile drawer)
+  function NavList({ showLabels }) {
+    return (
+      <nav className="flex-1 flex flex-col gap-1 px-3">
+        {LINKS.map(link => {
+          const Icon = link.icon
+          const active = isActive(link.href)
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              title={!showLabels ? link.label : undefined}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-neutral-100 text-neutral-900 dark:bg-white/[0.06] dark:text-white'
+                  : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/[0.04]'
+              } ${!showLabels ? 'justify-center' : ''}`}
+            >
+              <Icon size={18} className="flex-shrink-0" />
+              {showLabels && <span className="truncate">{link.label}</span>}
+            </Link>
+          )
+        })}
+      </nav>
+    )
+  }
+
+  function Brand({ showLabel }) {
+    return (
+      <div className={`flex items-center gap-2.5 ${showLabel ? 'px-5' : 'px-3 justify-center'} h-16`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain flex-shrink-0" />
+        {showLabel && (
+          <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-white">
+            ArchiTrack
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {/* Mobile top bar (shown only on small screens) */}
+      <div className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between h-14 px-4 bg-white dark:bg-[#0f0f10] border-b border-neutral-200 dark:border-white/5">
+        <div className="flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain" />
+          <span className="text-sm font-semibold text-neutral-900 dark:text-white">ArchiTrack</span>
+        </div>
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="inline-flex items-center justify-center w-9 h-9 rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10 transition-colors"
+          aria-label="Open menu"
+        >
+          <Menu size={20} />
+        </button>
+      </div>
+
+      {/* Desktop sidebar */}
+      <aside
+        className={`hidden md:flex sticky top-0 h-screen flex-col bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 transition-[width] duration-200 ease-out ${
+          collapsed ? 'w-[68px]' : 'w-60'
+        }`}
+      >
+        <Brand showLabel={!collapsed} />
+        <div className="h-px bg-white/5 mx-3" />
+        <div className="flex-1 overflow-y-auto py-3">
+          <NavList showLabels={!collapsed} />
+        </div>
+        <div className="px-3 py-3 border-t border-neutral-200 dark:border-white/5">
+          <button
+            onClick={toggleCollapse}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="w-full flex items-center justify-center gap-2 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 dark:hover:text-white dark:hover:bg-white/5 rounded-lg py-2 text-sm transition-colors"
+          >
+            {collapsed ? <ChevronsRight size={16} /> : (<><ChevronsLeft size={16} /> <span className="text-xs">Collapse</span></>)}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile drawer */}
+      <div
+        className={`md:hidden print:hidden fixed inset-0 z-40 transition-opacity duration-300 ${mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+        onClick={() => setMobileOpen(false)}
+      >
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      </div>
+      <aside
+        className={`md:hidden print:hidden fixed top-0 bottom-0 left-0 z-40 w-[280px] bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between h-14 px-4 border-b border-neutral-200 dark:border-white/5">
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain" />
+            <span className="text-sm font-semibold text-neutral-900 dark:text-white">ArchiTrack</span>
+          </div>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center justify-center w-9 h-9 rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10 transition-colors"
+            aria-label="Close menu"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto py-3">
+          <NavList showLabels={true} />
+        </div>
+      </aside>
+    </>
+  )
+}

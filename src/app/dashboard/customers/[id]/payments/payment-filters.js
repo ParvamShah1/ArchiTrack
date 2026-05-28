@@ -81,8 +81,8 @@ export default function PaymentFilters({ customerId }) {
             onClick={() => handleFilterChange(filter.value)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               currentFilter === filter.value
-                ? 'bg-brand text-white'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                ? 'bg-brand text-brand-contrast'
+                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-white/10'
             }`}
           >
             {filter.label}
@@ -92,7 +92,7 @@ export default function PaymentFilters({ customerId }) {
             <select
               value={selectedYear}
               onChange={(e) => handleYearChange(e.target.value)}
-              className="px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+              className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
             >
               {years.map((year) => (
                 <option key={year} value={year}>
@@ -108,20 +108,20 @@ export default function PaymentFilters({ customerId }) {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+                className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
                 placeholder="Start Date"
               />
-              <span className="text-neutral-600">to</span>
+              <span className="text-neutral-600 dark:text-neutral-400">to</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+                className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
                 placeholder="End Date"
               />
               <button
                 onClick={handleCustomDateApply}
-                className="px-4 py-2 bg-brand text-white rounded-lg text-sm font-medium hover:bg-brand-dark transition-colors"
+                className="px-4 py-2 bg-brand text-brand-contrast rounded-lg text-sm font-medium hover:bg-brand-dark transition-colors"
               >
                 Apply
               </button>

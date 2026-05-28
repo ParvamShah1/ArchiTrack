@@ -135,250 +135,64 @@ export async function getProductsByGrade(grade) {
   return { data, error: null }
 }
 
-// Get sales for a specific product
-export async function getProductSales(inventoryId, startDate = null, endDate = null) {
+// Shared shape — server-side RPC `sales_report` returns flat rows; we shape them
+// into the { challan: {...} } structure the existing UI expects.
+function shapeReportRows(rows) {
+  return (rows || []).map(r => ({
+    id: r.id,
+    description: r.description,
+    quantity: r.quantity,
+    rate: r.rate,
+    amount: r.amount,
+    challan: {
+      challan_number: r.challan_number,
+      date: r.challan_date,
+      customer_name: r.customer_name,
+    },
+  }))
+}
+
+async function callSalesReport(params) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+  const { data, error } = await supabase.rpc('sales_report', {
+    p_tenant: tenantId,
+    p_inventory_id: params.inventoryId || null,
+    p_product_type: params.productType || null,
+    p_company_id: params.companyId || null,
+    p_grade: params.grade || null,
+    p_start_date: params.startDate || null,
+    p_end_date: params.endDate || null,
+  })
 
+  if (error) {
+    return { data: [], totalQuantity: 0, totalRevenue: 0, error: error.message }
+  }
+
+  const totalQuantity = data.reduce((sum, row) => sum + (row.quantity || 0), 0)
+  const totalRevenue = data.reduce((sum, row) => sum + (parseFloat(row.amount) || 0), 0)
+  return { data: shapeReportRows(data), totalQuantity, totalRevenue, error: null }
+}
+
+// Get sales for a specific product
+export async function getProductSales(inventoryId, startDate = null, endDate = null) {
   if (!inventoryId) {
     return { data: null, totalQuantity: 0, totalRevenue: 0, error: null }
   }
-
-  // If date filters are provided, first get challan IDs in date range
-  let challanIds = null
-  if (startDate || endDate) {
-    let challanQuery = supabase
-      .from('challans')
-      .select('id')
-      .eq('tenant_id', tenantId)
-
-    if (startDate) {
-      challanQuery = challanQuery.gte('date', startDate)
-    }
-    if (endDate) {
-      challanQuery = challanQuery.lte('date', endDate)
-    }
-
-    const { data: challans } = await challanQuery
-    challanIds = challans?.map(c => c.id) || []
-
-    if (challanIds.length === 0) {
-      return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-    }
-  }
-
-  let query = supabase
-    .from('challan_items')
-    .select(`
-      id,
-      description,
-      quantity,
-      rate,
-      amount,
-      challan:challan_id (
-        challan_number,
-        date,
-        customer_name
-      )
-    `)
-    .eq('tenant_id', tenantId)
-    .eq('inventory_id', inventoryId)
-    .order('challan(date)', { ascending: false })
-
-  if (challanIds) {
-    query = query.in('challan_id', challanIds)
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    return { data: null, totalQuantity: 0, totalRevenue: 0, error: error.message }
-  }
-
-  const totalQuantity = data.reduce((sum, item) => sum + (item.quantity || 0), 0)
-  const totalRevenue = data.reduce((sum, item) => sum + (item.amount || 0), 0)
-
-  return { data, totalQuantity, totalRevenue, error: null }
+  return callSalesReport({ inventoryId, startDate, endDate })
 }
 
 // Get aggregated sales by product type
 export async function getSalesByType(productType, startDate = null, endDate = null) {
-  const supabase = await createClient()
-  const tenantId = await getTenantId()
-
-  const { data: inventoryItems } = await supabase
-    .from('inventory')
-    .select('id')
-    .eq('tenant_id', tenantId)
-    .eq('product_type', productType)
-
-  if (!inventoryItems || inventoryItems.length === 0) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-  }
-
-  const inventoryIds = inventoryItems.map(item => item.id)
-
-  let challanIds = null
-  if (startDate || endDate) {
-    let challanQuery = supabase
-      .from('challans')
-      .select('id')
-      .eq('tenant_id', tenantId)
-
-    if (startDate) challanQuery = challanQuery.gte('date', startDate)
-    if (endDate) challanQuery = challanQuery.lte('date', endDate)
-
-    const { data: challans } = await challanQuery
-    challanIds = challans?.map(c => c.id) || []
-
-    if (challanIds.length === 0) {
-      return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-    }
-  }
-
-  let query = supabase
-    .from('challan_items')
-    .select(`
-      id, description, quantity, rate, amount,
-      challan:challan_id (challan_number, date, customer_name)
-    `)
-    .eq('tenant_id', tenantId)
-    .in('inventory_id', inventoryIds)
-    .order('challan(date)', { ascending: false })
-
-  if (challanIds) {
-    query = query.in('challan_id', challanIds)
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: error.message }
-  }
-
-  const totalQuantity = data.reduce((sum, item) => sum + (item.quantity || 0), 0)
-  const totalRevenue = data.reduce((sum, item) => sum + (item.amount || 0), 0)
-
-  return { data, totalQuantity, totalRevenue, error: null }
+  return callSalesReport({ productType, startDate, endDate })
 }
 
 // Get aggregated sales by company
 export async function getSalesByCompany(companyId, startDate = null, endDate = null) {
-  const supabase = await createClient()
-  const tenantId = await getTenantId()
-
-  const { data: inventoryItems } = await supabase
-    .from('inventory')
-    .select('id')
-    .eq('company_id', companyId)
-
-  if (!inventoryItems || inventoryItems.length === 0) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-  }
-
-  const inventoryIds = inventoryItems.map(item => item.id)
-
-  let challanIds = null
-  if (startDate || endDate) {
-    let challanQuery = supabase
-      .from('challans')
-      .select('id')
-      .eq('tenant_id', tenantId)
-
-    if (startDate) challanQuery = challanQuery.gte('date', startDate)
-    if (endDate) challanQuery = challanQuery.lte('date', endDate)
-
-    const { data: challans } = await challanQuery
-    challanIds = challans?.map(c => c.id) || []
-
-    if (challanIds.length === 0) {
-      return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-    }
-  }
-
-  let query = supabase
-    .from('challan_items')
-    .select(`
-      id, description, quantity, rate, amount,
-      challan:challan_id (challan_number, date, customer_name)
-    `)
-    .eq('tenant_id', tenantId)
-    .in('inventory_id', inventoryIds)
-    .order('challan(date)', { ascending: false })
-
-  if (challanIds) {
-    query = query.in('challan_id', challanIds)
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: error.message }
-  }
-
-  const totalQuantity = data.reduce((sum, item) => sum + (item.quantity || 0), 0)
-  const totalRevenue = data.reduce((sum, item) => sum + (item.amount || 0), 0)
-
-  return { data, totalQuantity, totalRevenue, error: null }
+  return callSalesReport({ companyId, startDate, endDate })
 }
 
 // Get aggregated sales by grade (for Board, MDF, Flexi)
 export async function getSalesByBoardGrade(grade, startDate = null, endDate = null) {
-  const supabase = await createClient()
-  const tenantId = await getTenantId()
-
-  const { data: inventoryItems } = await supabase
-    .from('inventory')
-    .select('id')
-    .eq('tenant_id', tenantId)
-    .eq('grade', grade)
-
-  if (!inventoryItems || inventoryItems.length === 0) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-  }
-
-  const inventoryIds = inventoryItems.map(item => item.id)
-
-  let challanIds = null
-  if (startDate || endDate) {
-    let challanQuery = supabase
-      .from('challans')
-      .select('id')
-      .eq('tenant_id', tenantId)
-
-    if (startDate) challanQuery = challanQuery.gte('date', startDate)
-    if (endDate) challanQuery = challanQuery.lte('date', endDate)
-
-    const { data: challans } = await challanQuery
-    challanIds = challans?.map(c => c.id) || []
-
-    if (challanIds.length === 0) {
-      return { data: [], totalQuantity: 0, totalRevenue: 0, error: null }
-    }
-  }
-
-  let query = supabase
-    .from('challan_items')
-    .select(`
-      id, description, quantity, rate, amount,
-      challan:challan_id (challan_number, date, customer_name)
-    `)
-    .eq('tenant_id', tenantId)
-    .in('inventory_id', inventoryIds)
-    .order('challan(date)', { ascending: false })
-
-  if (challanIds) {
-    query = query.in('challan_id', challanIds)
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    return { data: [], totalQuantity: 0, totalRevenue: 0, error: error.message }
-  }
-
-  const totalQuantity = data.reduce((sum, item) => sum + (item.quantity || 0), 0)
-  const totalRevenue = data.reduce((sum, item) => sum + (item.amount || 0), 0)
-
-  return { data, totalQuantity, totalRevenue, error: null }
+  return callSalesReport({ grade, startDate, endDate })
 }

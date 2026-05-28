@@ -6,10 +6,10 @@ import { cache } from 'react'
 
 const TENANT_COOKIE = 'x-tenant-id'
 
-export async function getTenantId() {
+export const getTenantId = cache(async () => {
   const cookieStore = await cookies()
   return cookieStore.get(TENANT_COOKIE)?.value || null
-}
+})
 
 export const getTenant = cache(async function getTenant() {
   const tenantId = await getTenantId()

@@ -1,0 +1,24 @@
+{
+  "name": "ArchiTrack",
+  "short_name": "ArchiTrack",
+  "description": "Manage your store. Not spreadsheets.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#131315",
+  "theme_color": "#131315",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/architrack-mark.png",
+      "type": "image/png",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/architrack-mark.png",
+      "type": "image/png",
+      "sizes": "any",
+      "purpose": "maskable"
+    }
+  ]
+}

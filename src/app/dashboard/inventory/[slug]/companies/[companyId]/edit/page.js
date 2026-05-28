@@ -19,17 +19,17 @@ export default async function EditCompanyPage({ params }) {
       <div className="mb-8">
         <Link
           href={`/dashboard/inventory/${slug}/companies`}
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4 transition-colors"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
           Back to Companies
         </Link>
 
         <h1 className="text-3xl font-bold tracking-tight text-brand">Edit Company</h1>
-        <p className="text-neutral-600 mt-1">Update company information</p>
+        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Update company information</p>
       </div>
 
-      <div className="bg-white border border-neutral-200 rounded-2xl p-8 max-w-2xl">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 max-w-2xl">
         <form action={handleUpdate} className="space-y-6">
           <input type="hidden" name="slug" value={slug} />
 
@@ -43,7 +43,7 @@ export default async function EditCompanyPage({ params }) {
               name="name"
               required
               defaultValue={company.name}
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
               placeholder="Enter company name"
             />
           </div>
@@ -51,13 +51,13 @@ export default async function EditCompanyPage({ params }) {
           <div className="flex gap-3 pt-4">
             <button
               type="submit"
-              className="flex-1 bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
             >
               Update Company
             </button>
             <Link
               href={`/dashboard/inventory/${slug}/companies`}
-              className="px-6 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors text-center"
+              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
             >
               Cancel
             </Link>

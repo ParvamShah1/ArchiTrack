@@ -9,17 +9,17 @@ export default function NewCustomerPage() {
       <div className="mb-8">
         <Link
           href="/dashboard/customers"
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-black mb-4 transition-colors"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
           Back to Customers
         </Link>
         <h1 className="text-3xl font-bold tracking-tight text-brand">Add New Customer</h1>
-        <p className="text-neutral-600 mt-1">Create a new customer record</p>
+        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Create a new customer record</p>
       </div>
 
       {/* Form */}
-      <div className="bg-white border border-neutral-200 rounded-2xl p-8 max-w-2xl">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 max-w-2xl">
         <form action={createCustomer} className="space-y-6">
           {/* Name */}
           <div>
@@ -31,7 +31,7 @@ export default function NewCustomerPage() {
               id="name"
               name="name"
               required
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
               placeholder="Enter customer name"
             />
           </div>
@@ -47,22 +47,22 @@ export default function NewCustomerPage() {
               name="phone"
               required
               pattern="[0-9]{10}"
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
               placeholder="9876543210"
             />
-            <p className="text-xs text-neutral-500 mt-1">10-digit mobile number</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">10-digit mobile number</p>
           </div>
 
           {/* Email */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2">
-              Email Address <span className="text-neutral-400">(Optional)</span>
+              Email Address <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
             <input
               type="email"
               id="email"
               name="email"
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
               placeholder="customer@example.com"
             />
           </div>
@@ -71,13 +71,13 @@ export default function NewCustomerPage() {
           <div className="flex gap-3 pt-4">
             <button
               type="submit"
-              className="flex-1 bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
             >
               Add Customer
             </button>
             <Link
               href="/dashboard/customers"
-              className="px-6 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors text-center"
+              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
             >
               Cancel
             </Link>

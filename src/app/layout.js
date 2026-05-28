@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { themeInitScript } from "@/components/theme-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,18 +19,33 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: "SwatikPly - Business Management",
-  description: "Store Management System",
+  title: "ArchiTrack",
+  description: "Inventory, challans, customers, payments and sales reports — everything a plywood business needs, in one powerful app.",
   icons: {
-    icon: '/logo.jpg',
-    shortcut: '/logo.jpg',
-    apple: '/logo.jpg',
+    icon: [
+      { url: '/architrack-mark.png', type: 'image/png' },
+    ],
+    shortcut: '/architrack-mark.png',
+    apple: '/architrack-mark.png',
   },
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'ArchiTrack',
+    statusBarStyle: 'black-translucent',
+  },
+};
+
+export const viewport = {
+  themeColor: '#131315',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} antialiased`}
       >

@@ -49,10 +49,10 @@ export default function EditInventoryModal({ item, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-bold text-brand">Edit Inventory Item</h3>
-          <button onClick={onClose} className="p-2 hover:bg-neutral-100 rounded-lg transition-colors">
+          <button onClick={onClose} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -64,7 +64,7 @@ export default function EditInventoryModal({ item, onClose }) {
             {/* Product Type (Read-only) */}
             <div>
               <label className="block text-sm font-medium mb-2">Product Type</label>
-              <div className="px-4 py-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-700">
+              <div className="px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-700 dark:text-neutral-300">
                 {item.product_type}
               </div>
             </div>
@@ -79,7 +79,7 @@ export default function EditInventoryModal({ item, onClose }) {
                 name="company_id"
                 required
                 defaultValue={item.company_id}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               >
                 <option value="">Select company</option>
                 {companies.map((company) => (
@@ -99,7 +99,7 @@ export default function EditInventoryModal({ item, onClose }) {
                   name="grade"
                   required
                   defaultValue={item.grade}
-                  className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                  className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
                 >
                   <option value="">Select grade</option>
                   {grades.map((g) => (
@@ -120,7 +120,7 @@ export default function EditInventoryModal({ item, onClose }) {
                   name="measurement"
                   required
                   defaultValue={item.measurement}
-                  className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                  className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
                 >
                   <option value="">Select measurement</option>
                   {measurements.map((m) => (
@@ -140,7 +140,7 @@ export default function EditInventoryModal({ item, onClose }) {
                 name="thickness"
                 required
                 defaultValue={item.thickness}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               >
                 <option value="">Select thickness</option>
                 {thicknesses.map((t) => (
@@ -161,7 +161,7 @@ export default function EditInventoryModal({ item, onClose }) {
                 required
                 min="0"
                 defaultValue={item.quantity}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -173,7 +173,7 @@ export default function EditInventoryModal({ item, onClose }) {
               name="notes"
               rows={2}
               defaultValue={item.notes || ''}
-              className="w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
             />
           </div>
 
@@ -181,14 +181,14 @@ export default function EditInventoryModal({ item, onClose }) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 bg-brand text-white py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
+              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Updating...' : 'Update Item'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors"
+              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
             >
               Cancel
             </button>

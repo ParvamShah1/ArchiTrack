@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createChallan } from '@/app/actions/challans'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { todayLocal } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
@@ -29,7 +30,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [phone, setPhone] = useState('')
   const [additionalPhone, setAdditionalPhone] = useState('')
 
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(todayLocal)
   const [items, setItems] = useState([])
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
@@ -189,9 +190,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white border border-neutral-200 rounded-2xl p-8">
+    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8">
       {/* Walk-in Toggle */}
-      <div className="flex items-center gap-3 mb-6 p-4 bg-neutral-50 rounded-xl border border-neutral-200">
+      <div className="flex items-center gap-3 mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
         <button
           type="button"
           onClick={() => {
@@ -202,7 +203,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             setSiteAddress('')
           }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            !isWalkin ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+            !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
           }`}
         >
           <Users size={16} />
@@ -220,7 +221,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             setSiteAddress('')
           }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            isWalkin ? 'bg-brand text-white shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
+            isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
           }`}
         >
           <UserX size={16} />
@@ -232,14 +233,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {/* Challan Number */}
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             {isWalkin ? 'Receipt No.' : 'Challan No.'}
           </label>
           <input
             type="text"
             value={nextChallanNumber}
             disabled
-            className="w-full px-4 py-3 bg-neutral-100 border border-neutral-300 rounded-xl font-mono font-bold text-lg"
+            className="w-full px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl font-mono font-bold text-lg"
           />
         </div>
 
@@ -247,7 +248,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <>
             {/* Walk-in: Customer Name (text input) */}
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Customer Name <span className="text-red-500">*</span>
               </label>
               <input
@@ -256,13 +257,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 onChange={(e) => setCustomerName(e.target.value)}
                 required
                 placeholder="Enter customer name"
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             {/* Walk-in: Phone (editable) */}
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Phone Number
               </label>
               <input
@@ -270,7 +271,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Enter phone number"
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </>
@@ -278,7 +279,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <>
             {/* Existing: Customer Selection */}
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 Select Customer <span className="text-red-500">*</span>
               </label>
               <SearchableSelect
@@ -292,7 +293,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
             {/* Existing: Site Selection */}
             <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                     Select Site (Optional)
                 </label>
                 <SearchableSelect
@@ -312,7 +313,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
         {/* Site Address */}
         <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                 {isWalkin ? 'Address' : 'Site Address'}
             </label>
             <input
@@ -325,7 +326,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     }
                 }}
                 placeholder={isWalkin ? 'Enter address (optional)' : 'Auto-filled from site or type manually'}
-                className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
         </div>
 
@@ -333,20 +334,20 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <>
             {/* Phone Number (read-only for existing) */}
             <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                     Phone Number
                 </label>
                 <input
                     type="text"
                     value={phone}
                     readOnly
-                    className="w-full px-4 py-3 bg-neutral-100 border border-neutral-300 rounded-xl text-neutral-500 cursor-not-allowed"
+                    className="w-full px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-neutral-500 dark:text-neutral-400 cursor-not-allowed"
                 />
             </div>
 
             {/* Additional Phone */}
             <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                     Additional Phone
                 </label>
                 <input
@@ -354,7 +355,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     value={additionalPhone}
                     onChange={(e) => setAdditionalPhone(e.target.value)}
                     placeholder="Enter alternate number"
-                    className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
             </div>
           </>
@@ -362,7 +363,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
         {/* Date */}
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             Date <span className="text-red-500">*</span>
           </label>
           <input
@@ -370,7 +371,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             value={date}
             onChange={(e) => setDate(e.target.value)}
             required
-            className="w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -378,7 +379,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       {/* Add Item Buttons */}
       <div className="flex gap-3 mb-6">
         <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 mb-2">
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             Add from Inventory
           </label>
           <SearchableSelect
@@ -396,7 +397,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <button
             type="button"
             onClick={addCustomItem}
-            className="flex items-center gap-2 px-5 py-3 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors whitespace-nowrap"
+            className="flex items-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
           >
             <Plus size={20} />
             Add Custom Item
@@ -409,24 +410,24 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         <h3 className="text-lg font-semibold mb-4">Items</h3>
 
         {items.length === 0 ? (
-          <div className="border-2 border-dashed border-neutral-300 rounded-xl p-12 text-center">
-            <Package size={48} className="mx-auto text-neutral-400 mb-4" />
-            <p className="text-neutral-600">No items added yet</p>
-            <p className="text-neutral-500 text-sm mt-2">Add items from inventory or create custom entries</p>
+          <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-12 text-center">
+            <Package size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
+            <p className="text-neutral-600 dark:text-neutral-400">No items added yet</p>
+            <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-2">Add items from inventory or create custom entries</p>
           </div>
         ) : (
           <>
             {/* Mobile View (Cards) */}
             <div className="md:hidden space-y-4">
               {items.map((item) => (
-                <div key={item.id} className="bg-neutral-50 border border-neutral-200 rounded-xl p-4 space-y-4">
+                <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
                   {/* Description */}
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-500 uppercase mb-1">Description</label>
+                    <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
                     {item.inventory_id ? (
                       <div>
-                        <div className="font-medium text-neutral-900">{item.description}</div>
-                        <div className="text-sm text-neutral-500 mt-1">
+                        <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</div>
+                        <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                           Available: {item.maxQuantity}
                         </div>
                       </div>
@@ -436,7 +437,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         value={item.description}
                         onChange={(e) => updateItem(item.id, 'description', e.target.value)}
                         placeholder="Enter description"
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
                     )}
@@ -445,40 +446,40 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   {/* Qty & Rate Grid */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-500 uppercase mb-1">Qty</label>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
                         type="number"
                         min="1"
                         max={item.maxQuantity || undefined}
                         value={item.quantity}
                         onChange={(e) => updateItem(item.id, 'quantity', parseInt(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-500 uppercase mb-1">Rate</label>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={item.rate}
                         onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                       />
                     </div>
                   </div>
 
                   {/* Amount & Action */}
-                  <div className="flex justify-between items-center pt-3 border-t border-neutral-200">
+                  <div className="flex justify-between items-center pt-3 border-t border-neutral-200 dark:border-neutral-800">
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-500 uppercase">Amount</label>
-                      <span className="text-lg font-bold text-neutral-900">₹{item.amount.toFixed(2)}</span>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase">Amount</label>
+                      <span className="text-lg font-bold text-neutral-900 dark:text-neutral-100">₹{item.amount.toFixed(2)}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => removeItem(item.id)}
-                      className="text-red-600 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors"
+                      className="text-red-600 dark:text-red-400 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={20} />
                     </button>
@@ -488,22 +489,22 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             </div>
 
             {/* Mobile Summary Section */}
-            <div className="md:hidden mt-4 bg-neutral-50 p-4 rounded-xl border border-neutral-200 space-y-3">
+            <div className="md:hidden mt-4 bg-neutral-50 dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-neutral-600">Subtotal</span>
+                <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
                 <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
               </div>
 
               <div className="flex justify-between items-center text-sm gap-4">
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-600">CGST %</span>
+                  <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={cgstPercentage}
                     onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0"
                   />
                 </div>
@@ -512,14 +513,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
               <div className="flex justify-between items-center text-sm gap-4">
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-600">SGST %</span>
+                  <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={sgstPercentage}
                     onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0"
                   />
                 </div>
@@ -527,63 +528,63 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
               </div>
 
               <div className="flex justify-between items-center text-sm gap-4">
-                <span className="text-neutral-600">Transport</span>
+                <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-400">₹</span>
+                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={transportCharges}
                     onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
               </div>
 
               <div className="flex justify-between items-center text-sm gap-4">
-                <span className="text-neutral-600">Labour</span>
+                <span className="text-neutral-600 dark:text-neutral-400">Labour</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-400">₹</span>
+                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={labourCharges}
                     onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
               </div>
 
               <div className="flex justify-between items-center text-sm gap-4">
-                <span className="text-neutral-600">Labour</span>
+                <span className="text-neutral-600 dark:text-neutral-400">Labour</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-400">₹</span>
+                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={labourCharges}
                     onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-between items-center pt-3 border-t border-neutral-300 font-bold text-lg">
+              <div className="flex justify-between items-center pt-3 border-t border-neutral-300 dark:border-neutral-700 font-bold text-lg">
                 <span>Total</span>
                 <span>₹{total.toFixed(2)}</span>
               </div>
             </div>
 
             {/* Desktop View (Table) */}
-            <div className="hidden md:block border border-neutral-200 rounded-xl overflow-hidden">
+            <div className="hidden md:block border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
               <table className="w-full">
-                <thead className="bg-neutral-100">
+                <thead className="bg-neutral-100 dark:bg-neutral-800">
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-32">Qty</th>
@@ -592,14 +593,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     <th className="px-4 py-3 w-16"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-3">
                         {item.inventory_id ? (
                           <div>
                             <div className="font-medium">{item.description}</div>
-                            <div className="text-sm text-neutral-500">
+                            <div className="text-sm text-neutral-500 dark:text-neutral-400">
                               From inventory (Available: {item.maxQuantity})
                             </div>
                           </div>
@@ -609,7 +610,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                             value={item.description}
                             onChange={(e) => updateItem(item.id, 'description', e.target.value)}
                             placeholder="Enter description"
-                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                             required
                           />
                         )}
@@ -621,7 +622,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           max={item.maxQuantity || undefined}
                           value={item.quantity}
                           onChange={(e) => updateItem(item.id, 'quantity', parseInt(e.target.value) || 0)}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                           required
                         />
                       </td>
@@ -632,7 +633,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           step="0.01"
                           value={item.rate}
                           onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </td>
                       <td className="px-4 py-3 text-right font-semibold">
@@ -642,7 +643,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}
-                        className="p-2 hover:bg-red-100 text-red-600 rounded-lg transition-colors"
+                        className="p-2 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
                       >
                         <Trash2 size={18} />
                       </button>
@@ -650,8 +651,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-neutral-50">
-                <tr className="border-t border-neutral-200">
+              <tfoot className="bg-neutral-50 dark:bg-neutral-900">
+                <tr className="border-t border-neutral-200 dark:border-neutral-800">
                   <td colSpan="3" className="px-4 py-2 text-right text-sm">
                     Subtotal
                   </td>
@@ -663,14 +664,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <tr>
                   <td colSpan="2" className="px-4 py-2">
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600">CGST %</label>
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={cgstPercentage}
                         onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                        className="w-20 px-2 py-1 border border-neutral-300 rounded text-sm text-center"
+                        className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
                         placeholder="0"
                       />
                     </div>
@@ -686,14 +687,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <tr>
                   <td colSpan="2" className="px-4 py-2">
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600">SGST %</label>
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={sgstPercentage}
                         onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                        className="w-20 px-2 py-1 border border-neutral-300 rounded text-sm text-center"
+                        className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
                         placeholder="0"
                       />
                     </div>
@@ -709,14 +710,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <tr>
                   <td colSpan="2" className="px-4 py-2">
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600">Transport</label>
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">Transport</label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={transportCharges}
                         onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                        className="w-32 px-2 py-1 border border-neutral-300 rounded text-sm text-right"
+                        className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
                         placeholder="0.00"
                       />
                     </div>
@@ -732,14 +733,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <tr>
                   <td colSpan="2" className="px-4 py-2">
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600">Labour</label>
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">Labour</label>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={labourCharges}
                         onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
-                        className="w-32 px-2 py-1 border border-neutral-300 rounded text-sm text-right"
+                        className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
                         placeholder="0.00"
                       />
                     </div>
@@ -752,7 +753,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </td>
                   <td></td>
                 </tr>
-                <tr className="border-t-2 border-neutral-300">
+                <tr className="border-t-2 border-neutral-300 dark:border-neutral-700">
                   <td colSpan="3" className="px-4 py-4 text-right font-semibold text-lg">
                     Total
                   </td>
@@ -773,14 +774,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         <button
           type="button"
           onClick={() => router.push('/dashboard/challans')}
-          className="px-6 py-3 bg-neutral-200 hover:bg-neutral-300 rounded-xl font-medium transition-colors"
+          className="px-6 py-3 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 rounded-xl font-medium transition-colors"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isSubmitting || items.length === 0}
-          className="px-6 py-3 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Creating...' : (isWalkin ? 'Create Receipt' : 'Create Challan')}
         </button>

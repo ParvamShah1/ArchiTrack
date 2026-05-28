@@ -1,0 +1,154 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { getTenantId } from '@/lib/tenant'
+import { getUserRole } from './auth'
+import {
+  istStartOfMonth,
+  istStartOfPrevMonth,
+  istEndOfPrevMonth,
+  istKeyOffset,
+  normalizeDateValue,
+} from '@/lib/ist'
+
+/**
+ * Aggregate stats for the main dashboard overview.
+ * Returns:
+ *   - total_sales_month: sum of challan total_amount in current month
+ *   - last_month_sales: same, previous month (for % comparison)
+ *   - pending_payments: sum across customers of (billed - paid). Only for manager/owner.
+ *   - pending_invoice_count: number of customers with positive pending balance
+ *   - inventory_total: sum of quantity across inventory rows
+ *   - inventory_breakdown: short string like "PLY · MDF · LAM"
+ *   - active_customers: count of customers
+ *   - new_customers_month: customers added this month
+ *   - sales_by_day: [{ day: 'Mon', amount: 12345 }, ...] for last 9 days
+ *   - recent_challans: 3 most recent
+ */
+export async function getDashboardStats() {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  const role = await getUserRole()
+  const isManager = role === 'manager' || role === 'owner'
+
+  if (!tenantId) return null
+
+  const now = new Date()
+  const startOfMonth = istStartOfMonth(now)
+  const startOfPrevMonth = istStartOfPrevMonth(now)
+  const endOfPrevMonth = istEndOfPrevMonth(now)
+
+  // Build the 9-day window up-front so the dailySales query can run in the parallel batch
+  const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const days = []
+  for (let i = 8; i >= 0; i--) {
+    const { iso, weekday } = istKeyOffset(i, now)
+    days.push({ iso, day: dayLabels[weekday], amount: 0 })
+  }
+  const earliest = days[0].iso
+
+  // Fire every query in parallel — none of them depend on each other's results.
+  // Manager-only pending-payment queries resolve to null for non-managers.
+  const noop = Promise.resolve({ data: null })
+  const [
+    monthChallansRes,
+    prevChallansRes,
+    allChallansRes,
+    allPaymentsRes,
+    invRowsRes,
+    activeCustomersRes,
+    newCustomersMonthRes,
+    dailySalesRes,
+    recentChallansRes,
+  ] = await Promise.all([
+    supabase.from('challans')
+      .select('total_amount, date')
+      .eq('tenant_id', tenantId)
+      .gte('date', startOfMonth),
+    supabase.from('challans')
+      .select('total_amount')
+      .eq('tenant_id', tenantId)
+      .gte('date', startOfPrevMonth)
+      .lte('date', endOfPrevMonth),
+    isManager
+      ? supabase.from('challans').select('customer_id, total_amount').eq('tenant_id', tenantId)
+      : noop,
+    isManager
+      ? supabase.from('payments').select('customer_id, amount').eq('tenant_id', tenantId)
+      : noop,
+    supabase.from('inventory').select('quantity, product_type').eq('tenant_id', tenantId),
+    supabase.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId),
+    supabase.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).gte('created_at', startOfMonth),
+    supabase.from('challans').select('total_amount, date').eq('tenant_id', tenantId).gte('date', earliest),
+    supabase.from('challans')
+      .select('id, challan_number, customer_name, total_amount, date')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false })
+      .limit(3),
+  ])
+
+  // --- Sales totals ---
+  const total_sales_month = (monthChallansRes.data || []).reduce(
+    (s, c) => s + (parseFloat(c.total_amount) || 0), 0)
+  const last_month_sales = (prevChallansRes.data || []).reduce(
+    (s, c) => s + (parseFloat(c.total_amount) || 0), 0)
+  const month_change_pct = last_month_sales > 0
+    ? ((total_sales_month - last_month_sales) / last_month_sales) * 100
+    : null
+
+  // --- Pending payments (manager only) ---
+  let pending_payments = 0
+  let pending_invoice_count = 0
+  if (isManager) {
+    const billed = {}
+    for (const c of allChallansRes.data || []) {
+      if (!c.customer_id) continue
+      billed[c.customer_id] = (billed[c.customer_id] || 0) + (parseFloat(c.total_amount) || 0)
+    }
+    const paid = {}
+    for (const p of allPaymentsRes.data || []) {
+      if (!p.customer_id) continue
+      paid[p.customer_id] = (paid[p.customer_id] || 0) + (parseFloat(p.amount) || 0)
+    }
+    for (const cid of Object.keys(billed)) {
+      const pending = billed[cid] - (paid[cid] || 0)
+      if (pending > 0) {
+        pending_payments += pending
+        pending_invoice_count += 1
+      }
+    }
+  }
+
+  // --- Inventory ---
+  const invRows = invRowsRes.data || []
+  const inventory_total = invRows.reduce((s, r) => s + (parseInt(r.quantity, 10) || 0), 0)
+  const typeShortMap = { Plywood: 'PLY', Board: 'BRD', MDF: 'MDF', Flexi: 'FLX' }
+  const distinctTypes = Array.from(new Set(
+    invRows.map(r => typeShortMap[r.product_type] || r.product_type).filter(Boolean)
+  ))
+  const inventory_breakdown = distinctTypes.slice(0, 3).join(' · ')
+
+  // --- Sales by day (last 9 IST days) ---
+  const dayMap = new Map(days.map(d => [d.iso, d]))
+  for (const c of dailySalesRes.data || []) {
+    const key = normalizeDateValue(c.date)
+    const slot = dayMap.get(key)
+    if (slot) slot.amount += parseFloat(c.total_amount) || 0
+  }
+  const sales_by_day = days.map(d => ({ day: d.day, amount: d.amount }))
+
+  return {
+    total_sales_month,
+    last_month_sales,
+    month_change_pct,
+    pending_payments: isManager ? pending_payments : null,
+    pending_invoice_count: isManager ? pending_invoice_count : null,
+    inventory_total,
+    inventory_breakdown,
+    active_customers: activeCustomersRes.count || 0,
+    new_customers_month: newCustomersMonthRes.count || 0,
+    sales_by_day,
+    recent_challans: recentChallansRes.data || [],
+    is_manager: isManager,
+  }
+}

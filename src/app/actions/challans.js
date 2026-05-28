@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 
-// Get all challans
+// Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -24,6 +24,41 @@ export async function getChallans() {
   }
 
   return data
+}
+
+const CHALLANS_PAGE_SIZE = 50
+
+// Paginated list view — selects only the columns the list needs and fetches
+// just the item count rather than every challan_item row.
+export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1)
+  const from = (safePage - 1) * pageSize
+  const to = from + pageSize - 1
+
+  const { data, count, error } = await supabase
+    .from('challans')
+    .select(
+      'id, challan_number, customer_name, customer_id, date, total_amount, is_walkin, created_at, challan_items(count)',
+      { count: 'estimated' }
+    )
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .range(from, to)
+
+  if (error) {
+    console.error('Error fetching challans page:', error)
+    return { data: [], count: 0, page: safePage, pageSize }
+  }
+
+  const normalized = (data || []).map(c => ({
+    ...c,
+    items_count: c.challan_items?.[0]?.count || 0,
+  }))
+
+  return { data: normalized, count: count || 0, page: safePage, pageSize }
 }
 
 // Get single challan
@@ -123,55 +158,68 @@ export async function createChallan(formData) {
       return { error: challanError.message }
     }
 
-    // Create challan items and deduct inventory
-    for (const item of items) {
-      // Insert challan item
-      const { error: itemError } = await supabase
-        .from('challan_items')
-        .insert([{
-          tenant_id: tenantId,
-          challan_id: challan.id,
-          description: item.description,
-          quantity: item.quantity,
-          rate: item.rate,
-          amount: item.amount,
-          inventory_id: item.inventory_id || null
-        }])
+    // Batch-insert all challan items in one call
+    const { error: itemsError } = await supabase
+      .from('challan_items')
+      .insert(items.map(item => ({
+        tenant_id: tenantId,
+        challan_id: challan.id,
+        description: item.description,
+        quantity: item.quantity,
+        rate: item.rate,
+        amount: item.amount,
+        inventory_id: item.inventory_id || null,
+      })))
 
-      if (itemError) {
-        return { error: itemError.message }
+    if (itemsError) {
+      return { error: itemsError.message }
+    }
+
+    // Batch-deduct inventory: fetch all affected rows once, compute deltas, then upsert
+    const inventoryDeductions = items.filter(i => i.inventory_id)
+    if (inventoryDeductions.length > 0) {
+      const invIds = [...new Set(inventoryDeductions.map(i => i.inventory_id))]
+
+      const { data: invRows, error: invFetchError } = await supabase
+        .from('inventory')
+        .select('id, quantity')
+        .in('id', invIds)
+
+      if (invFetchError) {
+        return { error: 'Failed to fetch inventory: ' + invFetchError.message }
       }
 
-      // Deduct from inventory if inventory_id exists
-      if (item.inventory_id) {
-        const { data: inventoryItem, error: fetchError } = await supabase
-          .from('inventory')
-          .select('quantity')
-          .eq('id', item.inventory_id)
-          .single()
+      const qtyById = new Map(invRows.map(r => [r.id, r.quantity]))
+      // Sum requested deductions per inventory_id (same product may appear on multiple lines)
+      const deductById = new Map()
+      for (const i of inventoryDeductions) {
+        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+      }
 
-        if (fetchError) {
-          return { error: 'Failed to fetch inventory: ' + fetchError.message }
+      const updates = []
+      for (const [id, deduct] of deductById) {
+        const newQty = (qtyById.get(id) || 0) - deduct
+        if (newQty < 0) {
+          const offending = items.find(it => it.inventory_id === id)
+          return { error: `Insufficient stock for ${offending?.description || 'item'}` }
         }
+        updates.push({ id, quantity: newQty })
+      }
 
-        const newQuantity = inventoryItem.quantity - item.quantity
-
-        if (newQuantity < 0) {
-          return { error: `Insufficient stock for ${item.description}` }
-        }
-
-        const { error: updateError } = await supabase
-          .from('inventory')
-          .update({ quantity: newQuantity })
-          .eq('id', item.inventory_id)
-
-        if (updateError) {
-          return { error: 'Failed to update inventory: ' + updateError.message }
-        }
+      // Parallel single-row updates — Supabase has no atomic batch update for non-keyed columns
+      const updateResults = await Promise.all(
+        updates.map(u =>
+          supabase.from('inventory').update({ quantity: u.quantity }).eq('id', u.id)
+        )
+      )
+      const updateErr = updateResults.find(r => r.error)
+      if (updateErr) {
+        return { error: 'Failed to update inventory: ' + updateErr.error.message }
       }
     }
 
     revalidatePath('/dashboard/challans')
+    revalidatePath('/dashboard')
     return { success: true, challanId: challan.id }
   } catch (error) {
     return { error: error.message }
@@ -199,22 +247,29 @@ export async function updateChallan(challanId, formData) {
       return { error: 'Failed to fetch challan: ' + fetchError.message }
     }
 
-    // 1. Restore inventory for old items (add back quantities)
-    for (const oldItem of existingChallan.challan_items) {
-      if (oldItem.inventory_id) {
-        const { data: inventoryItem, error: invError } = await supabase
-          .from('inventory')
-          .select('quantity')
-          .eq('id', oldItem.inventory_id)
-          .single()
+    // 1. Restore inventory for old items — batch fetch + parallel updates
+    const oldDeductions = existingChallan.challan_items.filter(i => i.inventory_id)
+    if (oldDeductions.length > 0) {
+      const oldIds = [...new Set(oldDeductions.map(i => i.inventory_id))]
+      const { data: oldRows } = await supabase
+        .from('inventory')
+        .select('id, quantity')
+        .in('id', oldIds)
 
-        if (!invError && inventoryItem) {
-          await supabase
-            .from('inventory')
-            .update({ quantity: inventoryItem.quantity + oldItem.quantity })
-            .eq('id', oldItem.inventory_id)
-        }
+      const oldQtyById = new Map((oldRows || []).map(r => [r.id, r.quantity]))
+      const restoreById = new Map()
+      for (const i of oldDeductions) {
+        restoreById.set(i.inventory_id, (restoreById.get(i.inventory_id) || 0) + i.quantity)
       }
+
+      await Promise.all(
+        [...restoreById].map(([id, restore]) =>
+          supabase
+            .from('inventory')
+            .update({ quantity: (oldQtyById.get(id) || 0) + restore })
+            .eq('id', id)
+        )
+      )
     }
 
     // 2. Delete old challan items
@@ -266,53 +321,66 @@ export async function updateChallan(challanId, formData) {
       return { error: updateError.message }
     }
 
-    // 5. Insert new challan items and deduct inventory
-    for (const item of newItems) {
-      const { error: itemError } = await supabase
-        .from('challan_items')
-        .insert([{
-          tenant_id: tenantId,
-          challan_id: challanId,
-          description: item.description,
-          quantity: item.quantity,
-          rate: item.rate,
-          amount: item.amount,
-          inventory_id: item.inventory_id || null
-        }])
+    // 5. Batch-insert new challan items
+    const { error: newItemsError } = await supabase
+      .from('challan_items')
+      .insert(newItems.map(item => ({
+        tenant_id: tenantId,
+        challan_id: challanId,
+        description: item.description,
+        quantity: item.quantity,
+        rate: item.rate,
+        amount: item.amount,
+        inventory_id: item.inventory_id || null,
+      })))
 
-      if (itemError) {
-        return { error: itemError.message }
+    if (newItemsError) {
+      return { error: newItemsError.message }
+    }
+
+    // 6. Batch-deduct inventory for the new items
+    const newDeductions = newItems.filter(i => i.inventory_id)
+    if (newDeductions.length > 0) {
+      const newIds = [...new Set(newDeductions.map(i => i.inventory_id))]
+
+      const { data: newRows, error: newFetchErr } = await supabase
+        .from('inventory')
+        .select('id, quantity')
+        .in('id', newIds)
+
+      if (newFetchErr) {
+        return { error: 'Failed to fetch inventory: ' + newFetchErr.message }
       }
 
-      // Deduct from inventory
-      if (item.inventory_id) {
-        const { data: inventoryItem, error: invFetchError } = await supabase
-          .from('inventory')
-          .select('quantity')
-          .eq('id', item.inventory_id)
-          .single()
+      const newQtyById = new Map(newRows.map(r => [r.id, r.quantity]))
+      const deductById = new Map()
+      for (const i of newDeductions) {
+        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+      }
 
-        if (invFetchError) {
-          return { error: 'Failed to fetch inventory: ' + invFetchError.message }
+      const updates = []
+      for (const [id, deduct] of deductById) {
+        const finalQty = (newQtyById.get(id) || 0) - deduct
+        if (finalQty < 0) {
+          const offending = newItems.find(it => it.inventory_id === id)
+          return { error: `Insufficient stock for ${offending?.description || 'item'}` }
         }
+        updates.push({ id, quantity: finalQty })
+      }
 
-        const newQuantity = inventoryItem.quantity - item.quantity
-        if (newQuantity < 0) {
-          return { error: `Insufficient stock for ${item.description}` }
-        }
-
-        const { error: invUpdateError } = await supabase
-          .from('inventory')
-          .update({ quantity: newQuantity })
-          .eq('id', item.inventory_id)
-
-        if (invUpdateError) {
-          return { error: 'Failed to update inventory: ' + invUpdateError.message }
-        }
+      const results = await Promise.all(
+        updates.map(u =>
+          supabase.from('inventory').update({ quantity: u.quantity }).eq('id', u.id)
+        )
+      )
+      const errRes = results.find(r => r.error)
+      if (errRes) {
+        return { error: 'Failed to update inventory: ' + errRes.error.message }
       }
     }
 
     revalidatePath('/dashboard/challans')
+    revalidatePath('/dashboard')
     return { success: true, challanId }
   } catch (error) {
     return { error: error.message }
@@ -341,5 +409,6 @@ export async function deleteChallan(id) {
   }
 
   revalidatePath('/dashboard/challans')
+  revalidatePath('/dashboard')
   return { success: true }
 }

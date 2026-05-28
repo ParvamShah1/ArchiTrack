@@ -98,7 +98,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
       {!isEditing ? (
         <button
           onClick={() => setIsEditing(true)}
-          className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
+          className="px-4 py-2 bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors"
         >
           Edit
         </button>
@@ -106,14 +106,14 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
         <>
           <button
             onClick={handleCancel}
-            className="px-4 py-2 bg-neutral-200 hover:bg-neutral-300 rounded-lg transition-colors"
+            className="px-4 py-2 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 rounded-lg transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={!hasChanges || isSaving}
-            className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSaving ? 'Saving...' : 'Save Changes'}
           </button>
@@ -125,7 +125,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
   // Only 1 dimension → simple card grid
   if (dims.length <= 1) {
     const axis = dims[0]
-    if (!axis) return <p className="text-neutral-500 text-center py-8">No inventory items</p>
+    if (!axis) return <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">No inventory items</p>
 
     return (
       <div>
@@ -134,15 +134,15 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
           {axis.values.map(val => {
             const data = quantities[val]
             return (
-              <div key={val} className="border border-neutral-200 rounded-lg p-3">
-                <div className="text-sm font-medium text-neutral-600 mb-2">{val}</div>
+              <div key={val} className="border border-neutral-200 dark:border-neutral-800 rounded-lg p-3">
+                <div className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">{val}</div>
                 {isEditing ? (
                   <input
                     type="number"
                     min="0"
                     value={data?.quantity || 0}
                     onChange={(e) => handleQuantityChange(val, e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                    className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 ) : (
                   <div className="text-2xl font-bold text-brand">{data?.quantity || 0}</div>
@@ -162,15 +162,15 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
   return (
     <div>
       {editButtons}
-      <div className="overflow-x-auto rounded-xl border border-neutral-200">
+      <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
         <table className="w-full border-collapse">
           <thead>
             <tr>
-              <th className="bg-neutral-100 p-4 text-left font-semibold border-b border-neutral-200 whitespace-nowrap sticky left-0 z-10">
+              <th className="bg-neutral-100 dark:bg-neutral-800 p-4 text-left font-semibold border-b border-neutral-200 dark:border-neutral-800 whitespace-nowrap sticky left-0 z-10">
                 {rowAxis.label}
               </th>
               {colAxis.values.map(col => (
-                <th key={col} className="bg-neutral-100 p-4 text-center font-semibold border-b border-neutral-200 whitespace-nowrap">
+                <th key={col} className="bg-neutral-100 dark:bg-neutral-800 p-4 text-center font-semibold border-b border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
                   {col}
                 </th>
               ))}
@@ -178,25 +178,25 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
           </thead>
           <tbody>
             {rowAxis.values.map((row, idx) => (
-              <tr key={row} className={idx % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}>
-                <td className="p-4 font-medium border-b border-neutral-200 sticky left-0 z-10 bg-inherit">
+              <tr key={row} className={idx % 2 === 0 ? 'bg-white dark:bg-neutral-900' : 'bg-neutral-50 dark:bg-neutral-900'}>
+                <td className="p-4 font-medium border-b border-neutral-200 dark:border-neutral-800 sticky left-0 z-10 bg-inherit">
                   {row}
                 </td>
                 {colAxis.values.map(col => {
                   const key = `${row}|${col}`
                   const data = quantities[key]
                   return (
-                    <td key={col} className="p-4 text-center border-b border-neutral-200">
+                    <td key={col} className="p-4 text-center border-b border-neutral-200 dark:border-neutral-800">
                       {isEditing ? (
                         <input
                           type="number"
                           min="0"
                           value={data?.quantity || 0}
                           onChange={(e) => handleQuantityChange(key, e.target.value)}
-                          className="w-20 px-3 py-2 border border-neutral-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
+                          className="w-20 px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       ) : (
-                        <span className={`font-semibold text-lg ${data?.quantity > 0 ? 'text-neutral-900' : 'text-neutral-400'}`}>
+                        <span className={`font-semibold text-lg ${data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
                           {data?.quantity || 0}
                         </span>
                       )}

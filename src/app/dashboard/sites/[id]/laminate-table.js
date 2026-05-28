@@ -27,7 +27,7 @@ export default function LaminateTable({ siteId, laminates }) {
 
   if (laminates.length === 0) {
     return (
-      <div className="text-center py-8 text-neutral-600">
+      <div className="text-center py-8 text-neutral-600 dark:text-neutral-400">
         No laminate entries yet. Add your first entry above.
       </div>
     )
@@ -37,47 +37,47 @@ export default function LaminateTable({ siteId, laminates }) {
     <>
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-neutral-50 border-b border-neutral-200">
+          <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
             <tr>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Room</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Model</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Description</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Date</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Notes</th>
-              <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 whitespace-nowrap">Actions</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Room</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Model</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Description</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Date</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Notes</th>
+              <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-200">
+          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {laminates.map((laminate) => (
-              <tr key={laminate.id} className="hover:bg-neutral-50 transition-colors">
+              <tr key={laminate.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                 <td className="px-4 py-3">
-                  <span className="inline-flex px-2 py-1 bg-neutral-100 text-neutral-900 text-sm font-medium rounded-lg">
+                  <span className="inline-flex px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-medium rounded-lg">
                     {laminate.room}
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <p className="font-medium text-neutral-900">{laminate.model_name}</p>
+                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{laminate.model_name}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <p className="text-neutral-700 text-sm">{laminate.description}</p>
+                  <p className="text-neutral-700 dark:text-neutral-300 text-sm">{laminate.description}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <p className="text-sm text-neutral-600">{formatDate(laminate.date)}</p>
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(laminate.date)}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <p className="text-sm text-neutral-500">{laminate.notes || '—'}</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes || '—'}</p>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
                     <button
                       onClick={() => setEditingLaminate(laminate)}
-                      className="p-2 text-neutral-600 hover:bg-neutral-100 rounded-lg transition-colors"
+                      className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                     >
                       <Edit size={16} />
                     </button>
                     <button
                       onClick={() => handleDelete(laminate.id)}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
                     </button>

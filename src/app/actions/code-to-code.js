@@ -26,6 +26,34 @@ export async function getParties() {
   return data
 }
 
+const PARTIES_PAGE_SIZE = 50
+
+export async function getPartiesPage({ page = 1, search = '', pageSize = PARTIES_PAGE_SIZE } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1)
+  const from = (safePage - 1) * pageSize
+  const to = from + pageSize - 1
+
+  let query = supabase
+    .from('parties')
+    .select('*', { count: 'estimated' })
+    .eq('tenant_id', tenantId)
+
+  if (search) {
+    const cleaned = search.replace(/[%_,()]/g, '').trim()
+    if (cleaned) query = query.ilike('name', `%${cleaned}%`)
+  }
+
+  const { data, count, error } = await query.order('name').range(from, to)
+  if (error) {
+    console.error('Error fetching parties page:', error)
+    return { data: [], count: 0, page: safePage, pageSize }
+  }
+  return { data: data || [], count: count || 0, page: safePage, pageSize }
+}
+
 export async function createParty(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -94,6 +122,34 @@ export async function getPanels() {
   }
 
   return data
+}
+
+const PANELS_PAGE_SIZE = 50
+
+export async function getPanelsPage({ page = 1, search = '', pageSize = PANELS_PAGE_SIZE } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1)
+  const from = (safePage - 1) * pageSize
+  const to = from + pageSize - 1
+
+  let query = supabase
+    .from('panels')
+    .select('*, party:parties(id, name)', { count: 'estimated' })
+    .eq('tenant_id', tenantId)
+
+  if (search) {
+    const cleaned = search.replace(/[%_,()]/g, '').trim()
+    if (cleaned) query = query.or(`panel_no.ilike.%${cleaned}%,design_code.ilike.%${cleaned}%`)
+  }
+
+  const { data, count, error } = await query.order('panel_no').range(from, to)
+  if (error) {
+    console.error('Error fetching panels page:', error)
+    return { data: [], count: 0, page: safePage, pageSize }
+  }
+  return { data: data || [], count: count || 0, page: safePage, pageSize }
 }
 
 export async function createPanel(formData) {

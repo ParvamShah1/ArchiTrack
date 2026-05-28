@@ -43,19 +43,19 @@ export default function ProductConfigEditor({ config }) {
   }
 
   return (
-    <div className="border rounded-2xl p-6 bg-neutral-50 border-neutral-200">
+    <div className="border rounded-2xl p-6 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <Package size={20} />
           <h3 className="text-lg font-bold">{config.product_type}</h3>
         </div>
-        <span className="text-xs text-neutral-400">
+        <span className="text-xs text-neutral-400 dark:text-neutral-500">
           {activeFields.length}/2 fields configured
         </span>
       </div>
 
       {activeFields.length >= 2 && (
-        <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
+        <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2 mb-4">
           Maximum 2 fields can be configured per product type. Remove values from a field to free it up.
         </p>
       )}
@@ -119,10 +119,10 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
   return (
     <div className={locked ? 'opacity-50' : ''}>
       <div className="flex items-center gap-2 mb-2">
-        {locked ? <Lock size={14} className="text-neutral-400" /> : <FieldIcon size={14} className="text-neutral-500" />}
+        {locked ? <Lock size={14} className="text-neutral-400 dark:text-neutral-500" /> : <FieldIcon size={14} className="text-neutral-500 dark:text-neutral-400" />}
         <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-neutral-400">({values.length})</span>
-        {locked && <span className="text-xs text-neutral-400 italic">— locked (2 fields already in use)</span>}
+        <span className="text-xs text-neutral-400 dark:text-neutral-500">({values.length})</span>
+        {locked && <span className="text-xs text-neutral-400 dark:text-neutral-500 italic">— locked (2 fields already in use)</span>}
       </div>
 
       {/* Current values as chips */}
@@ -130,13 +130,13 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
         {values.map((value) => (
           <span
             key={value}
-            className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-neutral-200 rounded-lg text-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm"
           >
             {value}
             <button
               onClick={() => handleRemove(value)}
               disabled={removing === value}
-              className="text-neutral-400 hover:text-red-500 transition-colors disabled:opacity-50"
+              className="text-neutral-400 dark:text-neutral-500 hover:text-red-500 transition-colors disabled:opacity-50"
               title={`Remove ${value}`}
             >
               <X size={14} />
@@ -144,7 +144,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
           </span>
         ))}
         {values.length === 0 && !locked && (
-          <span className="text-sm text-neutral-400 italic">None configured</span>
+          <span className="text-sm text-neutral-400 dark:text-neutral-500 italic">None configured</span>
         )}
       </div>
 
@@ -156,12 +156,12 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
             value={newValue}
             onChange={(e) => setNewValue(e.target.value)}
             placeholder={placeholder}
-            className="flex-1 px-3 py-1.5 text-sm bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
+            className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
           />
           <button
             type="submit"
             disabled={loading || !newValue.trim()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
           >
             <Plus size={14} />
             Add
@@ -170,7 +170,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
       )}
 
       {error && (
-        <p className="text-red-600 text-xs mt-1">{error}</p>
+        <p className="text-red-600 dark:text-red-400 text-xs mt-1">{error}</p>
       )}
     </div>
   )

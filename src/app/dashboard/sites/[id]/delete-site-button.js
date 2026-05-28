@@ -29,7 +29,7 @@ export default function DeleteSiteButton({ siteId, flatNumber }) {
     <button
       onClick={handleDelete}
       disabled={isDeleting}
-      className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
+      className="flex items-center gap-2 px-4 py-2 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
     >
       <Trash2 size={16} />
       {isDeleting ? 'Deleting...' : 'Delete'}

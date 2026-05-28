@@ -6,13 +6,12 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
 
-// Get all customers
+// Lightweight list of all customers — used by challan-create / challan-edit dropdowns.
 export async function getCustomers() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const role = await getUserRole()
 
-  const { data: customers, error } = await supabase
+  const { data, error } = await supabase
     .from('customers')
     .select('*')
     .eq('tenant_id', tenantId)
@@ -22,41 +21,52 @@ export async function getCustomers() {
     console.error('Error fetching customers:', error)
     return []
   }
+  return data
+}
 
-  // If not manager/owner, return customers without payment data
-  if (role !== 'manager' && role !== 'owner') {
-    return customers
+const CUSTOMERS_PAGE_SIZE = 50
+
+// Paginated + searchable list — used by the customer list view.
+// Balance data is now read directly from denormalized columns (kept in sync
+// by triggers on challans/payments).
+export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTOMERS_PAGE_SIZE } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  const role = await getUserRole()
+  const isManager = role === 'manager' || role === 'owner'
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1)
+  const from = (safePage - 1) * pageSize
+  const to = from + pageSize - 1
+
+  let query = supabase
+    .from('customers')
+    .select('*', { count: 'estimated' })
+    .eq('tenant_id', tenantId)
+
+  if (search) {
+    // Strip PostgREST OR/ilike meta chars to keep the query safe
+    const cleaned = search.replace(/[%_,()]/g, '').trim()
+    if (cleaned) {
+      query = query.or(`name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,email.ilike.%${cleaned}%`)
+    }
   }
 
-  // For managers, add payment calculations
-  const customersWithPayments = await Promise.all(
-    customers.map(async (customer) => {
-      const { data: challans } = await supabase
-        .from('challans')
-        .select('total_amount')
-        .eq('customer_id', customer.id)
+  const { data, count, error } = await query.order('name', { ascending: true }).range(from, to)
 
-      const totalBilled = challans?.reduce((sum, challan) =>
-        sum + (parseFloat(challan.total_amount) || 0), 0) || 0
+  if (error) {
+    console.error('Error fetching customers page:', error)
+    return { data: [], count: 0, page: safePage, pageSize, isManager }
+  }
 
-      const { data: payments } = await supabase
-        .from('payments')
-        .select('amount')
-        .eq('customer_id', customer.id)
+  const enriched = (data || []).map(c => {
+    if (!isManager) return c
+    const billed = parseFloat(c.total_billed) || 0
+    const paid = parseFloat(c.total_paid) || 0
+    return { ...c, total_billed: billed, total_paid: paid, total_pending: billed - paid }
+  })
 
-      const totalPaid = payments?.reduce((sum, payment) =>
-        sum + (parseFloat(payment.amount) || 0), 0) || 0
-
-      return {
-        ...customer,
-        total_billed: totalBilled,
-        total_paid: totalPaid,
-        total_pending: totalBilled - totalPaid
-      }
-    })
-  )
-
-  return customersWithPayments
+  return { data: enriched, count: count || 0, page: safePage, pageSize, isManager }
 }
 
 // Get single customer
@@ -237,7 +247,9 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     }
   }
 
-  const { data: challans, error: challansError } = await challanQuery
+  const [challansResult, paymentsResult] = await Promise.all([challanQuery, paymentQuery])
+  const { data: challans, error: challansError } = challansResult
+  const { data: payments } = paymentsResult
 
   if (challansError) {
     return { error: challansError.message }
@@ -245,8 +257,6 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
 
   const totalBilled = challans?.reduce((sum, challan) =>
     sum + (parseFloat(challan.total_amount) || 0), 0) || 0
-
-  const { data: payments } = await paymentQuery
 
   const totalPaid = payments?.reduce((sum, payment) =>
     sum + (parseFloat(payment.amount) || 0), 0) || 0

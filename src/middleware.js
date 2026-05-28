@@ -53,23 +53,30 @@ export async function middleware(request) {
     return res
   }
 
-  // Auth check (always needed to validate session)
-  const { data: { user } } = await supabase.auth.getUser()
+  // Fast path: verify the JWT locally via getClaims() — no auth-server round-trip.
+  // Fall back to getUser() only when claims are missing/expired so the SSR client
+  // can refresh the access token (and write the new cookie via setAll above).
+  const { data: claimsData } = await supabase.auth.getClaims()
+  let userId = claimsData?.claims?.sub || null
+  if (!userId && hasAuthCookie) {
+    const { data: { user } } = await supabase.auth.getUser()
+    userId = user?.id || null
+  }
 
   // Unauthenticated → login
-  if (!user && !pathname.startsWith('/login')) {
+  if (!userId && !pathname.startsWith('/login')) {
     const res = NextResponse.redirect(new URL('/login', request.url))
     res.cookies.delete('x-tenant-id')
     return res
   }
 
   // Authenticated on login → dashboard
-  if (user && pathname.startsWith('/login')) {
+  if (userId && pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
   // Exempt routes — no tenant resolution needed
-  if (!user || isExemptRoute(pathname)) {
+  if (!userId || isExemptRoute(pathname)) {
     return response
   }
 
@@ -81,7 +88,7 @@ export async function middleware(request) {
     const { data: membership } = await supabase
       .from('tenant_members')
       .select('tenant_id')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('tenant_id', tenantId)
       .maybeSingle()
 
@@ -98,7 +105,7 @@ export async function middleware(request) {
   const { data: memberships, error: membershipError } = await supabase
     .from('tenant_members')
     .select('tenant_id')
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
 
   if (membershipError) {
     console.error('Middleware: tenant_members query failed:', membershipError.message)

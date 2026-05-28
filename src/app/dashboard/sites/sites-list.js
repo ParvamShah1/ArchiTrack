@@ -94,19 +94,19 @@ export default function SitesList({ customerId }) {
 
   if (loading) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
-        <p className="text-neutral-600">Loading sites...</p>
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
+        <p className="text-neutral-600 dark:text-neutral-400">Loading sites...</p>
       </div>
     )
   }
 
   if (sites.length === 0) {
     return (
-      <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
-        <p className="text-neutral-600 mb-4">No sites found for this customer</p>
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
+        <p className="text-neutral-600 dark:text-neutral-400 mb-4">No sites found for this customer</p>
         <Link
           href={`/dashboard/sites/new?customer=${customerId}`}
-          className="inline-flex items-center gap-2 bg-brand text-white px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+          className="inline-flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
         >
           Add First Site
         </Link>
@@ -122,7 +122,7 @@ export default function SitesList({ customerId }) {
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={toggleSort}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-lg hover:bg-neutral-50 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
             >
               <ArrowUpDown size={16} />
               {sortOrder === 'desc' ? 'Newest First' : 'Oldest First'}
@@ -131,7 +131,7 @@ export default function SitesList({ customerId }) {
             <select
               value={dateFilter}
               onChange={(e) => handleFilterChange(e.target.value)}
-              className="px-4 py-2 bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="all">All Time</option>
               <option value="today">Today</option>
@@ -145,7 +145,7 @@ export default function SitesList({ customerId }) {
             {dateFilter !== 'all' && (
               <button
                 onClick={clearFilters}
-                className="flex items-center gap-1 px-3 py-2 text-sm bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors"
+                className="flex items-center gap-1 px-3 py-2 text-sm bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
               >
                 <X size={14} />
                 Clear
@@ -153,7 +153,7 @@ export default function SitesList({ customerId }) {
             )}
           </div>
 
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
             {filteredSites.length} {filteredSites.length === 1 ? 'site' : 'sites'}
           </p>
         </div>
@@ -165,7 +165,7 @@ export default function SitesList({ customerId }) {
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="px-4 py-2 bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="">Choose year</option>
               {availableYears.map(year => (
@@ -183,7 +183,7 @@ export default function SitesList({ customerId }) {
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-4 py-2 bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
         )}
@@ -197,7 +197,7 @@ export default function SitesList({ customerId }) {
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="px-4 py-2 bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -206,7 +206,7 @@ export default function SitesList({ customerId }) {
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="px-4 py-2 bg-white border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -219,25 +219,25 @@ export default function SitesList({ customerId }) {
           <Link
             key={site.id}
             href={`/dashboard/sites/${site.id}`}
-            className="bg-white border border-neutral-200 rounded-2xl p-6 hover:shadow-lg hover:border-neutral-300 transition-all"
+            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 hover:shadow-lg hover:border-neutral-300 dark:hover:border-neutral-600 transition-all"
           >
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-2">
-                <MapPin size={20} className="text-neutral-600" />
-                <h3 className="font-semibold text-neutral-900">
+                <MapPin size={20} className="text-neutral-600 dark:text-neutral-400" />
+                <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">
                   {site.flat_number}
                 </h3>
               </div>
-              <span className="px-2 py-1 bg-neutral-100 text-neutral-700 text-xs font-medium rounded-lg">
+              <span className="px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-medium rounded-lg">
                 {site.laminate_entries?.[0]?.count || 0} rooms
               </span>
             </div>
 
-            <p className="text-sm text-neutral-600 mb-4 line-clamp-2">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4 line-clamp-2">
               {site.address}
             </p>
 
-            <div className="flex items-center gap-2 text-xs text-neutral-500">
+            <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <Calendar size={14} />
               {formatDate(site.created_at)}
             </div>

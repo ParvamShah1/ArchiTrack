@@ -39,7 +39,7 @@ export default function InventoryTable({ items }) {
 
   if (items.length === 0) {
     return (
-      <div className="text-center py-8 text-neutral-600">
+      <div className="text-center py-8 text-neutral-600 dark:text-neutral-400">
         No inventory items for this company yet.
       </div>
     )
@@ -49,46 +49,46 @@ export default function InventoryTable({ items }) {
     <>
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-neutral-50 border-b border-neutral-200">
+          <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
             <tr>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900">Measurement</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900">Thickness</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900">Stock</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900">Min Stock</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900">Notes</th>
-              <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900">Actions</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Measurement</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Thickness</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Stock</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Min Stock</th>
+              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Notes</th>
+              <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-200">
+          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {items.map((item) => {
               const isLowStock = item.quantity <= item.minimum_stock
               
               return (
-                <tr key={item.id} className={`hover:bg-neutral-50 transition-colors ${isLowStock ? 'bg-amber-50' : ''}`}>
+                <tr key={item.id} className={`hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors ${isLowStock ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}>
                   <td className="px-4 py-3">
-                    <span className="font-medium text-neutral-900">{item.measurement}</span>
+                    <span className="font-medium text-neutral-900 dark:text-neutral-100">{item.measurement}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex px-2 py-1 bg-neutral-100 text-neutral-900 text-sm font-medium rounded-lg">
+                    <span className="inline-flex px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-medium rounded-lg">
                       {item.thickness}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <span className={`text-lg font-bold ${isLowStock ? 'text-amber-600' : 'text-neutral-900'}`}>
+                      <span className={`text-lg font-bold ${isLowStock ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-900 dark:text-neutral-100'}`}>
                         {item.quantity}
                       </span>
                       <div className="flex gap-1">
                         <button
                           onClick={() => quickUpdate(item.id, -1)}
-                          className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                          className="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 rounded transition-colors"
                           title="Remove 1"
                         >
                           <Minus size={14} />
                         </button>
                         <button
                           onClick={() => quickUpdate(item.id, 1)}
-                          className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
+                          className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 rounded transition-colors"
                           title="Add 1"
                         >
                           <Plus size={14} />
@@ -97,28 +97,28 @@ export default function InventoryTable({ items }) {
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-sm text-neutral-600">{item.minimum_stock}</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{item.minimum_stock}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="text-sm text-neutral-500">{item.notes || '—'}</p>
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">{item.notes || '—'}</p>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <button
                         onClick={() => setUpdatingStock(item)}
-                        className="px-3 py-1.5 text-sm font-medium bg-blue-50 text-brand hover:bg-blue-100 rounded-lg transition-colors"
+                        className="px-3 py-1.5 text-sm font-medium bg-blue-50 dark:bg-blue-500/10 text-brand hover:bg-blue-100 rounded-lg transition-colors"
                       >
                         Update Stock
                       </button>
                       <button
                         onClick={() => setEditingItem(item)}
-                        className="p-2 text-neutral-600 hover:bg-neutral-100 rounded-lg transition-colors"
+                        className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                       >
                         <Edit size={16} />
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>

@@ -2,65 +2,29 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
-import { jsPDF } from 'jspdf'
-import html2canvas from 'html2canvas'
 
-function buildPDF(canvas, imgWidth, pdfWidth, pdfHeight, xOffset, yOffset) {
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a5'
-  })
-
-  const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-  if (imgHeight <= pdfHeight - 10) {
-    const imgData = canvas.toDataURL('image/png')
-    pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight)
-  } else {
-    const pageContentHeight = pdfHeight - 10
-    const scaleFactor = canvas.width / imgWidth
-    const pageCanvasHeight = pageContentHeight * scaleFactor
-    let remainingHeight = canvas.height
-    let sourceY = 0
-
-    while (remainingHeight > 0) {
-      const sliceHeight = Math.min(pageCanvasHeight, remainingHeight)
-      const pageCanvas = document.createElement('canvas')
-      pageCanvas.width = canvas.width
-      pageCanvas.height = sliceHeight
-      const ctx = pageCanvas.getContext('2d')
-      ctx.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
-
-      const pageImgData = pageCanvas.toDataURL('image/png')
-      const pageImgHeight = (sliceHeight * imgWidth) / canvas.width
-
-      if (sourceY > 0) {
-        pdf.addPage()
-      }
-      pdf.addImage(pageImgData, 'PNG', xOffset, yOffset, imgWidth, pageImgHeight)
-
-      sourceY += sliceHeight
-      remainingHeight -= sliceHeight
-    }
-  }
-
-  return pdf
+// html2canvas + jspdf are only used for the mobile Share path
+// (which needs a Blob to hand to navigator.share). Loaded on demand.
+async function loadCanvasLibs() {
+  const [{ jsPDF }, html2canvasMod] = await Promise.all([
+    import('jspdf'),
+    import('html2canvas'),
+  ])
+  return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
-async function renderChallanCanvas() {
+async function renderChallanCanvasForShare(html2canvas) {
   const element = document.querySelector('.print-challan')
   if (!element) return null
 
-  const origStyles = {
+  const orig = {
     border: element.style.border,
     borderRadius: element.style.borderRadius,
     padding: element.style.padding,
     margin: element.style.margin,
     width: element.style.width,
-    maxWidth: element.style.maxWidth
+    maxWidth: element.style.maxWidth,
   }
-
   element.style.border = 'none'
   element.style.borderRadius = '0'
   element.style.padding = '0'
@@ -68,23 +32,53 @@ async function renderChallanCanvas() {
   element.style.width = '130mm'
   element.style.maxWidth = '130mm'
 
-  await new Promise(resolve => setTimeout(resolve, 100))
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
 
-  const canvas = await html2canvas(element, {
-    scale: 3,
-    useCORS: true,
-    logging: false,
-    backgroundColor: '#ffffff',
-    width: element.scrollWidth,
-    height: element.scrollHeight
-  })
-
-  Object.assign(element.style, origStyles)
-
-  return canvas
+  try {
+    return await html2canvas(element, {
+      scale: 3,
+      useCORS: true,
+      logging: false,
+      backgroundColor: '#ffffff',
+      width: element.scrollWidth,
+      height: element.scrollHeight,
+      onclone: (clonedDoc) => {
+        clonedDoc.documentElement.classList.remove('dark')
+        const style = clonedDoc.createElement('style')
+        style.textContent = `
+          .print-challan { background: #ffffff !important; color: #000000 !important; }
+          .print-challan, .print-challan * {
+            color: #000000 !important;
+            background-color: transparent !important;
+            border-color: #cccccc !important;
+          }
+        `
+        clonedDoc.head.appendChild(style)
+      },
+    })
+  } finally {
+    Object.assign(element.style, orig)
+  }
 }
 
-export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
+function buildSharePDF(jsPDF, canvas) {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' })
+  const naturalImgWidth = 132
+  const naturalImgHeight = (canvas.height * naturalImgWidth) / canvas.width
+  const pageContentHeight = 200
+  let finalWidth = naturalImgWidth
+  let finalHeight = naturalImgHeight
+  if (naturalImgHeight > pageContentHeight) {
+    const scale = pageContentHeight / naturalImgHeight
+    finalHeight = pageContentHeight
+    finalWidth = naturalImgWidth * scale
+  }
+  const xOffset = (148 - finalWidth) / 2
+  pdf.addImage(canvas.toDataURL('image/png'), 'PNG', xOffset, 5, finalWidth, finalHeight)
+  return pdf
+}
+
+export default function ChallanPrint({ challan, tenant }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
 
@@ -96,17 +90,147 @@ export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
   }, [])
 
   async function generatePDF() {
-    const canvas = await renderChallanCanvas()
-    if (!canvas) return
+    const original = document.querySelector('.print-challan')
+    if (!original) return
 
-    const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
-    pdf.save(`Challan_${challan.challan_number}.pdf`)
+    // Hidden off-screen clone — visible challan never changes.
+    const clone = original.cloneNode(true)
+    clone.classList.add('pdf-clone')
+    Object.assign(clone.style, {
+      position: 'absolute',
+      left: '-10000px',
+      top: '0',
+      zIndex: '-1',
+      border: 'none',
+      borderRadius: '0',
+      padding: '0',
+      margin: '0',
+      width: '130mm',
+      maxWidth: '130mm',
+      background: '#ffffff',
+      color: '#000000',
+    })
+
+    // Inner wrapper: enforce a MIN height so short challans still fill an A5
+    // page nicely, but do NOT cap maxHeight — long challans with many items
+    // need to grow past 180mm so pagination can split them across pages.
+    const innerWrapper = clone.firstElementChild
+    if (innerWrapper) {
+      innerWrapper.style.minHeight = '180mm'
+      innerWrapper.style.height = 'auto'
+      innerWrapper.style.maxHeight = 'none'
+      innerWrapper.style.boxSizing = 'border-box'
+      innerWrapper.style.paddingBottom = '4mm'   // breathing room under the watermark
+    }
+
+    document.body.appendChild(clone)
+
+    try {
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+
+      const { jsPDF, html2canvas } = await loadCanvasLibs()
+
+      // Capture the clone at its full rendered height (whatever that is —
+      // 180mm for a 2-item challan, 350mm for a 25-item one). Pagination below
+      // splits whatever we get into A5 pages.
+      const canvas = await html2canvas(clone, {
+        scale: 3,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        onclone: (clonedDoc) => {
+          clonedDoc.documentElement.classList.remove('dark')
+          const style = clonedDoc.createElement('style')
+          style.textContent = `
+            .pdf-clone { background: #ffffff !important; color: #000000 !important; }
+            .pdf-clone, .pdf-clone * {
+              color: #000000 !important;
+              background-color: transparent !important;
+              border-color: #cccccc !important;
+            }
+          `
+          clonedDoc.head.appendChild(style)
+        },
+      })
+
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' })
+      // Deliberately NOT calling pdf.setProperties() — Chrome was using the
+      // metadata title as the download filename and canonicalising it.
+
+      const imgWidth = 130
+      const xOffset = (148 - imgWidth) / 2  // 9mm
+      const yOffset = 5                      // mm — top margin
+      const pageContentHeight = 200          // A5 (210mm) minus 5mm top + 5mm bottom
+      const fullImgHeight = (canvas.height * imgWidth) / canvas.width
+
+      // JPEG at quality 0.92 keeps text crisp and shrinks the file from ~10MB to ~1MB
+      const JPEG_QUALITY = 0.92
+
+      if (fullImgHeight <= pageContentHeight) {
+        pdf.addImage(canvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, fullImgHeight)
+      } else {
+        // Long challan — slice the captured canvas into A5-page-sized chunks.
+        const pxPerMm = canvas.width / imgWidth
+        const sliceHeightPx = Math.floor(pageContentHeight * pxPerMm)
+        let sourceYPx = 0
+        let isFirst = true
+
+        while (sourceYPx < canvas.height) {
+          const thisSlicePx = Math.min(sliceHeightPx, canvas.height - sourceYPx)
+          const thisSliceMm = thisSlicePx / pxPerMm
+
+          const pageCanvas = document.createElement('canvas')
+          pageCanvas.width = canvas.width
+          pageCanvas.height = thisSlicePx
+          const ctx = pageCanvas.getContext('2d')
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height)
+          ctx.drawImage(canvas, 0, sourceYPx, canvas.width, thisSlicePx, 0, 0, canvas.width, thisSlicePx)
+
+          if (!isFirst) pdf.addPage()
+          pdf.addImage(pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, thisSliceMm)
+
+          sourceYPx += thisSlicePx
+          isFirst = false
+        }
+      }
+
+      // Use a hyphen-based filename — Chrome's filename canonicalisation seems
+      // to strip after underscores ("Challan_007" → "Challan"), so hyphens are
+      // safer. Also append the document number for uniqueness across challans.
+      const num = challan.challan_number || 'invoice'
+      const filename = `Challan-${num}.pdf`
+
+      // Hijack document.title for the duration of the click — some Chrome
+      // versions pull the suggested filename from document.title for PDF blobs.
+      const originalTitle = document.title
+      document.title = `Challan-${num}`
+
+      try {
+        const blob = pdf.output('blob')
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(url), 5_000)
+      } finally {
+        setTimeout(() => { document.title = originalTitle }, 2_000)
+      }
+    } finally {
+      if (clone.parentNode) clone.parentNode.removeChild(clone)
+    }
   }
 
   async function handleShareWhatsApp() {
     setIsSharing(true)
     try {
-      const canvas = await renderChallanCanvas()
+      const { jsPDF, html2canvas } = await loadCanvasLibs()
+      const canvas = await renderChallanCanvasForShare(html2canvas)
       if (!canvas) return
 
       const fromName = tenant?.business_name || tenant?.name || 'Business'
@@ -129,7 +253,7 @@ export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
       }
 
       // 1. Try PDF
-      const pdf = buildPDF(canvas, 130, 148, 210, (148 - 130) / 2, 5)
+      const pdf = buildSharePDF(jsPDF, canvas)
       const pdfBlob = pdf.output('blob')
       const pdfFile = new File([pdfBlob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
       const pdfResult = await tryShare(pdfFile)
@@ -163,14 +287,14 @@ export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
         <div className="flex gap-3 mb-3 flex-wrap">
           <button
             onClick={generatePDF}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
           >
             <Printer size={20} />
             Download PDF
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
           >
             <Printer size={20} />
             Print
@@ -188,48 +312,34 @@ export default function ChallanPrint({ challan, tenant, logoDataUrl }) {
         </div>
       </div>
 
-      <ChallanTemplate challan={challan} tenant={tenant} logoDataUrl={logoDataUrl} />
+      <ChallanTemplate challan={challan} tenant={tenant} />
     </div>
   )
 }
 
 // Separate component for challan template
-function ChallanTemplate({ challan, tenant, logoDataUrl }) {
+function ChallanTemplate({ challan, tenant }) {
   const businessName = tenant?.business_name || tenant?.name || 'Business Name'
-  const tagline = tenant?.tagline || ''
   const address = tenant?.address || ''
   const phone = tenant?.phone || ''
   const gstin = tenant?.gstin || ''
-  const logoUrl = logoDataUrl || ''
+
 
   return (
-    <div className="print-challan bg-white border border-neutral-200 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
-      <div className="max-w-[140mm] mx-auto">
+    <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+      <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         <div className="text-center mb-4">
-          {logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={`${businessName} logo`}
-              className="mx-auto mb-2 h-12 w-auto object-contain"
-            />
-          )}
-          <h1 className="text-lg font-bold text-red-800 mb-1">
+          <h1 className="text-lg font-bold text-red-800 dark:text-red-200 mb-1">
             {businessName}
           </h1>
-          {tagline && (
-            <p className="text-[10px] mb-1 leading-tight">
-              {tagline}
-            </p>
-          )}
           {address && (
-            <p className="text-[9px] text-neutral-600 leading-tight">
+            <p className="text-[9px] text-neutral-600 dark:text-neutral-400 leading-tight">
               {address}
             </p>
           )}
           {phone && (
-            <p className="text-[9px] text-neutral-600">Tel.: {phone}</p>
+            <p className="text-[9px] text-neutral-600 dark:text-neutral-400">Tel.: {phone}</p>
           )}
         </div>
 
@@ -270,45 +380,55 @@ function ChallanTemplate({ challan, tenant, logoDataUrl }) {
           )}
         </div>
 
-        {/* Items Table */}
-        <table className="w-full border-collapse text-[11px] mb-3">
+        {/* Items Table — flex-1 + height:100% makes the table stretch to fill the
+            wrapper, so the spacer row inside can absorb any unused vertical space. */}
+        <table className="w-full border-collapse text-[11px] mb-3 flex-1" style={{ height: '100%' }}>
           <thead>
-            <tr className="bg-neutral-100">
-              <th className="border border-neutral-300 px-2 py-1.5 text-left font-bold">Description</th>
-              <th className="border border-neutral-300 px-2 py-1.5 text-center w-[15mm] font-bold">Qty</th>
-              <th className="border border-neutral-300 px-2 py-1.5 text-right w-[22mm] font-bold">Rate</th>
-              <th className="border border-neutral-300 px-2 py-1.5 text-right w-[25mm] font-bold">Amount</th>
+            <tr>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-left font-bold">Description</th>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center w-[15mm] font-bold">Qty</th>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[22mm] font-bold">Rate</th>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[25mm] font-bold">Amount</th>
             </tr>
           </thead>
           <tbody>
             {challan.challan_items.map((item) => (
               <tr key={item.id}>
-                <td className="border border-neutral-300 px-2 py-1.5">{item.description}</td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-center">{item.quantity}</td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.rate ? `₹${item.rate.toFixed(2)}` : ''}
                 </td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.amount ? `₹${item.amount.toFixed(2)}` : ''}
                 </td>
               </tr>
             ))}
+            {/* Spacer — single row that stretches to consume any unused space
+                inside the table. Cells are kept content-less (line-height 0)
+                so the row collapses to 0px when items already fill the page. */}
+            <tr style={{ height: '100%' }}>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+            </tr>
             {/* Subtotal */}
-            <tr className="bg-neutral-50">
-              <td colSpan="3" className="border border-neutral-300 px-2 py-1.5 text-right font-bold">
+            <tr>
+              <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
                 Subtotal
               </td>
-              <td className="border border-neutral-300 px-2 py-1.5 text-right font-semibold">
+              <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
                 {challan.subtotal ? `₹${challan.subtotal.toFixed(2)}` : ''}
               </td>
             </tr>
             {/* CGST */}
             {challan.cgst_percentage > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   CGST ({challan.cgst_percentage}%)
                 </td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{(challan.cgst_amount || 0).toFixed(2)}
                 </td>
               </tr>
@@ -316,10 +436,10 @@ function ChallanTemplate({ challan, tenant, logoDataUrl }) {
             {/* SGST */}
             {challan.sgst_percentage > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   SGST ({challan.sgst_percentage}%)
                 </td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{(challan.sgst_amount || 0).toFixed(2)}
                 </td>
               </tr>
@@ -327,10 +447,10 @@ function ChallanTemplate({ challan, tenant, logoDataUrl }) {
             {/* Transport */}
             {challan.transport_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
                 </td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{(challan.transport_charges || 0).toFixed(2)}
                 </td>
               </tr>
@@ -338,33 +458,33 @@ function ChallanTemplate({ challan, tenant, logoDataUrl }) {
             {/* Labour Charges */}
             {challan.labour_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
                 </td>
-                <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{(challan.labour_charges || 0).toFixed(2)}
                 </td>
               </tr>
             )}
             {/* Total */}
-            <tr className="bg-neutral-100 font-bold">
-              <td colSpan="3" className="border border-neutral-300 px-2 py-2 text-right">
+            <tr className="font-bold">
+              <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 Total
               </td>
-              <td className="border border-neutral-300 px-2 py-2 text-right">
+              <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 {challan.total_amount ? `₹${challan.total_amount.toFixed(2)}` : ''}
               </td>
             </tr>
           </tbody>
         </table>
 
-        {/* Footer */}
+        {/* Footer sits right below the table; spacer row above keeps the table tall enough to fill the A5 page */}
         <div className="flex justify-between text-[10px] mt-4">
           <div>
             {gstin && (
               <p className="font-semibold mb-1">GSTIN No. {gstin}</p>
             )}
-            <p className="text-[9px] text-neutral-600 leading-tight">
+            <p className="text-[9px] text-neutral-600 dark:text-neutral-400 leading-tight">
               Bill will be made on confirmation of this<br />
               memo and approval of goods.
             </p>
@@ -373,6 +493,11 @@ function ChallanTemplate({ challan, tenant, logoDataUrl }) {
             <p className="font-semibold">For {businessName}</p>
           </div>
         </div>
+
+        {/* Watermark — small attribution at the very bottom */}
+        <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
+          This invoice is generated from architrack.store
+        </p>
       </div>
     </div>
   )

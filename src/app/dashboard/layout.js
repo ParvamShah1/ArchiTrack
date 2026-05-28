@@ -1,7 +1,9 @@
 import { getDashboardContext, logout } from '@/app/actions/auth'
 import { redirect } from 'next/navigation'
-import Navbar from './navbar'
+import Sidebar from './sidebar'
 import TenantSwitcher from './tenant-switcher'
+import { ThemeProvider } from '@/components/theme-provider'
+import ThemeToggle from '@/components/theme-toggle'
 
 // Simple hex color darkener/lightener
 function adjustColor(hex, amount) {
@@ -21,52 +23,47 @@ export default async function DashboardLayout({ children }) {
   }
 
   const { user, role, tenant, userTenants } = ctx
-  const tenantName = tenant?.name || 'SwatikPly'
-  const brandColor = tenant?.brand_color || '#B01C1E'
+  const tenantName = tenant?.name || 'ArchiTrack'
+  const brandColor = tenant?.brand_color || '#DFFC7F'
   const brandDark = adjustColor(brandColor, -30)
   const brandLight = adjustColor(brandColor, 30)
+  const brandTextColor = tenant?.brand_text_color === 'black' ? '#131315' : '#FAFAFA'
 
   const brandStyle = {
     '--color-brand': brandColor,
     '--color-brand-dark': brandDark,
     '--color-brand-light': brandLight,
+    '--color-brand-contrast': brandTextColor,
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col" style={brandStyle}>
-      <header className="bg-white border-b border-neutral-200 print:hidden hidden md:block">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              <div className="relative w-12 h-12 rounded-full border-2 border-brand overflow-hidden bg-white">
-                <img src={tenant?.logo_url || '/logo.jpg'} alt="Logo" className="w-full h-full object-cover" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-black">{tenantName}</h1>
-            <p className="text-xs text-neutral-600 mt-0.5">
-              {user.email} • <span className="uppercase font-medium text-black">{role}</span>
-            </p>
-            </div>
-          </div>
+    <ThemeProvider>
+      <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors" style={brandStyle}>
+        <Sidebar tenantName={tenantName} logoUrl={tenant?.logo_url} />
 
-          <div className="flex items-center gap-3">
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Top utility bar (desktop only — mobile has its own bar in Sidebar) */}
+          <header className="hidden md:flex sticky top-0 z-20 items-center justify-end gap-3 h-16 px-6 lg:px-8 bg-white/70 dark:bg-[#131315]/70 backdrop-blur-md border-b border-neutral-200 dark:border-white/5 print:hidden transition-colors">
+            <div className="text-right mr-2">
+              <p className="text-sm text-neutral-900 dark:text-white">{user.email}</p>
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500 font-medium">{role}</p>
+            </div>
+            <ThemeToggle />
             {userTenants.length > 1 && (
               <TenantSwitcher tenants={userTenants} currentTenantId={tenant?.id} />
             )}
             <form action={logout}>
-              <button className="px-5 py-2 text-sm font-medium bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors">
+              <button className="px-4 py-2 text-sm font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-neutral-200 rounded-lg transition-colors">
                 Logout
               </button>
             </form>
-          </div>
+          </header>
+
+          <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:p-0 print:max-w-none">
+            {children}
+          </main>
         </div>
-      </header>
-
-      {/* Responsive Navbar */}
-      <Navbar tenantName={tenantName} logoUrl={tenant?.logo_url} />
-
-      <main className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print:p-0 print:max-w-none">
-        {children}
-      </main>
-    </div>
+      </div>
+    </ThemeProvider>
   )
 }

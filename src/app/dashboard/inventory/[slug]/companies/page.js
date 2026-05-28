@@ -18,7 +18,7 @@ export default async function CompaniesPage({ params }) {
       <div className="mb-8">
         <Link
           href={`/dashboard/inventory/${slug}`}
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
         >
           <ArrowLeft size={20} />
           Back to {productType.name} Inventory
@@ -29,14 +29,14 @@ export default async function CompaniesPage({ params }) {
             <h1 className="text-3xl font-bold tracking-tight text-brand">
               {productType.name} Companies
             </h1>
-            <p className="text-neutral-600 mt-1">
+            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
               Manage {productType.name.toLowerCase()} suppliers
             </p>
           </div>
 
           <Link
             href={`/dashboard/inventory/${slug}/companies/new`}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
           >
             <Plus size={20} />
             Add Company
@@ -45,13 +45,13 @@ export default async function CompaniesPage({ params }) {
       </div>
 
       {companies.length === 0 ? (
-        <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
-          <p className="text-neutral-600 text-lg mb-4">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
+          <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-4">
             No companies yet for {productType.name}.
           </p>
           <Link
             href={`/dashboard/inventory/${slug}/companies/new`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl font-medium transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
           >
             <Plus size={20} />
             Add First Company

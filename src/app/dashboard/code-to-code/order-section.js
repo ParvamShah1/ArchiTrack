@@ -107,19 +107,19 @@ export default function OrderSection({ showroomName }) {
       {/* Search */}
       <div ref={searchRef} className="relative">
         <div className="relative">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
           <input
             type="text"
             placeholder="Search by panel no or design code..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             onFocus={() => searchResults.length > 0 && setShowResults(true)}
-            className="w-full pl-10 pr-4 py-3 bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-lg"
+            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-lg"
           />
         </div>
 
         {showResults && searchResults.length > 0 && (
-          <div className="absolute z-20 w-full mt-2 bg-white border border-neutral-200 rounded-xl shadow-lg max-h-72 overflow-y-auto">
+          <div className="absolute z-20 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg max-h-72 overflow-y-auto">
             {searchResults.map(panel => {
               const isInCart = cart.find(item => item.panel.id === panel.id)
               const isDifferentParty = lockedPartyId && panel.party.id !== lockedPartyId
@@ -130,22 +130,22 @@ export default function OrderSection({ showroomName }) {
                   disabled={isInCart}
                   className={`w-full px-4 py-3 text-left flex items-center justify-between gap-4 transition-colors ${
                     isInCart
-                      ? 'bg-neutral-50 text-neutral-400 cursor-not-allowed'
+                      ? 'bg-neutral-50 dark:bg-neutral-900 text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
                       : isDifferentParty
                         ? 'hover:bg-amber-50'
-                        : 'hover:bg-neutral-50'
+                        : 'hover:bg-neutral-50 dark:hover:bg-white/5'
                   }`}
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3">
-                      <span className="font-semibold text-neutral-900">{panel.panel_no}</span>
-                      <span className="text-neutral-400">|</span>
-                      <span className="text-neutral-700">{panel.design_code}</span>
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-100">{panel.panel_no}</span>
+                      <span className="text-neutral-400 dark:text-neutral-500">|</span>
+                      <span className="text-neutral-700 dark:text-neutral-300">{panel.design_code}</span>
                     </div>
-                    <div className="text-sm text-neutral-500 mt-0.5">{panel.party?.name}</div>
+                    <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{panel.party?.name}</div>
                   </div>
                   {isInCart ? (
-                    <span className="text-xs text-neutral-400 shrink-0">In cart</span>
+                    <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">In cart</span>
                   ) : isDifferentParty ? (
                     <span className="text-xs text-amber-500 shrink-0">Different party</span>
                   ) : (
@@ -158,7 +158,7 @@ export default function OrderSection({ showroomName }) {
         )}
 
         {showResults && search.length >= 1 && searchResults.length === 0 && (
-          <div className="absolute z-20 w-full mt-2 bg-white border border-neutral-200 rounded-xl shadow-lg px-4 py-6 text-center text-neutral-500">
+          <div className="absolute z-20 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg px-4 py-6 text-center text-neutral-500 dark:text-neutral-400">
             No panels found
           </div>
         )}
@@ -166,13 +166,13 @@ export default function OrderSection({ showroomName }) {
 
       {/* Cart */}
       {cart.length > 0 && (
-        <div className="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
           {/* Cart header */}
-          <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between">
+          <div className="px-6 py-4 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <ShoppingCart size={20} className="text-brand" />
-              <span className="font-semibold text-neutral-900">Order Items</span>
-              <span className="bg-brand text-white text-xs px-2.5 py-1 rounded-full font-medium">
+              <span className="font-semibold text-neutral-900 dark:text-neutral-100">Order Items</span>
+              <span className="bg-brand text-brand-contrast text-xs px-2.5 py-1 rounded-full font-medium">
                 {lockedPartyName}
               </span>
             </div>
@@ -185,18 +185,18 @@ export default function OrderSection({ showroomName }) {
           </div>
 
           {/* Cart items */}
-          <div className="divide-y divide-neutral-100">
+          <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
             {cart.map(item => (
               <div key={item.panel.id} className="px-6 py-4 flex items-center gap-4">
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-neutral-900">{item.panel.design_code}</div>
-                  <div className="text-sm text-neutral-500">Panel: {item.panel.panel_no}</div>
+                  <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.panel.design_code}</div>
+                  <div className="text-sm text-neutral-500 dark:text-neutral-400">Panel: {item.panel.panel_no}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
                     disabled={item.quantity <= 1}
-                    className="p-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     <Minus size={14} />
                   </button>
@@ -205,11 +205,11 @@ export default function OrderSection({ showroomName }) {
                     min="1"
                     value={item.quantity}
                     onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
-                    className="w-14 text-center py-1.5 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                    className="w-14 text-center py-1.5 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                   <button
                     onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
-                    className="p-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition-colors"
+                    className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
                   >
                     <Plus size={14} />
                   </button>
@@ -225,9 +225,9 @@ export default function OrderSection({ showroomName }) {
           </div>
 
           {/* Cart footer */}
-          <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200">
+          <div className="px-6 py-4 bg-neutral-50 dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800">
             <div className="flex items-center justify-between mb-4">
-              <div className="text-sm text-neutral-600">
+              <div className="text-sm text-neutral-600 dark:text-neutral-400">
                 <span className="font-medium">{cart.length}</span> items, <span className="font-medium">{totalQuantity}</span> total qty
               </div>
             </div>
@@ -243,7 +243,7 @@ export default function OrderSection({ showroomName }) {
       )}
 
       {cart.length === 0 && (
-        <div className="text-center py-12 text-neutral-400">
+        <div className="text-center py-12 text-neutral-400 dark:text-neutral-500">
           <ShoppingCart size={48} className="mx-auto mb-3 opacity-30" />
           <p>Search and add panels to start an order</p>
         </div>

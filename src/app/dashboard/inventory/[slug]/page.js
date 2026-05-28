@@ -42,7 +42,7 @@ export default async function ProductInventoryPage({ params }) {
       <div className="mb-8">
         <Link
           href="/dashboard/inventory"
-          className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
+          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
         >
           <ArrowLeft size={20} />
           Back to Inventory
@@ -53,14 +53,14 @@ export default async function ProductInventoryPage({ params }) {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-brand">
               {productType.name} Inventory
             </h1>
-            <p className="text-neutral-600 mt-1">
+            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
               Manage {productType.name.toLowerCase()} stock by company
             </p>
           </div>
 
           <Link
             href={`/dashboard/inventory/${slug}/companies`}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl font-medium transition-colors w-full md:w-auto justify-center"
+            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto justify-center"
           >
             <Package size={20} />
             Manage Companies

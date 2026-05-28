@@ -24,7 +24,7 @@ export default async function InventoryPage() {
         <div className="flex justify-between items-start">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-brand">Inventory Management</h1>
-            <p className="text-neutral-600 mt-1">Manage your product inventory by type</p>
+            <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your product inventory by type</p>
           </div>
 
           {hasNoInventory && <InitializeInventoryButton />}
@@ -32,8 +32,8 @@ export default async function InventoryPage() {
       </div>
 
       {productTypes.length === 0 ? (
-        <div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center">
-          <p className="text-neutral-600 text-lg">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
+          <p className="text-neutral-600 dark:text-neutral-400 text-lg">
             No product types configured. Go to Settings to add product types.
           </p>
         </div>
@@ -43,23 +43,23 @@ export default async function InventoryPage() {
             <Link
               key={type.id}
               href={`/dashboard/inventory/${type.slug}`}
-              className="group bg-white border-2 border-neutral-200 rounded-2xl p-6 hover:border-brand hover:shadow-lg transition-all duration-200"
+              className="group bg-white dark:bg-[#1a1a1d] border-2 border-neutral-200 dark:border-white/5 rounded-2xl p-6 hover:border-brand hover:shadow-lg dark:hover:bg-white/[0.04] dark:hover:shadow-brand/10 hover:-translate-y-0.5 transition-all duration-200"
             >
               <div className="w-12 h-12 rounded-xl bg-brand/10 text-brand border-brand/20 flex items-center justify-center mb-4">
                 <Package size={24} />
               </div>
 
-              <h3 className="text-xl font-bold mb-2 group-hover:text-neutral-900">
+              <h3 className="text-xl font-bold mb-2 text-neutral-900 dark:text-neutral-100">
                 {type.name} Inventory
               </h3>
 
-              <p className="text-neutral-600 text-sm mb-4">
+              <p className="text-neutral-600 dark:text-neutral-400 text-sm mb-4">
                 Manage {type.name.toLowerCase()} stock by company
               </p>
 
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-bold">{countByType[type.name] || 0}</span>
-                <span className="text-neutral-500 text-sm">total units</span>
+                <span className="text-neutral-500 dark:text-neutral-400 text-sm">total units</span>
               </div>
             </Link>
           ))}

@@ -91,7 +91,7 @@ export default function SearchableSelect({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div
-        className={`w-full px-4 py-3 bg-neutral-50 border border-neutral-300 rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500 flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
+        className={`w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-brand flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
         onClick={() => {
           if (disabled) return
           openDropdown()
@@ -111,19 +111,19 @@ export default function SearchableSelect({
           onKeyDown={handleKeyDown}
           placeholder={selected ? selected.label : placeholder}
           disabled={disabled}
-          className="flex-1 min-w-0 bg-transparent outline-none placeholder-neutral-400"
+          className="flex-1 min-w-0 bg-transparent text-neutral-900 dark:text-neutral-100 outline-none placeholder-neutral-400 dark:placeholder-neutral-500"
         />
         {clearable && selected && !disabled && (
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); pick(null) }}
-            className="text-neutral-400 hover:text-neutral-700"
+            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
             tabIndex={-1}
           >
             <X size={16} />
           </button>
         )}
-        <ChevronDown size={18} className={`text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={18} className={`text-neutral-400 dark:text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </div>
 
       {required && (
@@ -141,10 +141,10 @@ export default function SearchableSelect({
       {open && !disabled && (
         <ul
           ref={listRef}
-          className="absolute z-20 mt-1 w-full max-h-60 overflow-auto bg-white border border-neutral-200 rounded-xl shadow-lg py-1"
+          className="absolute z-20 mt-1 w-full max-h-60 overflow-auto bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1"
         >
           {filtered.length === 0 ? (
-            <li className="px-4 py-2 text-sm text-neutral-500">No matches</li>
+            <li className="px-4 py-2 text-sm text-neutral-500 dark:text-neutral-400">No matches</li>
           ) : (
             filtered.map((opt, idx) => (
               <li
@@ -152,7 +152,7 @@ export default function SearchableSelect({
                 data-index={idx}
                 onMouseDown={(e) => { e.preventDefault(); pick(opt) }}
                 onMouseEnter={() => setHighlightIndex(idx)}
-                className={`px-4 py-2 text-sm cursor-pointer ${idx === highlightIndex ? 'bg-neutral-100' : ''} ${opt.value === value ? 'font-semibold text-brand' : 'text-neutral-800'}`}
+                className={`px-4 py-2 text-sm cursor-pointer ${idx === highlightIndex ? 'bg-neutral-100 dark:bg-white/10' : ''} ${opt.value === value ? 'font-semibold text-brand' : 'text-neutral-800 dark:text-neutral-200'}`}
               >
                 {opt.label}
               </li>
