@@ -37,7 +37,23 @@ export const metadata = {
     capable: true,
     title: 'ArchiTrack',
     statusBarStyle: 'black-translucent',
-    startupImage: ['/apple-touch-icon.png'],
+    // iOS doesn't auto-generate splash screens (unlike Android). One image per
+    // device size, picked via media query. Covers the main iPhone tiers; other
+    // devices fall back to a blank dark screen (theme_color from manifest).
+    startupImage: [
+      {
+        url: '/splash/iphone-portrait-750x1334.png',
+        media: '(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)',
+      },
+      {
+        url: '/splash/iphone-portrait-1170x2532.png',
+        media: '(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)',
+      },
+      {
+        url: '/splash/iphone-portrait-1290x2796.png',
+        media: '(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)',
+      },
+    ],
   },
 };
 
