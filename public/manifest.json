@@ -2,22 +2,35 @@
   "name": "ArchiTrack",
   "short_name": "ArchiTrack",
   "description": "Manage your store. Not spreadsheets.",
-  "start_url": "/",
+  "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#131315",
   "theme_color": "#131315",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/architrack-mark.png",
+      "src": "/architrack-icon-192.png",
       "type": "image/png",
-      "sizes": "any",
+      "sizes": "192x192",
       "purpose": "any"
     },
     {
-      "src": "/architrack-mark.png",
+      "src": "/architrack-icon-512.png",
       "type": "image/png",
-      "sizes": "any",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/architrack-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/architrack-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
       "purpose": "maskable"
     }
   ]
