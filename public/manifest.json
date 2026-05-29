@@ -2,7 +2,7 @@
   "name": "ArchiTrack",
   "short_name": "ArchiTrack",
   "description": "Manage your store. Not spreadsheets.",
-  "start_url": "/dashboard",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "background_color": "#131315",

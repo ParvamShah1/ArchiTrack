@@ -119,15 +119,23 @@ export async function middleware(request) {
   }
 
   if (count === 1) {
-    const redirectResponse = NextResponse.redirect(new URL(pathname, request.url))
-    redirectResponse.cookies.set('x-tenant-id', memberships[0].tenant_id, {
+    // Set the cookie on the OUTGOING response and also seed the incoming
+    // request's cookies, so the page rendered for THIS request already sees the
+    // tenant id (server actions calling getTenantId() return the new value).
+    // Previously this used a redirect to set the cookie, but in some PWA
+    // contexts the cookie didn't persist between requests, causing an infinite
+    // redirect loop.
+    const tenantIdValue = memberships[0].tenant_id
+    request.cookies.set('x-tenant-id', tenantIdValue)
+    response = NextResponse.next({ request })
+    response.cookies.set('x-tenant-id', tenantIdValue, {
       path: '/',
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24 * 365,
     })
-    return redirectResponse
+    return response
   }
 
   return NextResponse.redirect(new URL('/select-tenant', request.url))
