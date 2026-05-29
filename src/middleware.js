@@ -134,5 +134,8 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  // Exclude _next, common static assets, and PWA files (sw.js / manifest.json)
+  // Service workers refuse to register if their script is served via a redirect,
+  // so /sw.js MUST bypass the auth middleware.
+  matcher: ['/((?!_next|favicon.ico|sw\\.js|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 }
