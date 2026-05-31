@@ -11,7 +11,11 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [amount, setAmount] = useState('')
   const router = useRouter()
+
+  const numericAmount = parseFloat(amount) || 0
+  const advanceAmount = numericAmount > totalPending ? numericAmount - Math.max(totalPending, 0) : 0
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -32,6 +36,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     } else {
       // Reset form and state
       e.target.reset()
+      setAmount('')
       setLoading(false)
       setError(null)
       setIsOpen(false)
@@ -45,6 +50,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     setIsOpen(false)
     setLoading(false)
     setError(null)
+    setAmount('')
   }
 
   useEscapeKey(handleClose, isOpen)
@@ -54,7 +60,6 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
       <button
         onClick={() => setIsOpen(true)}
         className="bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-        disabled={totalPending <= 0}
       >
         Record Payment
       </button>
@@ -75,9 +80,11 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
             <div className="mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl">
               <p className="text-sm text-neutral-600 dark:text-neutral-400">Customer</p>
               <p className="font-semibold text-lg">{customerName}</p>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">Current Pending</p>
-              <p className="font-bold text-xl text-orange-600 dark:text-orange-400">
-                ₹{totalPending.toLocaleString('en-IN')}
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
+                {totalPending < 0 ? 'Current Advance' : 'Current Pending'}
+              </p>
+              <p className={`font-bold text-xl ${totalPending < 0 ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400'}`}>
+                ₹{Math.abs(totalPending).toLocaleString('en-IN')}
               </p>
             </div>
 
@@ -91,11 +98,17 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                   name="amount"
                   step="0.01"
                   min="0.01"
-                  max={totalPending}
                   required
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
                   className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
                   placeholder="Enter amount"
                 />
+                {advanceAmount > 0 && (
+                  <p className="text-xs text-green-600 dark:text-green-400 mt-1.5">
+                    ₹{advanceAmount.toLocaleString('en-IN')} will be recorded as advance and adjusted against future orders.
+                  </p>
+                )}
               </div>
 
               <div>

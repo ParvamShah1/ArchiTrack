@@ -52,6 +52,14 @@ export default function CustomerList({ customers, isManager, currentPage, totalC
                           >
                             ₹{customer.total_pending.toLocaleString('en-IN')}
                           </Link>
+                        ) : customer.total_pending < 0 ? (
+                          <Link
+                            href={`/dashboard/customers/${customer.id}/payments`}
+                            className="font-semibold text-green-600 dark:text-green-400 hover:underline"
+                            title="Advance balance"
+                          >
+                            ₹{Math.abs(customer.total_pending).toLocaleString('en-IN')} Cr
+                          </Link>
                         ) : (
                           <span className="text-green-600 dark:text-green-400 font-medium">₹0</span>
                         )}

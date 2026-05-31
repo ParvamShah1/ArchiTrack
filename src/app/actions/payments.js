@@ -24,15 +24,6 @@ export async function recordPayment(customerId, amount, paymentDate, paymentMeth
     return { error: 'Invalid payment amount' }
   }
 
-  const balance = await getCustomerBalance(customerId)
-  if (balance.error) {
-    return { error: balance.error }
-  }
-
-  if (amount > balance.total_pending) {
-    return { error: `Payment amount (₹${amount}) exceeds pending amount (₹${balance.total_pending})` }
-  }
-
   try {
     const { data, error } = await supabase
       .from('payments')

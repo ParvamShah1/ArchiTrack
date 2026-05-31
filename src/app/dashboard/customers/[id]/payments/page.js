@@ -103,12 +103,21 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
             </p>
           </div>
 
-          <div className="bg-gradient-to-br from-orange-50 to-orange-100 dark:bg-none dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 rounded-xl p-6">
-            <p className="text-sm font-medium text-orange-700 dark:text-orange-300 mb-2">Total Pending</p>
-            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">
-              ₹{total_pending.toLocaleString('en-IN')}
-            </p>
-          </div>
+          {total_pending < 0 ? (
+            <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:bg-none dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-6">
+              <p className="text-sm font-medium text-blue-700 dark:text-blue-300 mb-2">Advance Balance</p>
+              <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+                ₹{Math.abs(total_pending).toLocaleString('en-IN')}
+              </p>
+            </div>
+          ) : (
+            <div className="bg-gradient-to-br from-orange-50 to-orange-100 dark:bg-none dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 rounded-xl p-6">
+              <p className="text-sm font-medium text-orange-700 dark:text-orange-300 mb-2">Total Pending</p>
+              <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">
+                ₹{total_pending.toLocaleString('en-IN')}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
