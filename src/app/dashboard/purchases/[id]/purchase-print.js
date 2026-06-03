@@ -170,6 +170,11 @@ function PurchaseTemplate({ purchase, tenant }) {
 
   const creditor = purchase.creditor || {}
 
+  // Ceil-round the total to the next whole rupee and surface the delta as a Round Off line
+  const rawTotal = Number(purchase.total_amount) || 0
+  const roundedTotal = Math.ceil(rawTotal)
+  const roundOff = +(roundedTotal - rawTotal).toFixed(2)
+
   return (
     <div className="print-purchase bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
@@ -284,12 +289,22 @@ function PurchaseTemplate({ purchase, tenant }) {
                 </td>
               </tr>
             )}
+            {roundOff > 0 && (
+              <tr>
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Round Off
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  +₹{roundOff.toFixed(2)}
+                </td>
+              </tr>
+            )}
             <tr className="font-bold">
               <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 Total
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
-                {purchase.total_amount ? `₹${Number(purchase.total_amount).toFixed(2)}` : ''}
+                ₹{roundedTotal.toFixed(2)}
               </td>
             </tr>
           </tbody>

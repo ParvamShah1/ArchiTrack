@@ -3,6 +3,7 @@ import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
 import { getPurchasesPage } from '@/app/actions/purchases'
 import { formatDate } from '@/lib/utils'
 import Pagination from '@/app/components/pagination'
+import DeletePurchaseButton from './delete-purchase-button'
 
 export default async function PurchasesPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
@@ -69,6 +70,11 @@ export default async function PurchasesPage({ searchParams }) {
                             <Edit size={15} />
                             Edit
                           </Link>
+                          <DeletePurchaseButton
+                            purchaseId={p.id}
+                            creditorName={p.creditor?.name}
+                            date={formatDate(p.date)}
+                          />
                         </div>
                       </td>
                     </tr>
