@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Package, FileText, Users, Building2,
   Code2, Settings, ChevronsLeft, ChevronsRight,
-  Menu, X
+  Menu, X, Wallet, ShoppingBag
 } from 'lucide-react'
 
 const LINKS = [
@@ -15,6 +15,8 @@ const LINKS = [
   { href: '/dashboard/challans', label: 'Challans', icon: FileText },
   { href: '/dashboard/customers', label: 'Customers', icon: Users },
   { href: '/dashboard/sites', label: 'Sites', icon: Building2 },
+  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet },
+  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag },
   { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ]

@@ -355,7 +355,7 @@ export default function LandingPage() {
               { icon: Package, title: 'Smart Inventory', desc: 'Track Plywood, Board, MDF & Flexi with auto-generated measurement and thickness combinations. Instant stock updates.' },
               { icon: FileText, title: 'Delivery Challans', desc: 'Create professional challans with GST, transport & labour. Auto-deducts inventory. Print or download as PDF.' },
               { icon: Users, title: 'Customer & Payment Tracking', desc: 'Track customers, their sites, billed totals and pending balances. Record payments, filter by date, month or year — full ledger in one place.' },
-              { icon: ShoppingCart, title: 'Code to Code Orders', desc: 'Maintain panel/design codes by party. Search a code, build an order, send it to the supplier on WhatsApp in two taps.' },
+              { icon: ShoppingCart, title: 'Code to Code Orders', desc: 'Maintain panel/design codes by creditor. Search a code, build an order, send it to the supplier on WhatsApp in two taps.' },
               { icon: BarChart3, title: 'Sales Reports', desc: 'Drill-down analytics by product type, company or grade. See what sells, when and to whom.' },
               { icon: ClipboardList, title: 'Site Tracking', desc: 'Organize customer projects by site. Track laminate selections per room — model, description, notes.' },
             ].map(f => (

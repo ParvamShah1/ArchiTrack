@@ -1,0 +1,85 @@
+import Link from 'next/link'
+import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
+import { getPurchasesPage } from '@/app/actions/purchases'
+import { formatDate } from '@/lib/utils'
+import Pagination from '@/app/components/pagination'
+
+export default async function PurchasesPage({ searchParams }) {
+  const resolvedSearchParams = await searchParams
+  const page = parseInt(resolvedSearchParams?.page, 10) || 1
+
+  const purchasesPage = await getPurchasesPage({ page })
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-brand">Purchases</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-1">Record what you bought from creditors</p>
+        </div>
+        <Link
+          href="/dashboard/purchases/create"
+          className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+        >
+          <Plus size={18} />
+          Record Purchase
+        </Link>
+      </div>
+
+      {purchasesPage.data.length === 0 ? (
+        <div className="text-center py-16 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-2xl">
+          <ShoppingBag size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-3" />
+          <p className="text-neutral-600 dark:text-neutral-400">No purchases recorded yet.</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">Click &ldquo;Record Purchase&rdquo; to add the first one.</p>
+        </div>
+      ) : (
+        <>
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+                  <tr>
+                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Date</th>
+                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
+                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Subtotal</th>
+                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Total</th>
+                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {purchasesPage.data.map(p => (
+                    <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                      <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
+                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}</td>
+                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="px-6 py-4 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex justify-end gap-2">
+                          <Link
+                            href={`/dashboard/purchases/${p.id}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                          >
+                            <Eye size={15} />
+                            View
+                          </Link>
+                          <Link
+                            href={`/dashboard/purchases/${p.id}/edit`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                          >
+                            <Edit size={15} />
+                            Edit
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <Pagination currentPage={purchasesPage.page} totalCount={purchasesPage.count} pageSize={purchasesPage.pageSize} pageParam="page" />
+        </>
+      )}
+    </div>
+  )
+}

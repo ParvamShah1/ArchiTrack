@@ -1,22 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import PartiesSection from './parties-section'
 import PanelsSection from './panels-section'
 import OrderSection from './order-section'
-import { Layers, Users, ShoppingCart } from 'lucide-react'
+import { Layers, ShoppingCart } from 'lucide-react'
 
 const TABS = [
   { key: 'panels', label: 'Panels', icon: Layers },
-  { key: 'parties', label: 'Parties', icon: Users },
   { key: 'order', label: 'Order', icon: ShoppingCart }
 ]
 
 export default function CodeToCodeTabs({
-  allParties,
-  partiesPage,
+  allCreditors,
   panelsPage,
-  partyQ,
   panelQ,
   showroomName,
 }) {
@@ -52,16 +48,7 @@ export default function CodeToCodeTabs({
           totalCount={panelsPage.count}
           pageSize={panelsPage.pageSize}
           hasSearch={!!panelQ}
-          parties={allParties}
-        />
-      )}
-      {activeTab === 'parties' && (
-        <PartiesSection
-          parties={partiesPage.data}
-          currentPage={partiesPage.page}
-          totalCount={partiesPage.count}
-          pageSize={partiesPage.pageSize}
-          hasSearch={!!partyQ}
+          creditors={allCreditors}
         />
       )}
       {activeTab === 'order' && <OrderSection showroomName={showroomName} />}

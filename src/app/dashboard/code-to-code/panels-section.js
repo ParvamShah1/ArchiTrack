@@ -9,7 +9,7 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function PanelsSection({ panels, parties, currentPage, totalCount, pageSize, hasSearch }) {
+export default function PanelsSection({ panels, creditors, currentPage, totalCount, pageSize, hasSearch }) {
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [editingPanel, setEditingPanel] = useState(null)
@@ -74,18 +74,18 @@ export default function PanelsSection({ panels, parties, currentPage, totalCount
         />
         <button
           onClick={openAddModal}
-          disabled={parties.length === 0}
+          disabled={creditors.length === 0}
           className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title={parties.length === 0 ? 'Add a party first' : ''}
+          title={creditors.length === 0 ? 'Add a creditor first' : ''}
         >
           <Plus size={18} />
           Add Panel
         </button>
       </div>
 
-      {parties.length === 0 && (
+      {creditors.length === 0 && (
         <div className="text-center py-8 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl mb-6">
-          Add at least one party before creating panels.
+          Add at least one creditor before creating panels.
         </div>
       )}
 
@@ -102,7 +102,7 @@ export default function PanelsSection({ panels, parties, currentPage, totalCount
                   <tr>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Panel No</th>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Design Code</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Party</th>
+                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
                     <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
                   </tr>
                 </thead>
@@ -111,7 +111,7 @@ export default function PanelsSection({ panels, parties, currentPage, totalCount
                     <tr key={panel.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                       <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{panel.panel_no}</td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300">{panel.design_code}</td>
-                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.party?.name || '—'}</td>
+                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.creditor?.name || '—'}</td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-1">
                           <button
@@ -182,19 +182,19 @@ export default function PanelsSection({ panels, parties, currentPage, totalCount
               </div>
 
               <div>
-                <label htmlFor="party_id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Party <span className="text-red-500">*</span>
+                <label htmlFor="creditor_id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                  Creditor <span className="text-red-500">*</span>
                 </label>
                 <select
-                  id="party_id"
-                  name="party_id"
+                  id="creditor_id"
+                  name="creditor_id"
                   required
-                  defaultValue={editingPanel?.party_id || ''}
+                  defaultValue={editingPanel?.creditor_id || ''}
                   className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
                 >
-                  <option value="">Select a party</option>
-                  {parties.map(party => (
-                    <option key={party.id} value={party.id}>{party.name}</option>
+                  <option value="">Select a creditor</option>
+                  {creditors.map(creditor => (
+                    <option key={creditor.id} value={creditor.id}>{creditor.name}</option>
                   ))}
                 </select>
               </div>

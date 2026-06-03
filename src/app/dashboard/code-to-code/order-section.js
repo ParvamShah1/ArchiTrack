@@ -10,8 +10,8 @@ export default function OrderSection({ showroomName }) {
   const [searchResults, setSearchResults] = useState([])
   const [showResults, setShowResults] = useState(false)
   const [cart, setCart] = useState([])
-  const [lockedPartyId, setLockedPartyId] = useState(null)
-  const [lockedPartyName, setLockedPartyName] = useState('')
+  const [lockedCreditorId, setLockedCreditorId] = useState(null)
+  const [lockedCreditorName, setLockedCreditorName] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const searchRef = useRef(null)
 
@@ -41,10 +41,10 @@ export default function OrderSection({ showroomName }) {
 
   function addToCart(panel) {
     if (cart.length === 0) {
-      setLockedPartyId(panel.party.id)
-      setLockedPartyName(panel.party.name)
-    } else if (panel.party.id !== lockedPartyId) {
-      alert(`All items must be from the same party (${lockedPartyName}). This panel belongs to "${panel.party.name}".`)
+      setLockedCreditorId(panel.creditor.id)
+      setLockedCreditorName(panel.creditor.name)
+    } else if (panel.creditor.id !== lockedCreditorId) {
+      alert(`All items must be from the same creditor (${lockedCreditorName}). This panel belongs to "${panel.creditor.name}".`)
       return
     }
 
@@ -69,15 +69,15 @@ export default function OrderSection({ showroomName }) {
     const newCart = cart.filter(item => item.panel.id !== panelId)
     setCart(newCart)
     if (newCart.length === 0) {
-      setLockedPartyId(null)
-      setLockedPartyName('')
+      setLockedCreditorId(null)
+      setLockedCreditorName('')
     }
   }
 
   function clearCart() {
     setCart([])
-    setLockedPartyId(null)
-    setLockedPartyName('')
+    setLockedCreditorId(null)
+    setLockedCreditorName('')
   }
 
   function handleSendOrder() {
@@ -85,7 +85,7 @@ export default function OrderSection({ showroomName }) {
 
     const date = new Date().toLocaleDateString('en-IN')
     let message = `*From:* ${showroomName || 'Business'}\n`
-    message += `*To:* ${lockedPartyName}\n`
+    message += `*To:* ${lockedCreditorName}\n`
     message += `Date: ${date}\n\n`
     message += `*Order*\n`
 
@@ -122,7 +122,7 @@ export default function OrderSection({ showroomName }) {
           <div className="absolute z-20 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg max-h-72 overflow-y-auto">
             {searchResults.map(panel => {
               const isInCart = cart.find(item => item.panel.id === panel.id)
-              const isDifferentParty = lockedPartyId && panel.party.id !== lockedPartyId
+              const isDifferentCreditor = lockedCreditorId && panel.creditor.id !== lockedCreditorId
               return (
                 <button
                   key={panel.id}
@@ -131,7 +131,7 @@ export default function OrderSection({ showroomName }) {
                   className={`w-full px-4 py-3 text-left flex items-center justify-between gap-4 transition-colors ${
                     isInCart
                       ? 'bg-neutral-50 dark:bg-neutral-900 text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
-                      : isDifferentParty
+                      : isDifferentCreditor
                         ? 'hover:bg-amber-50'
                         : 'hover:bg-neutral-50 dark:hover:bg-white/5'
                   }`}
@@ -142,12 +142,12 @@ export default function OrderSection({ showroomName }) {
                       <span className="text-neutral-400 dark:text-neutral-500">|</span>
                       <span className="text-neutral-700 dark:text-neutral-300">{panel.design_code}</span>
                     </div>
-                    <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{panel.party?.name}</div>
+                    <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{panel.creditor?.name}</div>
                   </div>
                   {isInCart ? (
                     <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">In cart</span>
-                  ) : isDifferentParty ? (
-                    <span className="text-xs text-amber-500 shrink-0">Different party</span>
+                  ) : isDifferentCreditor ? (
+                    <span className="text-xs text-amber-500 shrink-0">Different creditor</span>
                   ) : (
                     <Plus size={18} className="text-brand shrink-0" />
                   )}
@@ -173,7 +173,7 @@ export default function OrderSection({ showroomName }) {
               <ShoppingCart size={20} className="text-brand" />
               <span className="font-semibold text-neutral-900 dark:text-neutral-100">Order Items</span>
               <span className="bg-brand text-brand-contrast text-xs px-2.5 py-1 rounded-full font-medium">
-                {lockedPartyName}
+                {lockedCreditorName}
               </span>
             </div>
             <button
