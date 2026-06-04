@@ -167,6 +167,7 @@ function PurchaseTemplate({ purchase, tenant }) {
   const address = tenant?.address || ''
   const phone = tenant?.phone || ''
   const gstin = tenant?.gstin || ''
+  const logoUrl = tenant?.logo_url || ''
 
   const creditor = purchase.creditor || {}
 
@@ -180,6 +181,15 @@ function PurchaseTemplate({ purchase, tenant }) {
       <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         <div className="text-center mb-4">
+          {logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt=""
+              crossOrigin="anonymous"
+              className="mx-auto mb-2 max-h-[18mm] max-w-[40mm] object-contain"
+            />
+          )}
           <h1 className="text-lg font-bold text-red-800 dark:text-red-200 mb-1">
             {businessName}
           </h1>
