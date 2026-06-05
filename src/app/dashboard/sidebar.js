@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  LayoutDashboard, Package, FileText, Users, Building2,
+  LayoutDashboard, Package, FileText, FileSpreadsheet, Users, Building2,
   Code2, Settings, ChevronsLeft, ChevronsRight,
   Menu, X, Wallet, ShoppingBag
 } from 'lucide-react'
@@ -12,6 +12,7 @@ import {
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
+  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet },
   { href: '/dashboard/challans', label: 'Challans', icon: FileText },
   { href: '/dashboard/customers', label: 'Customers', icon: Users },
   { href: '/dashboard/sites', label: 'Sites', icon: Building2 },

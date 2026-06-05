@@ -40,6 +40,7 @@ export default async function PurchasesPage({ searchParams }) {
               <table className="w-full">
                 <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
                   <tr>
+                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">No.</th>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Date</th>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
                     <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Subtotal</th>
@@ -50,6 +51,7 @@ export default async function PurchasesPage({ searchParams }) {
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {purchasesPage.data.map(p => (
                     <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                      <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap text-neutral-900 dark:text-neutral-100">#{p.purchase_number}</td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
                       <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}</td>
                       <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -72,6 +74,7 @@ export default async function PurchasesPage({ searchParams }) {
                           </Link>
                           <DeletePurchaseButton
                             purchaseId={p.id}
+                            purchaseNumber={p.purchase_number}
                             creditorName={p.creditor?.name}
                             date={formatDate(p.date)}
                           />

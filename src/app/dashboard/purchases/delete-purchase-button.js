@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation'
 import { deletePurchase } from '@/app/actions/purchases'
 import { Trash2 } from 'lucide-react'
 
-export default function DeletePurchaseButton({ purchaseId, creditorName, date }) {
+export default function DeletePurchaseButton({ purchaseId, purchaseNumber, creditorName, date }) {
   const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
 
   async function handleClick() {
-    const label = creditorName ? `${creditorName} (${date})` : 'this purchase'
-    if (!confirm(`Delete purchase from ${label}? This cannot be undone.`)) return
+    const num = purchaseNumber ? `#${purchaseNumber}` : ''
+    const ctx = creditorName ? `${creditorName} (${date})` : 'this purchase'
+    if (!confirm(`Delete purchase ${num} from ${ctx}? This cannot be undone.`)) return
 
     setIsDeleting(true)
     const result = await deletePurchase(purchaseId)

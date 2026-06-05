@@ -255,14 +255,14 @@ export default function ChallanPrint({ challan, tenant }) {
       // 1. Try PDF
       const pdf = buildSharePDF(jsPDF, canvas)
       const pdfBlob = pdf.output('blob')
-      const pdfFile = new File([pdfBlob], `Challan_${challan.challan_number}.pdf`, { type: 'application/pdf' })
+      const pdfFile = new File([pdfBlob], `${docLabel}_${challan.challan_number}.pdf`, { type: 'application/pdf' })
       const pdfResult = await tryShare(pdfFile)
       if (pdfResult === true || pdfResult === 'aborted') return
 
       // 2. Fall back to JPEG
       const jpegBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92))
       if (jpegBlob) {
-        const jpegFile = new File([jpegBlob], `Challan_${challan.challan_number}.jpg`, { type: 'image/jpeg' })
+        const jpegFile = new File([jpegBlob], `${docLabel}_${challan.challan_number}.jpg`, { type: 'image/jpeg' })
         const imgResult = await tryShare(jpegFile)
         if (imgResult === true || imgResult === 'aborted') return
       }

@@ -52,6 +52,20 @@ export async function getPurchase(id) {
   return { ...purchase, items: items || [] }
 }
 
+export async function getNextPurchaseNumber() {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { data, error } = await supabase
+    .rpc('next_purchase_number', { p_tenant_id: tenantId })
+
+  if (error) {
+    console.error('Error getting next purchase number:', error)
+    return '001'
+  }
+  return data
+}
+
 export async function createPurchase(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -88,10 +102,13 @@ export async function createPurchase(formData) {
   const sgst_amount = (subtotal * sgst_percentage) / 100
   const total_amount = subtotal + cgst_amount + sgst_amount + transport_charges
 
+  const purchase_number = await getNextPurchaseNumber()
+
   const { data: purchase, error: pErr } = await supabase
     .from('purchases')
     .insert([{
       tenant_id: tenantId,
+      purchase_number,
       creditor_id,
       date,
       subtotal,

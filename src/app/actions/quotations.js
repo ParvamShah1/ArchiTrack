@@ -1,0 +1,348 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { getTenantId } from '@/lib/tenant'
+import { revalidatePath } from 'next/cache'
+
+const PAGE_SIZE = 50
+
+// Discount is applied per unit. For 'amount' the value is rupees off each unit;
+// for 'percentage' the value is a per-unit percent off the rate (same math as
+// applying it to the line total since percentage is scale-invariant).
+function computeItemAmount(quantity, rate, discountType, discountValue) {
+  const q = parseFloat(quantity) || 0
+  const r = parseFloat(rate) || 0
+  const d = parseFloat(discountValue) || 0
+  if (discountType === 'percentage') {
+    const effRate = Math.max(0, r * (1 - d / 100))
+    return q * effRate
+  }
+  const effRate = Math.max(0, r - d)
+  return q * effRate
+}
+
+export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1)
+  const from = (safePage - 1) * pageSize
+  const to = from + pageSize - 1
+
+  const { data, count, error } = await supabase
+    .from('quotations')
+    .select('*', { count: 'estimated' })
+    .eq('tenant_id', tenantId)
+    .order('date', { ascending: false })
+    .order('created_at', { ascending: false })
+    .range(from, to)
+
+  if (error) {
+    console.error('Error fetching quotations:', error)
+    return { data: [], count: 0, page: safePage, pageSize }
+  }
+  return { data: data || [], count: count || 0, page: safePage, pageSize }
+}
+
+export async function getQuotation(id) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { data, error } = await supabase
+    .from('quotations')
+    .select('*, quotation_items(*)')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .single()
+
+  if (error) {
+    console.error('Error fetching quotation:', error)
+    return null
+  }
+  // Sort items by creation order for stable display
+  data.quotation_items = (data.quotation_items || []).slice().sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''))
+  return data
+}
+
+export async function getNextQuotationNumber() {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { data, error } = await supabase
+    .rpc('next_quotation_number', { p_tenant_id: tenantId })
+
+  if (error) {
+    console.error('Error getting next quotation number:', error)
+    return '001'
+  }
+  return data
+}
+
+export async function createQuotation(formData) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  try {
+    const quotationNumber = await getNextQuotationNumber()
+
+    const itemsJson = formData.get('items')
+    const items = JSON.parse(itemsJson || '[]')
+    if (!items.length) return { error: 'Add at least one item' }
+
+    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
+    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    const transportCharges = parseFloat(formData.get('transport_charges')) || 0
+    const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+
+    const itemRows = items.map((item) => {
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
+      return {
+        tenant_id: tenantId,
+        description: item.description,
+        quantity: parseFloat(item.quantity) || 0,
+        rate: parseFloat(item.rate) || 0,
+        discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
+        discount_value: parseFloat(item.discount_value) || 0,
+        amount,
+        inventory_id: item.inventory_id || null,
+      }
+    })
+
+    const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
+    const cgstAmount = (subtotal * cgstPercentage) / 100
+    const sgstAmount = (subtotal * sgstPercentage) / 100
+    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+
+    const { data: quotation, error: qErr } = await supabase
+      .from('quotations')
+      .insert([{
+        tenant_id: tenantId,
+        quotation_number: quotationNumber,
+        customer_name: formData.get('customer_name'),
+        customer_id: formData.get('customer_id') || null,
+        site_id: formData.get('site_id') || null,
+        site_address: formData.get('site_address') || null,
+        phone: formData.get('phone') || null,
+        additional_phone: formData.get('additional_phone') || null,
+        date: formData.get('date'),
+        subtotal,
+        cgst_percentage: cgstPercentage,
+        sgst_percentage: sgstPercentage,
+        cgst_amount: cgstAmount,
+        sgst_amount: sgstAmount,
+        transport_charges: transportCharges,
+        labour_charges: labourCharges,
+        total_amount: totalAmount,
+        notes: formData.get('notes') || null,
+        is_walkin: formData.get('is_walkin') === 'true',
+      }])
+      .select()
+      .single()
+
+    if (qErr) return { error: qErr.message }
+
+    const { error: iErr } = await supabase
+      .from('quotation_items')
+      .insert(itemRows.map(r => ({ ...r, quotation_id: quotation.id })))
+
+    if (iErr) {
+      await supabase.from('quotations').delete().eq('id', quotation.id).eq('tenant_id', tenantId)
+      return { error: iErr.message }
+    }
+
+    revalidatePath('/dashboard/quotations')
+    return { success: true, quotationId: quotation.id }
+  } catch (error) {
+    return { error: error.message }
+  }
+}
+
+export async function updateQuotation(quotationId, formData) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  try {
+    const itemsJson = formData.get('items')
+    const items = JSON.parse(itemsJson || '[]')
+    if (!items.length) return { error: 'Add at least one item' }
+
+    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
+    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    const transportCharges = parseFloat(formData.get('transport_charges')) || 0
+    const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+
+    const itemRows = items.map((item) => {
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
+      return {
+        tenant_id: tenantId,
+        quotation_id: quotationId,
+        description: item.description,
+        quantity: parseFloat(item.quantity) || 0,
+        rate: parseFloat(item.rate) || 0,
+        discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
+        discount_value: parseFloat(item.discount_value) || 0,
+        amount,
+        inventory_id: item.inventory_id || null,
+      }
+    })
+
+    const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
+    const cgstAmount = (subtotal * cgstPercentage) / 100
+    const sgstAmount = (subtotal * sgstPercentage) / 100
+    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+
+    const { error: uErr } = await supabase
+      .from('quotations')
+      .update({
+        customer_name: formData.get('customer_name'),
+        customer_id: formData.get('customer_id') || null,
+        site_id: formData.get('site_id') || null,
+        site_address: formData.get('site_address') || null,
+        phone: formData.get('phone') || null,
+        additional_phone: formData.get('additional_phone') || null,
+        date: formData.get('date'),
+        subtotal,
+        cgst_percentage: cgstPercentage,
+        sgst_percentage: sgstPercentage,
+        cgst_amount: cgstAmount,
+        sgst_amount: sgstAmount,
+        transport_charges: transportCharges,
+        labour_charges: labourCharges,
+        total_amount: totalAmount,
+        notes: formData.get('notes') || null,
+        is_walkin: formData.get('is_walkin') === 'true',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', quotationId)
+      .eq('tenant_id', tenantId)
+
+    if (uErr) return { error: uErr.message }
+
+    await supabase.from('quotation_items').delete().eq('quotation_id', quotationId).eq('tenant_id', tenantId)
+    const { error: iErr } = await supabase.from('quotation_items').insert(itemRows)
+    if (iErr) return { error: iErr.message }
+
+    revalidatePath('/dashboard/quotations')
+    revalidatePath(`/dashboard/quotations/${quotationId}`)
+    return { success: true, quotationId }
+  } catch (error) {
+    return { error: error.message }
+  }
+}
+
+export async function deleteQuotation(id) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { error } = await supabase
+    .from('quotations')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+
+  if (error) return { error: error.message }
+  revalidatePath('/dashboard/quotations')
+  return { success: true }
+}
+
+// Convert quotation to challan/walk-in receipt. Items are copied with the
+// post-discount effective rate so the challan's qty * rate math stays consistent.
+// Inventory deduction happens here, since this is the point items become "delivered".
+export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const quotation = await getQuotation(quotationId)
+  if (!quotation) return { error: 'Quotation not found' }
+
+  // Next challan number from the existing sequence
+  const { data: challanNumber, error: nErr } = await supabase
+    .rpc('next_challan_number', { p_tenant_id: tenantId })
+  if (nErr) return { error: nErr.message }
+
+  // Build challan items — use effective per-unit rate so qty * rate = post-discount amount.
+  const challanItems = quotation.quotation_items.map((it) => {
+    const q = Number(it.quantity) || 0
+    const amount = Number(it.amount) || 0
+    const effectiveRate = q > 0 ? amount / q : 0
+    return {
+      tenant_id: tenantId,
+      description: it.description,
+      quantity: q,
+      rate: effectiveRate,
+      amount,
+      inventory_id: it.inventory_id || null,
+    }
+  })
+
+  const { data: challan, error: cErr } = await supabase
+    .from('challans')
+    .insert([{
+      tenant_id: tenantId,
+      challan_number: challanNumber,
+      customer_name: quotation.customer_name,
+      customer_id: isWalkin ? null : (quotation.customer_id || null),
+      site_id: isWalkin ? null : (quotation.site_id || null),
+      site_address: quotation.site_address || null,
+      phone: quotation.phone || null,
+      additional_phone: quotation.additional_phone || null,
+      date: new Date().toISOString().slice(0, 10),
+      subtotal: quotation.subtotal,
+      cgst_percentage: quotation.cgst_percentage,
+      sgst_percentage: quotation.sgst_percentage,
+      cgst_amount: quotation.cgst_amount,
+      sgst_amount: quotation.sgst_amount,
+      transport_charges: quotation.transport_charges,
+      labour_charges: quotation.labour_charges,
+      total_amount: quotation.total_amount,
+      notes: quotation.notes,
+      is_walkin: !!isWalkin,
+    }])
+    .select()
+    .single()
+
+  if (cErr) return { error: cErr.message }
+
+  const { error: iErr } = await supabase
+    .from('challan_items')
+    .insert(challanItems.map(it => ({ ...it, challan_id: challan.id })))
+
+  if (iErr) {
+    await supabase.from('challans').delete().eq('id', challan.id).eq('tenant_id', tenantId)
+    return { error: iErr.message }
+  }
+
+  // Deduct inventory for any items tied to inventory rows
+  const inventoryDeductions = challanItems.filter(i => i.inventory_id)
+  if (inventoryDeductions.length > 0) {
+    const invIds = [...new Set(inventoryDeductions.map(i => i.inventory_id))]
+    const { data: invRows } = await supabase
+      .from('inventory')
+      .select('id, quantity')
+      .in('id', invIds)
+
+    const qtyById = new Map((invRows || []).map(r => [r.id, r.quantity]))
+    const deductById = new Map()
+    for (const i of inventoryDeductions) {
+      deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+    }
+    await Promise.all(
+      [...deductById].map(([id, deduct]) => {
+        const newQty = Math.max(0, (qtyById.get(id) || 0) - deduct)
+        return supabase.from('inventory').update({ quantity: newQty }).eq('id', id)
+      })
+    )
+  }
+
+  // Mark quotation as converted
+  await supabase
+    .from('quotations')
+    .update({ converted_to_challan_id: challan.id, updated_at: new Date().toISOString() })
+    .eq('id', quotationId)
+    .eq('tenant_id', tenantId)
+
+  revalidatePath('/dashboard/quotations')
+  revalidatePath(`/dashboard/quotations/${quotationId}`)
+  revalidatePath('/dashboard/challans')
+  return { success: true, challanId: challan.id }
+}

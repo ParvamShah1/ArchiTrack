@@ -1,0 +1,346 @@
+'use client'
+
+import { Printer } from 'lucide-react'
+
+async function loadCanvasLibs() {
+  const [{ jsPDF }, html2canvasMod] = await Promise.all([
+    import('jspdf'),
+    import('html2canvas'),
+  ])
+  return { jsPDF, html2canvas: html2canvasMod.default }
+}
+
+export default function QuotationPrint({ quotation, tenant }) {
+  async function generatePDF() {
+    const original = document.querySelector('.print-quotation')
+    if (!original) return
+
+    const clone = original.cloneNode(true)
+    clone.classList.add('pdf-clone')
+    Object.assign(clone.style, {
+      position: 'absolute',
+      left: '-10000px',
+      top: '0',
+      zIndex: '-1',
+      border: 'none',
+      borderRadius: '0',
+      padding: '0',
+      margin: '0',
+      width: '130mm',
+      maxWidth: '130mm',
+      background: '#ffffff',
+      color: '#000000',
+    })
+
+    const innerWrapper = clone.firstElementChild
+    if (innerWrapper) {
+      innerWrapper.style.minHeight = '180mm'
+      innerWrapper.style.height = 'auto'
+      innerWrapper.style.maxHeight = 'none'
+      innerWrapper.style.boxSizing = 'border-box'
+      innerWrapper.style.paddingBottom = '4mm'
+    }
+
+    document.body.appendChild(clone)
+
+    try {
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+
+      const { jsPDF, html2canvas } = await loadCanvasLibs()
+
+      const canvas = await html2canvas(clone, {
+        scale: 3,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        onclone: (clonedDoc) => {
+          clonedDoc.documentElement.classList.remove('dark')
+          const style = clonedDoc.createElement('style')
+          style.textContent = `
+            .pdf-clone { background: #ffffff !important; color: #000000 !important; }
+            .pdf-clone, .pdf-clone * {
+              color: #000000 !important;
+              background-color: transparent !important;
+              border-color: #cccccc !important;
+            }
+          `
+          clonedDoc.head.appendChild(style)
+        },
+      })
+
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' })
+
+      const imgWidth = 130
+      const xOffset = (148 - imgWidth) / 2
+      const yOffset = 5
+      const pageContentHeight = 200
+      const fullImgHeight = (canvas.height * imgWidth) / canvas.width
+      const JPEG_QUALITY = 0.92
+
+      if (fullImgHeight <= pageContentHeight) {
+        pdf.addImage(canvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, fullImgHeight)
+      } else {
+        const pxPerMm = canvas.width / imgWidth
+        const sliceHeightPx = Math.floor(pageContentHeight * pxPerMm)
+        let sourceYPx = 0
+        let isFirst = true
+
+        while (sourceYPx < canvas.height) {
+          const thisSlicePx = Math.min(sliceHeightPx, canvas.height - sourceYPx)
+          const thisSliceMm = thisSlicePx / pxPerMm
+
+          const pageCanvas = document.createElement('canvas')
+          pageCanvas.width = canvas.width
+          pageCanvas.height = thisSlicePx
+          const ctx = pageCanvas.getContext('2d')
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height)
+          ctx.drawImage(canvas, 0, sourceYPx, canvas.width, thisSlicePx, 0, 0, canvas.width, thisSlicePx)
+
+          if (!isFirst) pdf.addPage()
+          pdf.addImage(pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, thisSliceMm)
+
+          sourceYPx += thisSlicePx
+          isFirst = false
+        }
+      }
+
+      const num = quotation.quotation_number || 'quote'
+      const filename = `Quotation-${num}.pdf`
+      const originalTitle = document.title
+      document.title = `Quotation-${num}`
+
+      try {
+        const blob = pdf.output('blob')
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(url), 5_000)
+      } finally {
+        setTimeout(() => { document.title = originalTitle }, 2_000)
+      }
+    } finally {
+      if (clone.parentNode) clone.parentNode.removeChild(clone)
+    }
+  }
+
+  function handlePrint() {
+    window.print()
+  }
+
+  return (
+    <div>
+      <div className="mb-6 print-hidden">
+        <div className="flex gap-3 mb-3 flex-wrap">
+          <button
+            onClick={generatePDF}
+            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
+          >
+            <Printer size={20} />
+            Download PDF
+          </button>
+          <button
+            onClick={handlePrint}
+            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+          >
+            <Printer size={20} />
+            Print
+          </button>
+        </div>
+      </div>
+
+      <QuotationTemplate quotation={quotation} tenant={tenant} />
+    </div>
+  )
+}
+
+function QuotationTemplate({ quotation, tenant }) {
+  const businessName = tenant?.business_name || tenant?.name || 'Business Name'
+  const address = tenant?.address || ''
+  const phone = tenant?.phone || ''
+  const gstin = tenant?.gstin || ''
+  const logoUrl = tenant?.logo_url || ''
+
+  const items = quotation.quotation_items || []
+  const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
+
+  return (
+    <div className="print-quotation bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+      <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
+        {/* Header */}
+        <div className="text-center mb-4">
+          {logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt=""
+              crossOrigin="anonymous"
+              className="mx-auto mb-2 max-h-[18mm] max-w-[40mm] object-contain"
+            />
+          )}
+          <h1 className="text-lg font-bold text-red-800 dark:text-red-200 mb-1">{businessName}</h1>
+          {address && <p className="text-[9px] text-neutral-600 dark:text-neutral-400 leading-tight">{address}</p>}
+          {phone && <p className="text-[9px] text-neutral-600 dark:text-neutral-400">Tel.: {phone}</p>}
+        </div>
+
+        <h2 className="text-sm font-bold text-center mb-4">QUOTATION</h2>
+
+        <div className="flex justify-between mb-3 text-xs">
+          <div>
+            <span className="font-normal">No.</span>{' '}
+            <span className="font-bold">{quotation.quotation_number}</span>
+          </div>
+          <div>
+            <span className="font-normal">Date</span>{' '}
+            <span className="font-bold">{new Date(quotation.date).toLocaleDateString('en-IN')}</span>
+          </div>
+        </div>
+
+        <div className="mb-4 text-xs">
+          <span className="font-normal">M/s</span>{' '}
+          <span className="font-bold">{quotation.customer_name}</span>
+
+          {quotation.site_address && (
+            <div className="mt-1">
+              <span className="font-normal">Site:</span>{' '}
+              <span className="font-bold">{quotation.site_address}</span>
+            </div>
+          )}
+
+          {(quotation.phone || quotation.additional_phone) && (
+            <div className="mt-1">
+              <span className="font-normal">Phone:</span>{' '}
+              <span className="font-bold">
+                {[quotation.phone, quotation.additional_phone].filter(Boolean).join(', ')}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <table className="w-full border-collapse text-[11px] mb-3 flex-1" style={{ height: '100%' }}>
+          <thead>
+            <tr>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-left font-bold">Description</th>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center w-[14mm] font-bold">Qty</th>
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[20mm] font-bold">Rate</th>
+              {hasAnyDiscount && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[18mm] font-bold">Disc.</th>
+              )}
+              <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[24mm] font-bold">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const discLabel = Number(item.discount_value) > 0
+                ? (item.discount_type === 'percentage'
+                    ? `${Number(item.discount_value).toFixed(2)}%`
+                    : `₹${Number(item.discount_value).toFixed(2)}`)
+                : ''
+              return (
+                <tr key={item.id}>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                    {item.rate ? `₹${Number(item.rate).toFixed(2)}` : ''}
+                  </td>
+                  {hasAnyDiscount && (
+                    <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discLabel}</td>
+                  )}
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                    {item.amount ? `₹${Number(item.amount).toFixed(2)}` : ''}
+                  </td>
+                </tr>
+              )
+            })}
+            <tr style={{ height: '100%' }}>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              {hasAnyDiscount && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
+              <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+            </tr>
+            <tr>
+              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">Subtotal</td>
+              <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
+                {quotation.subtotal ? `₹${Number(quotation.subtotal).toFixed(2)}` : ''}
+              </td>
+            </tr>
+            {quotation.cgst_percentage > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  CGST ({quotation.cgst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.cgst_amount || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {quotation.sgst_percentage > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  SGST ({quotation.sgst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.sgst_amount || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {quotation.transport_charges > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.transport_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {quotation.labour_charges > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.labour_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            <tr className="font-bold">
+              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">Total</td>
+              <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+                {quotation.total_amount ? `₹${Number(quotation.total_amount).toFixed(2)}` : ''}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {quotation.notes && (
+          <div className="text-[10px] mb-3">
+            <span className="font-semibold">Notes:</span> {quotation.notes}
+          </div>
+        )}
+
+        <div className="flex justify-between text-[10px] mt-4">
+          <div>
+            {gstin && <p className="font-semibold mb-1">GSTIN No. {gstin}</p>}
+            <p className="text-[9px] text-neutral-600 dark:text-neutral-400 leading-tight">
+              Quoted prices are subject to confirmation.<br />
+              Stock and rates may change.
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-semibold">For {businessName}</p>
+          </div>
+        </div>
+
+        <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
+          This quotation is generated from architrack.store
+        </p>
+      </div>
+    </div>
+  )
+}

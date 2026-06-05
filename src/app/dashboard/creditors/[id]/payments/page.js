@@ -117,17 +117,28 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
             <table className="w-full">
               <thead className="border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
+                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Purchase #</th>
                   <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Date</th>
                   <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Subtotal</th>
                   <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Total</th>
+                  <th className="text-center py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {purchases.map((p) => (
                   <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
+                    <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">{p.purchase_number}</td>
                     <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">{formatDate(p.date)}</td>
                     <td className="py-3 px-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹{parseFloat(p.subtotal).toLocaleString('en-IN')}</td>
                     <td className="py-3 px-4 text-right font-semibold text-neutral-900 dark:text-neutral-100">₹{parseFloat(p.total_amount).toLocaleString('en-IN')}</td>
+                    <td className="py-3 px-4 text-center">
+                      <Link
+                        href={`/dashboard/purchases/${p.id}`}
+                        className="text-brand hover:text-brand-dark text-sm font-medium hover:underline transition-colors"
+                      >
+                        View
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

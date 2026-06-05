@@ -30,7 +30,7 @@ export default async function PurchaseViewPage({ params }) {
         <div className="flex justify-between items-start gap-3 flex-wrap">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-brand">
-              Purchase Receipt
+              Purchase #{purchase.purchase_number}
             </h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">
               {purchase.creditor?.name || '—'} • {new Date(purchase.date).toLocaleDateString('en-IN')}
