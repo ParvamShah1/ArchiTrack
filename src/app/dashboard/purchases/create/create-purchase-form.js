@@ -19,6 +19,7 @@ export default function CreatePurchaseForm({ creditors }) {
   const [loadingProducts, setLoadingProducts] = useState(false)
 
   const [date, setDate] = useState(todayLocal)
+  const [purchaseNumber, setPurchaseNumber] = useState('')
   const [items, setItems] = useState([])
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
@@ -121,6 +122,7 @@ export default function CreatePurchaseForm({ creditors }) {
     setIsSubmitting(true)
     const formData = new FormData()
     formData.append('creditor_id', selectedCreditorId)
+    formData.append('purchase_number', purchaseNumber)
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
@@ -154,7 +156,7 @@ export default function CreatePurchaseForm({ creditors }) {
       className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 md:p-8"
     >
       {/* Header fields */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div>
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             Creditor <span className="text-red-500">*</span>
@@ -165,6 +167,19 @@ export default function CreatePurchaseForm({ creditors }) {
             required
             placeholder="Search creditor..."
             options={creditors.map(c => ({ value: c.id, label: c.name }))}
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+            Purchase / Challan No.
+          </label>
+          <input
+            type="text"
+            value={purchaseNumber}
+            onChange={(e) => setPurchaseNumber(e.target.value)}
+            placeholder="From supplier's challan (optional)"
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>
 

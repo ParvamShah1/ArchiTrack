@@ -107,11 +107,13 @@ export default function PurchasePrint({ purchase, tenant }) {
         }
       }
 
-      const num = purchase.purchase_number || 'receipt'
-      const filename = `Purchase-${num}.pdf`
+      const num = (purchase.purchase_number || '').trim()
+      const datePart = (purchase.date || '').replace(/-/g, '')
+      const slug = num ? num.replace(/[^a-z0-9]+/gi, '-') : datePart
+      const filename = `Purchase-${slug || 'receipt'}.pdf`
 
       const originalTitle = document.title
-      document.title = `Purchase-${num}`
+      document.title = `Purchase-${slug || 'receipt'}`
 
       try {
         const blob = pdf.output('blob')
@@ -206,10 +208,12 @@ function PurchaseTemplate({ purchase, tenant }) {
 
         {/* Purchase Details */}
         <div className="flex justify-between mb-3 text-xs">
-          <div>
-            <span className="font-normal">No.</span>{' '}
-            <span className="font-bold">{purchase.purchase_number}</span>
-          </div>
+          {purchase.purchase_number ? (
+            <div>
+              <span className="font-normal">No.</span>{' '}
+              <span className="font-bold">{purchase.purchase_number}</span>
+            </div>
+          ) : <div />}
           <div>
             <span className="font-normal">Date</span>{' '}
             <span className="font-bold">{new Date(purchase.date).toLocaleDateString('en-IN')}</span>

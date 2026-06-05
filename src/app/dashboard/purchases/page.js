@@ -51,7 +51,9 @@ export default async function PurchasesPage({ searchParams }) {
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {purchasesPage.data.map(p => (
                     <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap text-neutral-900 dark:text-neutral-100">#{p.purchase_number}</td>
+                      <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap text-neutral-900 dark:text-neutral-100">
+                        {p.purchase_number ? p.purchase_number : <span className="text-neutral-400 dark:text-neutral-500">—</span>}
+                      </td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
                       <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}</td>
                       <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
