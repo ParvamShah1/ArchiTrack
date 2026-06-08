@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 
 const LINKS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, ownerOnly: true },
   { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
   { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet },
   { href: '/dashboard/challans', label: 'Challans', icon: FileText },
@@ -19,12 +19,13 @@ const LINKS = [
   { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet },
   { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag },
   { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
-  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl }) {
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
+  const visibleLinks = LINKS.filter(l => !l.ownerOnly || role === 'owner')
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -62,7 +63,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl }) {
   function NavList({ showLabels }) {
     return (
       <nav className="flex-1 flex flex-col gap-1 px-3">
-        {LINKS.map(link => {
+        {visibleLinks.map(link => {
           const Icon = link.icon
           const active = isActive(link.href)
           return (

@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }) {
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors" style={brandStyle}>
-        <Sidebar tenantName={tenantName} logoUrl={tenant?.logo_url} />
+        <Sidebar tenantName={tenantName} logoUrl={tenant?.logo_url} role={role} />
 
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top utility bar (desktop only — mobile has its own bar in Sidebar) */}

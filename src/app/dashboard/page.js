@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { redirect } from 'next/navigation'
 import { getDashboardStats } from '@/app/actions/dashboard'
+import { getUserRole } from '@/app/actions/auth'
 import DashboardReports, { DashboardReportsSkeleton } from './dashboard-reports'
 
 const inr = (n) => {
@@ -11,6 +13,13 @@ const inr = (n) => {
 }
 
 export default async function DashboardPage() {
+  // The dashboard surface (sales tiles, charts, KPIs) is owner-only.
+  // Staff/viewer get bounced to the challans list as a useful landing page.
+  const role = await getUserRole()
+  if (role && role !== 'owner') {
+    redirect('/dashboard/challans')
+  }
+
   const stats = await getDashboardStats()
 
   if (!stats) {
