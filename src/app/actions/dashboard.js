@@ -29,7 +29,7 @@ export async function getDashboardStats() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
   const role = await getUserRole()
-  const isManager = role === 'manager' || role === 'owner'
+  const isManager = role === 'owner'
 
   if (!tenantId) return null
 

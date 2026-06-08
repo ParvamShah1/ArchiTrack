@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
  * If only 1 dimension → simple card grid.
  * If 2 dimensions → table with rows × columns.
  */
-export default function InventoryGrid({ items, measurements, thicknesses, grades, productType }) {
+export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer }) {
   const [isEditing, setIsEditing] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
@@ -95,7 +95,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
 
   const editButtons = (
     <div className="flex justify-end gap-2 mb-4">
-      {!isEditing ? (
+      {isViewer ? null : !isEditing ? (
         <button
           onClick={() => setIsEditing(true)}
           className="px-4 py-2 bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors"

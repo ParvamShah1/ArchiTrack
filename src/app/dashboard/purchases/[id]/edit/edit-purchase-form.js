@@ -33,6 +33,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
   const [cgstPercentage, setCgstPercentage] = useState(Number(purchase.cgst_percentage) || 0)
   const [sgstPercentage, setSgstPercentage] = useState(Number(purchase.sgst_percentage) || 0)
   const [transportCharges, setTransportCharges] = useState(Number(purchase.transport_charges) || 0)
+  const [taxIncludesCharges, setTaxIncludesCharges] = useState(!!purchase.tax_includes_charges)
   const [notes, setNotes] = useState(purchase.notes || '')
 
   useEffect(() => {
@@ -106,9 +107,10 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
   }
 
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
-  const cgstAmount = (subtotal * cgstPercentage) / 100
-  const sgstAmount = (subtotal * sgstPercentage) / 100
-  const total = subtotal + cgstAmount + sgstAmount + transportCharges
+  const taxBase = taxIncludesCharges ? subtotal + transportCharges : subtotal
+  const cgstAmount = (taxBase * cgstPercentage) / 100
+  const sgstAmount = (taxBase * sgstPercentage) / 100
+  const total = subtotal + transportCharges + cgstAmount + sgstAmount
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -139,6 +141,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
     formData.append('transport_charges', transportCharges)
+    formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
     formData.append('items', JSON.stringify(items.map(it => ({
       creditor_product_id: it.creditor_product_id,
@@ -370,6 +373,19 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
                 </tbody>
                 <tfoot className="bg-neutral-50 dark:bg-neutral-900">
                   <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                    <td colSpan="5" className="px-4 py-2">
+                      <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                        <input
+                          type="checkbox"
+                          checked={taxIncludesCharges}
+                          onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                          className="accent-brand"
+                        />
+                        <span>Apply GST after Transport <span className="text-neutral-500 dark:text-neutral-500">(tax base includes charges)</span></span>
+                      </label>
+                    </td>
+                  </tr>
+                  <tr>
                     <td colSpan="3" className="px-4 py-2 text-right text-sm">Subtotal</td>
                     <td className="px-4 py-2 text-right font-semibold tabular-nums">₹{subtotal.toFixed(2)}</td>
                     <td></td>
@@ -441,6 +457,15 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
             </div>
 
             <div className="md:hidden mt-4 bg-neutral-50 dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+              <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={taxIncludesCharges}
+                  onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                  className="mt-0.5 accent-brand"
+                />
+                <span>Apply GST after Transport <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + transport)</span></span>
+              </label>
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
                 <span className="font-semibold tabular-nums">₹{subtotal.toFixed(2)}</span>

@@ -276,6 +276,17 @@ function PurchaseTemplate({ purchase, tenant }) {
                 {purchase.subtotal ? `₹${Number(purchase.subtotal).toFixed(2)}` : ''}
               </td>
             </tr>
+            {/* Transport BEFORE GST when tax base includes charges */}
+            {purchase.tax_includes_charges && purchase.transport_charges > 0 && (
+              <tr>
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Transport
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(purchase.transport_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
             {purchase.cgst_percentage > 0 && (
               <tr>
                 <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -296,7 +307,8 @@ function PurchaseTemplate({ purchase, tenant }) {
                 </td>
               </tr>
             )}
-            {purchase.transport_charges > 0 && (
+            {/* Transport AFTER GST when flag is off (default) */}
+            {!purchase.tax_includes_charges && purchase.transport_charges > 0 && (
               <tr>
                 <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport

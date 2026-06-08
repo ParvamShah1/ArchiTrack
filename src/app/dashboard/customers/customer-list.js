@@ -4,7 +4,7 @@ import DeleteCustomerButton from './delete-button'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function CustomerList({ customers, isManager, currentPage, totalCount, pageSize, hasSearch }) {
+export default function CustomerList({ customers, isManager, isViewer, currentPage, totalCount, pageSize, hasSearch }) {
   return (
     <div className="space-y-4">
       <SearchInput placeholder="Search by name, phone, or email..." />
@@ -70,12 +70,14 @@ export default function CustomerList({ customers, isManager, currentPage, totalC
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex justify-end gap-2">
-                        <Link
-                          href={`/dashboard/customers/${customer.id}/edit`}
-                          className="px-3 py-1.5 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                        >
-                          Edit
-                        </Link>
+                        {!isViewer && (
+                          <Link
+                            href={`/dashboard/customers/${customer.id}/edit`}
+                            className="px-3 py-1.5 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                          >
+                            Edit
+                          </Link>
+                        )}
                         {isManager && (
                           <DeleteCustomerButton id={customer.id} name={customer.name} />
                         )}

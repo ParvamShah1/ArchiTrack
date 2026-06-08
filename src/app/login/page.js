@@ -30,6 +30,9 @@ export default function LoginPage() {
       setError(error.message)
       setLoading(false)
     } else {
+      // Always push to /dashboard. Middleware handles the rest:
+      // - tenant member → loads the dashboard
+      // - super-admin (no memberships) → middleware redirects to /admin
       router.push('/dashboard')
       router.refresh()
     }

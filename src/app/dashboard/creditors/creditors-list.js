@@ -10,7 +10,9 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch }) {
+export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch, userRole }) {
+  const canEdit = userRole !== 'viewer'
+  const canDelete = userRole === 'owner'
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -119,20 +121,24 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                             <Wallet size={15} />
                             Payments
                           </Link>
-                          <button
-                            onClick={() => openEdit(c)}
-                            title="Edit creditor"
-                            className="inline-flex items-center justify-center w-9 h-9 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            <Edit size={15} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(c)}
-                            title="Delete creditor"
-                            className="inline-flex items-center justify-center w-9 h-9 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {canEdit && (
+                            <button
+                              onClick={() => openEdit(c)}
+                              title="Edit creditor"
+                              className="inline-flex items-center justify-center w-9 h-9 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                            >
+                              <Edit size={15} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => handleDelete(c)}
+                              title="Delete creditor"
+                              className="inline-flex items-center justify-center w-9 h-9 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

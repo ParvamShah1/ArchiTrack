@@ -7,11 +7,12 @@ import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
+import ReceiptHeaderToggles from './receipt-header-toggles'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
 
-  if (role !== 'owner' && role !== 'manager') {
+  if (role !== 'owner') {
     redirect('/dashboard')
   }
 
@@ -34,6 +35,11 @@ export default async function SettingsPage() {
       {/* Brand Color */}
       <div className="mt-8">
         <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />
+      </div>
+
+      {/* Receipt Header Toggles */}
+      <div className="mt-8">
+        <ReceiptHeaderToggles tenant={tenant} />
       </div>
 
       {/* Product Types */}

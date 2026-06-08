@@ -23,7 +23,7 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
     getCreditorPayments(id, { filter, year, startDate, endDate }),
   ])
 
-  if (userRole !== 'manager' && userRole !== 'owner') {
+  if (userRole !== 'owner') {
     redirect('/dashboard/creditors')
   }
 

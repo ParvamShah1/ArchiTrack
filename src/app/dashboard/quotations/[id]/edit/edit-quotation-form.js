@@ -52,6 +52,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const [sgstPercentage, setSgstPercentage] = useState(Number(quotation.sgst_percentage) || 0)
   const [transportCharges, setTransportCharges] = useState(Number(quotation.transport_charges) || 0)
   const [labourCharges, setLabourCharges] = useState(Number(quotation.labour_charges) || 0)
+  const [taxIncludesCharges, setTaxIncludesCharges] = useState(!!quotation.tax_includes_charges)
   const [notes, setNotes] = useState(quotation.notes || '')
 
   async function handleCustomerChange(customerId) {
@@ -127,9 +128,10 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
-  const cgstAmount = (subtotal * cgstPercentage) / 100
-  const sgstAmount = (subtotal * sgstPercentage) / 100
-  const total = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+  const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
+  const cgstAmount = (taxBase * cgstPercentage) / 100
+  const sgstAmount = (taxBase * sgstPercentage) / 100
+  const total = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -152,6 +154,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     formData.append('sgst_percentage', sgstPercentage)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
+    formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
     formData.append('items', JSON.stringify(items.map(it => ({
       inventory_id: it.inventory_id,
@@ -493,6 +496,19 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 </tbody>
                 <tfoot className="bg-neutral-50 dark:bg-neutral-900">
                   <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                    <td colSpan="6" className="px-4 py-2">
+                      <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                        <input
+                          type="checkbox"
+                          checked={taxIncludesCharges}
+                          onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                          className="accent-brand"
+                        />
+                        <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base includes charges)</span></span>
+                      </label>
+                    </td>
+                  </tr>
+                  <tr>
                     <td colSpan="4" className="px-4 py-2 text-right text-sm">Subtotal</td>
                     <td className="px-4 py-2 text-right font-semibold tabular-nums">₹{subtotal.toFixed(2)}</td>
                     <td></td>

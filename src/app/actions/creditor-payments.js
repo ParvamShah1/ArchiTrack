@@ -7,8 +7,8 @@ import { getUserRole } from './auth'
 
 async function verifyManagerRole() {
   const role = await getUserRole()
-  if (role !== 'manager' && role !== 'owner') {
-    throw new Error('Unauthorized: Manager access required')
+  if (role !== 'owner') {
+    throw new Error('Unauthorized: Owner access required')
   }
 }
 

@@ -49,7 +49,7 @@ export async function updateBrandColor(brandColor, brandTextColor) {
     .eq('user_id', user.id)
     .single()
 
-  if (!membership || (membership.role !== 'owner' && membership.role !== 'manager')) {
+  if (!membership || membership.role !== 'owner') {
     return { error: 'Only owners or managers can change brand color' }
   }
 
@@ -72,4 +72,48 @@ export async function updateBrandColor(brandColor, brandTextColor) {
 
   revalidatePath('/dashboard', 'layout')
   return { success: true, brand_color: normalized, brand_text_color: update.brand_text_color }
+}
+
+export async function updateReceiptDisplaySettings(flags) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners or managers can change receipt settings' }
+  }
+
+  const update = {}
+  if (typeof flags.show_header_on_challan === 'boolean') {
+    update.show_header_on_challan = flags.show_header_on_challan
+  }
+  if (typeof flags.show_header_on_walkin_receipt === 'boolean') {
+    update.show_header_on_walkin_receipt = flags.show_header_on_walkin_receipt
+  }
+  if (typeof flags.show_header_on_quotation === 'boolean') {
+    update.show_header_on_quotation = flags.show_header_on_quotation
+  }
+  if (Object.keys(update).length === 0) return { error: 'No flags provided' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update(update)
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  revalidatePath('/dashboard/quotations', 'layout')
+  return { success: true }
 }

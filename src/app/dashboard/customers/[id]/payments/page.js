@@ -27,7 +27,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
     getPaymentsByCustomer(id, { filter, year, startDate, endDate }),
   ])
 
-  if (userRole !== 'manager' && userRole !== 'owner') {
+  if (userRole !== 'owner') {
     redirect('/dashboard/customers')
   }
 

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
 
 // Get all laminate entries for a site
 export async function getLaminatesBySite(siteId) {
@@ -53,6 +54,9 @@ export async function createLaminate(siteId, formData) {
 export async function updateLaminate(id, siteId, formData) {
   const supabase = await createClient()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const laminateData = {
     room: formData.get('room'),
     model_name: formData.get('model_name'),
@@ -77,6 +81,9 @@ export async function updateLaminate(id, siteId, formData) {
 // Delete laminate entry
 export async function deleteLaminate(id, siteId) {
   const supabase = await createClient()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete laminate entries' }
 
   const { error } = await supabase
     .from('laminate_entries')

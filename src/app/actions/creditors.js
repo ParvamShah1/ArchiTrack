@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
 
 const CREDITORS_PAGE_SIZE = 50
 
@@ -93,6 +94,9 @@ export async function updateCreditor(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const name = (formData.get('name') || '').trim()
   if (!name) return { error: 'Name is required' }
 
@@ -117,6 +121,9 @@ export async function updateCreditor(id, formData) {
 export async function deleteCreditor(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete creditors' }
 
   const { error } = await supabase
     .from('creditors')
@@ -173,6 +180,9 @@ export async function updateCreditorProduct(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const name = (formData.get('name') || '').trim()
   const rate = parseFloat(formData.get('rate'))
   if (!name) return { error: 'Product name is required' }
@@ -194,6 +204,9 @@ export async function updateCreditorProduct(id, formData) {
 export async function deleteCreditorProduct(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete creditor products' }
 
   const { data, error } = await supabase
     .from('creditor_products')

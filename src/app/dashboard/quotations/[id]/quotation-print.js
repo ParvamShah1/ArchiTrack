@@ -169,11 +169,13 @@ function QuotationTemplate({ quotation, tenant }) {
 
   const items = quotation.quotation_items || []
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
+  const showHeader = tenant?.show_header_on_quotation !== false
 
   return (
     <div className="print-quotation bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
+        {showHeader && (
         <div className="text-center mb-4">
           {logoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -188,6 +190,7 @@ function QuotationTemplate({ quotation, tenant }) {
           {address && <p className="text-[9px] text-neutral-600 dark:text-neutral-400 leading-tight">{address}</p>}
           {phone && <p className="text-[9px] text-neutral-600 dark:text-neutral-400">Tel.: {phone}</p>}
         </div>
+        )}
 
         <h2 className="text-sm font-bold text-center mb-4">QUOTATION</h2>
 
@@ -273,6 +276,23 @@ function QuotationTemplate({ quotation, tenant }) {
                 {quotation.subtotal ? `₹${Number(quotation.subtotal).toFixed(2)}` : ''}
               </td>
             </tr>
+            {/* Transport / Labour come BEFORE GST when tax base includes them */}
+            {quotation.tax_includes_charges && quotation.transport_charges > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.transport_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {quotation.tax_includes_charges && quotation.labour_charges > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.labour_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
             {quotation.cgst_percentage > 0 && (
               <tr>
                 <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -293,7 +313,8 @@ function QuotationTemplate({ quotation, tenant }) {
                 </td>
               </tr>
             )}
-            {quotation.transport_charges > 0 && (
+            {/* Transport / Labour come AFTER GST when flag is off (default) */}
+            {!quotation.tax_includes_charges && quotation.transport_charges > 0 && (
               <tr>
                 <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -301,7 +322,7 @@ function QuotationTemplate({ quotation, tenant }) {
                 </td>
               </tr>
             )}
-            {quotation.labour_charges > 0 && (
+            {!quotation.tax_includes_charges && quotation.labour_charges > 0 && (
               <tr>
                 <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -324,6 +345,7 @@ function QuotationTemplate({ quotation, tenant }) {
           </div>
         )}
 
+        {showHeader && (
         <div className="flex justify-between text-[10px] mt-4">
           <div>
             {gstin && <p className="font-semibold mb-1">GSTIN No. {gstin}</p>}
@@ -336,6 +358,7 @@ function QuotationTemplate({ quotation, tenant }) {
             <p className="font-semibold">For {businessName}</p>
           </div>
         </div>
+        )}
 
         <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
           This quotation is generated from architrack.store

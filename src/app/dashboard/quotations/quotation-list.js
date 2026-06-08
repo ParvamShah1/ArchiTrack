@@ -7,6 +7,8 @@ import { deleteQuotation } from '@/app/actions/quotations'
 import Pagination from '@/app/components/pagination'
 
 export default function QuotationList({ quotations, userRole, currentPage, totalCount, pageSize }) {
+  const canEdit = userRole !== 'viewer'
+  const canDelete = userRole === 'owner'
   const router = useRouter()
 
   async function handleDelete(id, quotationNumber) {
@@ -70,14 +72,16 @@ export default function QuotationList({ quotations, userRole, currentPage, total
                       >
                         <Eye size={18} />
                       </Link>
-                      <Link
-                        href={`/dashboard/quotations/${q.id}/edit`}
-                        className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                        title="Edit"
-                      >
-                        <Edit size={18} />
-                      </Link>
-                      {(userRole === 'manager' || userRole === 'owner') && (
+                      {canEdit && (
+                        <Link
+                          href={`/dashboard/quotations/${q.id}/edit`}
+                          className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                          title="Edit"
+                        >
+                          <Edit size={18} />
+                        </Link>
+                      )}
+                      {canDelete && (
                         <button
                           onClick={() => handleDelete(q.id, q.quotation_number)}
                           className="p-2 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"

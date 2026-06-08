@@ -325,11 +325,18 @@ function ChallanTemplate({ challan, tenant }) {
   const gstin = tenant?.gstin || ''
   const logoUrl = tenant?.logo_url || ''
 
+  // Per-tenant flag: walkin receipts and regular challans share this template
+  // but each has its own toggle.
+  const showHeader = challan.is_walkin
+    ? tenant?.show_header_on_walkin_receipt !== false
+    : tenant?.show_header_on_challan !== false
+
 
   return (
     <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
+        {showHeader && (
         <div className="text-center mb-4">
           {logoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -352,6 +359,7 @@ function ChallanTemplate({ challan, tenant }) {
             <p className="text-[9px] text-neutral-600 dark:text-neutral-400">Tel.: {phone}</p>
           )}
         </div>
+        )}
 
         <h2 className="text-sm font-bold text-center mb-4">
           {challan.is_walkin ? 'RECEIPT' : 'DELIVERY CHALLAN'}
@@ -432,6 +440,27 @@ function ChallanTemplate({ challan, tenant }) {
                 {challan.subtotal ? `₹${challan.subtotal.toFixed(2)}` : ''}
               </td>
             </tr>
+            {/* Transport / Labour appear BEFORE GST when flag is on so the tax base reads correctly */}
+            {challan.tax_includes_charges && challan.transport_charges > 0 && (
+              <tr>
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Transport
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{(challan.transport_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {challan.tax_includes_charges && challan.labour_charges > 0 && (
+              <tr>
+                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Labour
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{(challan.labour_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
             {/* CGST */}
             {challan.cgst_percentage > 0 && (
               <tr>
@@ -454,8 +483,8 @@ function ChallanTemplate({ challan, tenant }) {
                 </td>
               </tr>
             )}
-            {/* Transport */}
-            {challan.transport_charges > 0 && (
+            {/* Transport / Labour appear AFTER GST when flag is off (default) */}
+            {!challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>
                 <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
@@ -465,8 +494,7 @@ function ChallanTemplate({ challan, tenant }) {
                 </td>
               </tr>
             )}
-            {/* Labour Charges */}
-            {challan.labour_charges > 0 && (
+            {!challan.tax_includes_charges && challan.labour_charges > 0 && (
               <tr>
                 <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
@@ -485,10 +513,31 @@ function ChallanTemplate({ challan, tenant }) {
                 {challan.total_amount ? `₹${challan.total_amount.toFixed(2)}` : ''}
               </td>
             </tr>
+            {Number(challan.advance_paid) > 0 && (
+              <>
+                <tr>
+                  <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                    Paid{challan.advance_payment_method ? ` (${challan.advance_payment_method})` : ''}
+                  </td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                    ₹{Number(challan.advance_paid).toFixed(2)}
+                  </td>
+                </tr>
+                <tr className="font-bold">
+                  <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+                    Pending
+                  </td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+                    ₹{Math.max(0, Number(challan.total_amount || 0) - Number(challan.advance_paid || 0)).toFixed(2)}
+                  </td>
+                </tr>
+              </>
+            )}
           </tbody>
         </table>
 
         {/* Footer sits right below the table; spacer row above keeps the table tall enough to fill the A5 page */}
+        {showHeader && (
         <div className="flex justify-between text-[10px] mt-4">
           <div>
             {gstin && (
@@ -503,6 +552,7 @@ function ChallanTemplate({ challan, tenant }) {
             <p className="font-semibold">For {businessName}</p>
           </div>
         </div>
+        )}
 
         {/* Watermark — small attribution at the very bottom */}
         <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">

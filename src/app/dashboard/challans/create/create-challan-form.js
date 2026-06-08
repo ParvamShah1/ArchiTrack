@@ -37,6 +37,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   const [transportCharges, setTransportCharges] = useState(0)
   const [labourCharges, setLabourCharges] = useState(0)
+  const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
+  const [advancePaid, setAdvancePaid] = useState(0)
+  const [advancePaymentMethod, setAdvancePaymentMethod] = useState('Cash')
 
   // Handle Customer Selection
   async function handleCustomerChange(customerId) {
@@ -135,9 +138,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   // Calculate totals
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
-  const cgstAmount = (subtotal * cgstPercentage) / 100
-  const sgstAmount = (subtotal * sgstPercentage) / 100
-  const total = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+  const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
+  const cgstAmount = (taxBase * cgstPercentage) / 100
+  const sgstAmount = (taxBase * sgstPercentage) / 100
+  const total = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
 
   // Submit form
   async function handleSubmit(e) {
@@ -171,6 +175,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('sgst_percentage', sgstPercentage)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
+    formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
+    formData.append('advance_paid', advancePaid)
+    formData.append('advance_payment_method', advancePaymentMethod)
     formData.append('items', JSON.stringify(items.map(item => ({
       inventory_id: item.inventory_id,
       description: item.description,
@@ -490,6 +497,16 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
             {/* Mobile Summary Section */}
             <div className="md:hidden mt-4 bg-neutral-50 dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+              <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={taxIncludesCharges}
+                  onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                  className="mt-0.5 accent-brand"
+                />
+                <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + charges)</span></span>
+              </label>
+
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
                 <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
@@ -579,6 +596,42 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <span>Total</span>
                 <span>₹{total.toFixed(2)}</span>
               </div>
+
+              <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
+                <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase">Advance Paid</label>
+                <div className="flex gap-2">
+                  <select
+                    value={advancePaymentMethod}
+                    onChange={(e) => setAdvancePaymentMethod(e.target.value)}
+                    className="px-2 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-sm bg-white dark:bg-neutral-900"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Cheque">Cheque</option>
+                    <option value="Card">Card</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    max={total}
+                    value={advancePaid}
+                    onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
+                    className="flex-1 px-3 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    placeholder="0.00"
+                  />
+                </div>
+                {advancePaid > 0 && (
+                  <div className="flex justify-between items-center text-sm pt-1">
+                    <span className="text-neutral-600 dark:text-neutral-400">Pending</span>
+                    <span className={`font-semibold ${total - advancePaid > 0.001 ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400'}`}>
+                      ₹{Math.max(0, total - advancePaid).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Desktop View (Table) */}
@@ -653,6 +706,19 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
               </tbody>
               <tfoot className="bg-neutral-50 dark:bg-neutral-900">
                 <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                  <td colSpan="5" className="px-4 py-2">
+                    <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                      <input
+                        type="checkbox"
+                        checked={taxIncludesCharges}
+                        onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                        className="accent-brand"
+                      />
+                      <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base includes charges)</span></span>
+                    </label>
+                  </td>
+                </tr>
+                <tr>
                   <td colSpan="3" className="px-4 py-2 text-right text-sm">
                     Subtotal
                   </td>
@@ -762,6 +828,49 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </td>
                   <td></td>
                 </tr>
+                <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                  <td colSpan="2" className="px-4 py-2">
+                    <div className="flex items-center gap-2">
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">Advance Paid</label>
+                      <select
+                        value={advancePaymentMethod}
+                        onChange={(e) => setAdvancePaymentMethod(e.target.value)}
+                        className="px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm bg-white dark:bg-neutral-900"
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Card">Card</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        max={total}
+                        value={advancePaid}
+                        onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
+                        className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 text-right text-sm">Paid</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    ₹{advancePaid.toFixed(2)}
+                  </td>
+                  <td></td>
+                </tr>
+                {advancePaid > 0 && (
+                  <tr>
+                    <td colSpan="3" className="px-4 py-2 text-right text-sm">Pending</td>
+                    <td className={`px-4 py-2 text-right font-semibold tabular-nums ${total - advancePaid > 0.001 ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400'}`}>
+                      ₹{Math.max(0, total - advancePaid).toFixed(2)}
+                    </td>
+                    <td></td>
+                  </tr>
+                )}
               </tfoot>
             </table>
           </div>

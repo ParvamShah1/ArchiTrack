@@ -33,7 +33,7 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
   const supabase = await createClient()
   const tenantId = await getTenantId()
   const role = await getUserRole()
-  const isManager = role === 'manager' || role === 'owner'
+  const isManager = role === 'owner'
 
   const safePage = Math.max(1, parseInt(page, 10) || 1)
   const from = (safePage - 1) * pageSize
@@ -117,6 +117,9 @@ export async function createCustomer(formData) {
 export async function updateCustomer(id, formData) {
   const supabase = await createClient()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const customerData = {
     name: formData.get('name'),
     phone: formData.get('phone'),
@@ -142,8 +145,8 @@ export async function deleteCustomer(id) {
 
   const role = await getUserRole()
 
-  if (role !== 'manager' && role !== 'owner') {
-    return { error: 'Unauthorized: Only managers can delete customers' }
+  if (role !== 'owner') {
+    return { error: 'Unauthorized: Only owners can delete customers' }
   }
 
   const { error } = await supabase
@@ -163,8 +166,8 @@ export async function deleteCustomer(id) {
 export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
   const role = await getUserRole()
 
-  if (role !== 'manager' && role !== 'owner') {
-    return { error: 'Unauthorized: Manager access required' }
+  if (role !== 'owner') {
+    return { error: 'Unauthorized: Owner access required' }
   }
 
   const supabase = await createClient()

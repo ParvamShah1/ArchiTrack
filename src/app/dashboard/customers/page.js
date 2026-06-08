@@ -1,4 +1,5 @@
 import { getCustomersPage } from '@/app/actions/customers'
+import { getUserRole } from '@/app/actions/auth'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import CustomerList from './customer-list'
@@ -8,7 +9,11 @@ export default async function CustomersPage({ searchParams }) {
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
   const search = resolvedSearchParams?.q || ''
 
-  const { data: customers, count, pageSize, isManager } = await getCustomersPage({ page, search })
+  const [{ data: customers, count, pageSize, isManager }, userRole] = await Promise.all([
+    getCustomersPage({ page, search }),
+    getUserRole(),
+  ])
+  const isViewer = userRole === 'viewer'
 
   return (
     <div>
@@ -31,6 +36,7 @@ export default async function CustomersPage({ searchParams }) {
       <CustomerList
         customers={customers}
         isManager={isManager}
+        isViewer={isViewer}
         currentPage={page}
         totalCount={count}
         pageSize={pageSize}

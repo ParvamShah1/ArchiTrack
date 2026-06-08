@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 
 export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize }) {
+  const canEdit = userRole !== 'viewer'
+  const canDelete = userRole === 'owner'
   const router = useRouter()
 
   async function handleDelete(id, challanNumber) {
@@ -67,14 +69,16 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
                     >
                       <Eye size={18} />
                     </Link>
-                    <Link
-                      href={`/dashboard/challans/${challan.id}/edit`}
-                      className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      title="Edit"
-                    >
-                      <Edit size={18} />
-                    </Link>
-                    {(userRole === 'manager' || userRole === 'owner') && (
+                    {canEdit && (
+                      <Link
+                        href={`/dashboard/challans/${challan.id}/edit`}
+                        className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                        title="Edit"
+                      >
+                        <Edit size={18} />
+                      </Link>
+                    )}
+                    {canDelete && (
                       <button
                         onClick={() => handleDelete(challan.id, challan.challan_number)}
                         className="p-2 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"

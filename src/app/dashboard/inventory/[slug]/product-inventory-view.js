@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import InventoryGrid from '../inventory-grid'
 
-export default function ProductInventoryView({ groupedData, measurements, thicknesses, grades, productType, slug }) {
+export default function ProductInventoryView({ groupedData, measurements, thicknesses, grades, productType, slug, isViewer }) {
   const companies = Object.values(groupedData)
   const [selectedCompanyId, setSelectedCompanyId] = useState(companies[0]?.id || '')
 
@@ -45,6 +45,7 @@ export default function ProductInventoryView({ groupedData, measurements, thickn
           thicknesses={thicknesses}
           grades={grades}
           productType={productType}
+          isViewer={isViewer}
         />
       )}
     </div>

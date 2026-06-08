@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
 
 const PAGE_SIZE = 50
 
@@ -93,6 +94,7 @@ export async function createQuotation(formData) {
     const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+    const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
@@ -109,9 +111,10 @@ export async function createQuotation(formData) {
     })
 
     const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
-    const cgstAmount = (subtotal * cgstPercentage) / 100
-    const sgstAmount = (subtotal * sgstPercentage) / 100
-    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+    const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
+    const cgstAmount = (taxBase * cgstPercentage) / 100
+    const sgstAmount = (taxBase * sgstPercentage) / 100
+    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
 
     const { data: quotation, error: qErr } = await supabase
       .from('quotations')
@@ -135,6 +138,7 @@ export async function createQuotation(formData) {
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
+        tax_includes_charges: taxIncludesCharges,
       }])
       .select()
       .single()
@@ -161,6 +165,9 @@ export async function updateQuotation(quotationId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   try {
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson || '[]')
@@ -170,6 +177,7 @@ export async function updateQuotation(quotationId, formData) {
     const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+    const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
@@ -187,9 +195,10 @@ export async function updateQuotation(quotationId, formData) {
     })
 
     const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
-    const cgstAmount = (subtotal * cgstPercentage) / 100
-    const sgstAmount = (subtotal * sgstPercentage) / 100
-    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+    const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
+    const cgstAmount = (taxBase * cgstPercentage) / 100
+    const sgstAmount = (taxBase * sgstPercentage) / 100
+    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
 
     const { error: uErr } = await supabase
       .from('quotations')
@@ -211,6 +220,7 @@ export async function updateQuotation(quotationId, formData) {
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
+        tax_includes_charges: taxIncludesCharges,
         updated_at: new Date().toISOString(),
       })
       .eq('id', quotationId)
@@ -233,6 +243,9 @@ export async function updateQuotation(quotationId, formData) {
 export async function deleteQuotation(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete quotations' }
 
   const { error } = await supabase
     .from('quotations')
@@ -297,6 +310,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       total_amount: quotation.total_amount,
       notes: quotation.notes,
       is_walkin: !!isWalkin,
+      tax_includes_charges: !!quotation.tax_includes_charges,
     }])
     .select()
     .single()

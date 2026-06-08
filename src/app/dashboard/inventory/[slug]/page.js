@@ -2,6 +2,7 @@ import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypeBySlug } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
+import { getUserRole } from '@/app/actions/auth'
 import Link from 'next/link'
 import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -13,11 +14,13 @@ export default async function ProductInventoryPage({ params }) {
 
   if (!productType) notFound()
 
-  const [inventory, companies, config] = await Promise.all([
+  const [inventory, companies, config, userRole] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
-    getProductConfig(productType.name)
+    getProductConfig(productType.name),
+    getUserRole(),
   ])
+  const isViewer = userRole === 'viewer'
 
   const filteredInventory = inventory.filter(item => item.product_type === productType.name)
 
@@ -58,13 +61,15 @@ export default async function ProductInventoryPage({ params }) {
             </p>
           </div>
 
-          <Link
-            href={`/dashboard/inventory/${slug}/companies`}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto justify-center"
-          >
-            <Package size={20} />
-            Manage Companies
-          </Link>
+          {!isViewer && (
+            <Link
+              href={`/dashboard/inventory/${slug}/companies`}
+              className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto justify-center"
+            >
+              <Package size={20} />
+              Manage Companies
+            </Link>
+          )}
         </div>
       </div>
 
@@ -75,6 +80,7 @@ export default async function ProductInventoryPage({ params }) {
         grades={grades}
         productType={productType.name}
         slug={slug}
+        isViewer={isViewer}
       />
     </div>
   )

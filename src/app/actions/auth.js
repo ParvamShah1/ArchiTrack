@@ -21,6 +21,14 @@ export const getUser = cache(async () => {
   return user
 })
 
+// True when the current user is a 'viewer' — viewers can create new records
+// (except inventory) but cannot edit or delete anything that already exists.
+// Use this server-side to reject edit/delete actions before any DB write.
+export async function isViewer() {
+  const role = await getUserRole()
+  return role === 'viewer'
+}
+
 // Cached per-request
 export const getUserRole = cache(async () => {
   const supabase = await createClient()

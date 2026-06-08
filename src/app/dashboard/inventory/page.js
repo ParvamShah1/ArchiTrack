@@ -2,13 +2,16 @@ import Link from 'next/link'
 import { Package } from 'lucide-react'
 import { getInventory } from '@/app/actions/inventory'
 import { getProductTypes } from '@/app/actions/product-types'
+import { getUserRole } from '@/app/actions/auth'
 import InitializeInventoryButton from './initialize-inventory-button'
 
 export default async function InventoryPage() {
-  const [inventory, productTypes] = await Promise.all([
+  const [inventory, productTypes, userRole] = await Promise.all([
     getInventory(),
-    getProductTypes()
+    getProductTypes(),
+    getUserRole(),
   ])
+  const isViewer = userRole === 'viewer'
 
   const hasNoInventory = inventory.length === 0
 
@@ -27,7 +30,7 @@ export default async function InventoryPage() {
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your product inventory by type</p>
           </div>
 
-          {hasNoInventory && <InitializeInventoryButton />}
+          {hasNoInventory && !isViewer && <InitializeInventoryButton />}
         </div>
       </div>
 

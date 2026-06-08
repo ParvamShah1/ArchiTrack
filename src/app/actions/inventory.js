@@ -3,6 +3,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
+
+// Viewers can't touch inventory at all — not create, edit, delete, or stock changes.
+async function blockViewer() {
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot modify inventory' }
+  return null
+}
 
 // Get all inventory items
 export async function getInventory() {
@@ -67,6 +75,9 @@ export async function getInventoryItem(id) {
 
 // Create or update inventory item (upsert to prevent duplicates)
 export async function createInventoryItem(formData) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -134,6 +145,9 @@ export async function createInventoryItem(formData) {
 
 // Update inventory item
 export async function updateInventoryItem(id, formData) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
 
   const inventoryData = {
@@ -159,6 +173,9 @@ export async function updateInventoryItem(id, formData) {
 
 // Delete inventory item
 export async function deleteInventoryItem(id) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
 
   const { error } = await supabase
@@ -174,6 +191,9 @@ export async function deleteInventoryItem(id) {
 
 // Quick stock update (add or remove quantity)
 export async function updateStock(id, quantityChange) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
 
   const { data: item, error: fetchError } = await supabase

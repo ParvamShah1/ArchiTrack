@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
 
 const PAGE_SIZE = 50
 
@@ -81,12 +82,14 @@ export async function createPurchase(formData) {
   const cgst_percentage = parseFloat(formData.get('cgst_percentage')) || 0
   const sgst_percentage = parseFloat(formData.get('sgst_percentage')) || 0
   const transport_charges = parseFloat(formData.get('transport_charges')) || 0
+  const tax_includes_charges = formData.get('tax_includes_charges') === 'true'
   const notes = formData.get('notes') || null
 
   const subtotal = items.reduce((s, it) => s + (parseFloat(it.quantity) * parseFloat(it.rate)), 0)
-  const cgst_amount = (subtotal * cgst_percentage) / 100
-  const sgst_amount = (subtotal * sgst_percentage) / 100
-  const total_amount = subtotal + cgst_amount + sgst_amount + transport_charges
+  const tax_base = tax_includes_charges ? subtotal + transport_charges : subtotal
+  const cgst_amount = (tax_base * cgst_percentage) / 100
+  const sgst_amount = (tax_base * sgst_percentage) / 100
+  const total_amount = subtotal + transport_charges + cgst_amount + sgst_amount
 
   const purchase_number = (formData.get('purchase_number') || '').trim() || null
 
@@ -105,6 +108,7 @@ export async function createPurchase(formData) {
       transport_charges,
       total_amount,
       notes,
+      tax_includes_charges,
     }])
     .select('id')
     .single()
@@ -140,6 +144,9 @@ export async function updatePurchase(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const creditor_id = formData.get('creditor_id')
   if (!creditor_id) return { error: 'Select a creditor' }
 
@@ -165,12 +172,14 @@ export async function updatePurchase(id, formData) {
   const cgst_percentage = parseFloat(formData.get('cgst_percentage')) || 0
   const sgst_percentage = parseFloat(formData.get('sgst_percentage')) || 0
   const transport_charges = parseFloat(formData.get('transport_charges')) || 0
+  const tax_includes_charges = formData.get('tax_includes_charges') === 'true'
   const notes = formData.get('notes') || null
 
   const subtotal = items.reduce((s, it) => s + (parseFloat(it.quantity) * parseFloat(it.rate)), 0)
-  const cgst_amount = (subtotal * cgst_percentage) / 100
-  const sgst_amount = (subtotal * sgst_percentage) / 100
-  const total_amount = subtotal + cgst_amount + sgst_amount + transport_charges
+  const tax_base = tax_includes_charges ? subtotal + transport_charges : subtotal
+  const cgst_amount = (tax_base * cgst_percentage) / 100
+  const sgst_amount = (tax_base * sgst_percentage) / 100
+  const total_amount = subtotal + transport_charges + cgst_amount + sgst_amount
 
   const purchase_number = (formData.get('purchase_number') || '').trim() || null
 
@@ -188,6 +197,7 @@ export async function updatePurchase(id, formData) {
       transport_charges,
       total_amount,
       notes,
+      tax_includes_charges,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -228,6 +238,9 @@ export async function updatePurchase(id, formData) {
 export async function deletePurchase(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete purchases' }
 
   const { error } = await supabase
     .from('purchases')

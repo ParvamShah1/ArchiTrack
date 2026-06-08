@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
+import { getUserRole } from './auth'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -116,16 +117,28 @@ export async function createChallan(formData) {
     const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+    const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     // Calculate subtotal (items only)
     const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
 
-    // Calculate tax amounts
-    const cgstAmount = (subtotal * cgstPercentage) / 100
-    const sgstAmount = (subtotal * sgstPercentage) / 100
+    // Tax base: either subtotal alone, or subtotal + transport + labour
+    const taxBase = taxIncludesCharges
+      ? subtotal + transportCharges + labourCharges
+      : subtotal
+    const cgstAmount = (taxBase * cgstPercentage) / 100
+    const sgstAmount = (taxBase * sgstPercentage) / 100
 
-    // Calculate total: subtotal + taxes + transport + labour
-    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+    // Total is the same either way: items + charges + taxes
+    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+
+    // Advance payment at challan creation
+    const advancePaid = parseFloat(formData.get('advance_paid')) || 0
+    const advancePaymentMethod = (formData.get('advance_payment_method') || '').trim() || null
+    if (advancePaid < 0) return { error: 'Advance cannot be negative' }
+    if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
+    const customerId = formData.get('customer_id') || null
+    const isWalkin = formData.get('is_walkin') === 'true'
 
     // Create challan
     const { data: challan, error: challanError } = await supabase
@@ -134,7 +147,7 @@ export async function createChallan(formData) {
         tenant_id: tenantId,
         challan_number: challanNumber,
         customer_name: formData.get('customer_name'),
-        customer_id: formData.get('customer_id') || null,
+        customer_id: customerId,
         site_id: formData.get('site_id') || null,
         site_address: formData.get('site_address'),
         phone: formData.get('phone'),
@@ -149,13 +162,43 @@ export async function createChallan(formData) {
         labour_charges: labourCharges,
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
-        is_walkin: formData.get('is_walkin') === 'true'
+        is_walkin: isWalkin,
+        tax_includes_charges: taxIncludesCharges,
+        advance_paid: advancePaid,
+        advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
       }])
       .select()
       .single()
 
     if (challanError) {
       return { error: challanError.message }
+    }
+
+    // If there's an advance and a real customer (not walk-in), write it to the
+    // customer's payment ledger so balances stay in sync.
+    if (advancePaid > 0 && !isWalkin && customerId) {
+      const { data: payment, error: payErr } = await supabase
+        .from('payments')
+        .insert([{
+          tenant_id: tenantId,
+          customer_id: customerId,
+          amount: advancePaid,
+          payment_date: formData.get('date'),
+          payment_method: advancePaymentMethod || 'Cash',
+          notes: `Advance against Challan #${challanNumber}`,
+        }])
+        .select('id')
+        .single()
+
+      if (payErr) {
+        return { error: 'Failed to record payment: ' + payErr.message }
+      }
+
+      await supabase
+        .from('challans')
+        .update({ linked_payment_id: payment.id })
+        .eq('id', challan.id)
+        .eq('tenant_id', tenantId)
     }
 
     // Batch-insert all challan items in one call
@@ -220,6 +263,10 @@ export async function createChallan(formData) {
 
     revalidatePath('/dashboard/challans')
     revalidatePath('/dashboard')
+    if (customerId) {
+      revalidatePath(`/dashboard/customers/${customerId}/payments`)
+      revalidatePath('/dashboard/customers')
+    }
     return { success: true, challanId: challan.id }
   } catch (error) {
     return { error: error.message }
@@ -230,6 +277,9 @@ export async function createChallan(formData) {
 export async function updateChallan(challanId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
 
   try {
     // Parse new items from form data
@@ -287,18 +337,57 @@ export async function updateChallan(challanId, formData) {
     const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
+    const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const subtotal = newItems.reduce((sum, item) => sum + (item.amount || 0), 0)
-    const cgstAmount = (subtotal * cgstPercentage) / 100
-    const sgstAmount = (subtotal * sgstPercentage) / 100
-    const totalAmount = subtotal + cgstAmount + sgstAmount + transportCharges + labourCharges
+    const taxBase = taxIncludesCharges
+      ? subtotal + transportCharges + labourCharges
+      : subtotal
+    const cgstAmount = (taxBase * cgstPercentage) / 100
+    const sgstAmount = (taxBase * sgstPercentage) / 100
+    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+
+    // 3a. Advance payment handling
+    const advancePaid = parseFloat(formData.get('advance_paid')) || 0
+    const advancePaymentMethod = (formData.get('advance_payment_method') || '').trim() || null
+    if (advancePaid < 0) return { error: 'Advance cannot be negative' }
+    if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
+    const customerId = formData.get('customer_id') || null
+    const isWalkin = formData.get('is_walkin') === 'true'
+
+    // Wipe any previously-linked payment row — we'll recreate it if still applicable
+    if (existingChallan.linked_payment_id) {
+      await supabase
+        .from('payments')
+        .delete()
+        .eq('id', existingChallan.linked_payment_id)
+        .eq('tenant_id', tenantId)
+    }
+
+    let newLinkedPaymentId = null
+    if (advancePaid > 0 && !isWalkin && customerId) {
+      const { data: payment, error: payErr } = await supabase
+        .from('payments')
+        .insert([{
+          tenant_id: tenantId,
+          customer_id: customerId,
+          amount: advancePaid,
+          payment_date: formData.get('date'),
+          payment_method: advancePaymentMethod || 'Cash',
+          notes: `Advance against Challan #${existingChallan.challan_number}`,
+        }])
+        .select('id')
+        .single()
+      if (payErr) return { error: 'Failed to record payment: ' + payErr.message }
+      newLinkedPaymentId = payment.id
+    }
 
     // 4. Update challan record
     const { error: updateError } = await supabase
       .from('challans')
       .update({
         customer_name: formData.get('customer_name'),
-        customer_id: formData.get('customer_id') || null,
+        customer_id: customerId,
         site_id: formData.get('site_id') || null,
         site_address: formData.get('site_address'),
         phone: formData.get('phone'),
@@ -313,7 +402,11 @@ export async function updateChallan(challanId, formData) {
         labour_charges: labourCharges,
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
-        is_walkin: formData.get('is_walkin') === 'true'
+        is_walkin: isWalkin,
+        tax_includes_charges: taxIncludesCharges,
+        advance_paid: advancePaid,
+        advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
+        linked_payment_id: newLinkedPaymentId,
       })
       .eq('id', challanId)
 
@@ -381,6 +474,14 @@ export async function updateChallan(challanId, formData) {
 
     revalidatePath('/dashboard/challans')
     revalidatePath('/dashboard')
+    if (customerId) {
+      revalidatePath(`/dashboard/customers/${customerId}/payments`)
+      revalidatePath('/dashboard/customers')
+    }
+    if (existingChallan.customer_id && existingChallan.customer_id !== customerId) {
+      // Old customer ledger also needs a refresh if we moved the challan
+      revalidatePath(`/dashboard/customers/${existingChallan.customer_id}/payments`)
+    }
     return { success: true, challanId }
   } catch (error) {
     return { error: error.message }
@@ -390,14 +491,24 @@ export async function updateChallan(challanId, formData) {
 // Delete challan (does NOT restore inventory) - Manager only
 export async function deleteChallan(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
 
   // Check if user is manager
   const { getUserRole } = await import('./auth')
   const role = await getUserRole()
 
-  if (role !== 'manager' && role !== 'owner') {
-    return { error: 'Unauthorized: Only managers can delete challans' }
+  if (role !== 'owner') {
+    return { error: 'Unauthorized: Only owners can delete challans' }
   }
+
+  // Pull the linked_payment_id + customer_id before deleting so we can clean up
+  // the customer ledger entry that was created with this challan.
+  const { data: existing } = await supabase
+    .from('challans')
+    .select('linked_payment_id, customer_id')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle()
 
   const { error } = await supabase
     .from('challans')
@@ -408,7 +519,19 @@ export async function deleteChallan(id) {
     return { error: error.message }
   }
 
+  if (existing?.linked_payment_id) {
+    await supabase
+      .from('payments')
+      .delete()
+      .eq('id', existing.linked_payment_id)
+      .eq('tenant_id', tenantId)
+  }
+
   revalidatePath('/dashboard/challans')
   revalidatePath('/dashboard')
+  if (existing?.customer_id) {
+    revalidatePath(`/dashboard/customers/${existing.customer_id}/payments`)
+    revalidatePath('/dashboard/customers')
+  }
   return { success: true }
 }

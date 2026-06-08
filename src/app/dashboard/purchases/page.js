@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
 import { getPurchasesPage } from '@/app/actions/purchases'
+import { getUserRole } from '@/app/actions/auth'
 import { formatDate } from '@/lib/utils'
 import Pagination from '@/app/components/pagination'
 import DeletePurchaseButton from './delete-purchase-button'
@@ -9,7 +10,12 @@ export default async function PurchasesPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
 
-  const purchasesPage = await getPurchasesPage({ page })
+  const [purchasesPage, userRole] = await Promise.all([
+    getPurchasesPage({ page }),
+    getUserRole(),
+  ])
+  const canEdit = userRole !== 'viewer'
+  const canDelete = userRole === 'owner'
 
   return (
     <div>
@@ -67,19 +73,23 @@ export default async function PurchasesPage({ searchParams }) {
                             <Eye size={15} />
                             View
                           </Link>
-                          <Link
-                            href={`/dashboard/purchases/${p.id}/edit`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            <Edit size={15} />
-                            Edit
-                          </Link>
-                          <DeletePurchaseButton
-                            purchaseId={p.id}
-                            purchaseNumber={p.purchase_number}
-                            creditorName={p.creditor?.name}
-                            date={formatDate(p.date)}
-                          />
+                          {canEdit && (
+                            <Link
+                              href={`/dashboard/purchases/${p.id}/edit`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                            >
+                              <Edit size={15} />
+                              Edit
+                            </Link>
+                          )}
+                          {canDelete && (
+                            <DeletePurchaseButton
+                              purchaseId={p.id}
+                              purchaseNumber={p.purchase_number}
+                              creditorName={p.creditor?.name}
+                              date={formatDate(p.date)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>

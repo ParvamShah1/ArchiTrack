@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server'
 function isExemptRoute(pathname) {
   return pathname.startsWith('/login') ||
     pathname.startsWith('/onboard') ||
-    pathname.startsWith('/select-tenant')
+    pathname.startsWith('/select-tenant') ||
+    pathname.startsWith('/admin')
 }
 
 export async function middleware(request) {
@@ -115,6 +116,19 @@ export async function middleware(request) {
   const count = memberships?.length || 0
 
   if (count === 0) {
+    // Super-admins typically don't belong to any tenant — route them to /admin
+    // instead of pushing them through the new-business onboarding flow.
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user?.email) {
+      const { data: adminRow } = await supabase
+        .from('super_admins')
+        .select('id')
+        .eq('email', user.email)
+        .maybeSingle()
+      if (adminRow) {
+        return NextResponse.redirect(new URL('/admin', request.url))
+      }
+    }
     return NextResponse.redirect(new URL('/onboard', request.url))
   }
 

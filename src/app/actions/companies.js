@@ -4,6 +4,13 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { getUserRole } from './auth'
+
+async function blockViewer() {
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot modify companies' }
+  return null
+}
 
 // Get all companies, optionally filtered by product type
 export async function getCompanies(productType = null) {
@@ -50,6 +57,9 @@ export async function getCompany(id) {
 
 // Create company
 export async function createCompany(formData) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -78,6 +88,9 @@ export async function createCompany(formData) {
 
 // Update company
 export async function updateCompany(id, formData) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
   const slug = formData.get('slug')
 
@@ -94,6 +107,9 @@ export async function updateCompany(id, formData) {
 
 // Delete company
 export async function deleteCompany(id) {
+  const blocked = await blockViewer()
+  if (blocked) return blocked
+
   const supabase = await createClient()
 
   const { error } = await supabase

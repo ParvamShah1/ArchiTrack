@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { getUserRole } from './auth'
 
 // Search customers by name, phone, or email
 export async function searchCustomers(query) {
@@ -100,6 +101,9 @@ export async function createSite(customerId, formData) {
 export async function updateSite(id, formData) {
   const supabase = await createClient()
 
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+
   const siteData = {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
@@ -121,6 +125,9 @@ export async function updateSite(id, formData) {
 // Delete site
 export async function deleteSite(id) {
   const supabase = await createClient()
+
+  const role = await getUserRole()
+  if (role !== 'owner') return { error: 'Only owners can delete sites' }
 
   const { error } = await supabase
     .from('sites')
