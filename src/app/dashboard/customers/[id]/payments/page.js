@@ -1,5 +1,6 @@
 import { getCustomerWithPaymentDetails } from '@/app/actions/customers'
 import { getPaymentsByCustomer } from '@/app/actions/payments'
+import { getSitesByCustomer } from '@/app/actions/sites'
 import { getUserRole } from '@/app/actions/auth'
 import { formatDate } from '@/lib/utils'
 import { redirect } from 'next/navigation'
@@ -19,13 +20,17 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const year = resolvedSearchParams?.year
   const startDate = resolvedSearchParams?.startDate
   const endDate = resolvedSearchParams?.endDate
+  const siteId = resolvedSearchParams?.site
 
   // Fetch role, customer details + payments concurrently — role check still gates rendering below
-  const [userRole, result, paymentsResult] = await Promise.all([
+  const [userRole, result, paymentsResult, sites] = await Promise.all([
     getUserRole(),
-    getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate }),
+    getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
     getPaymentsByCustomer(id, { filter, year, startDate, endDate }),
+    getSitesByCustomer(id),
   ])
+
+  const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
 
   if (userRole !== 'owner') {
     redirect('/dashboard/customers')
@@ -71,6 +76,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalBilled={total_billed}
               totalPaid={total_paid}
               totalPending={total_pending}
+              site={selectedSite}
             />
             <RecordPaymentButton
               customerId={id}
@@ -85,12 +91,19 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xl font-bold text-brand">Account Summary</h2>
-          <PaymentFilters customerId={id} />
+          <PaymentFilters customerId={id} sites={sites} />
         </div>
+
+        {selectedSite && (
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
+            Billed amount and challans below are for site <span className="font-medium text-neutral-700 dark:text-neutral-300">{selectedSite.address}{selectedSite.flat_number ? `, ${selectedSite.flat_number}` : ''}</span>.
+            Payments and pending balance cover the whole account.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-gradient-to-br from-neutral-50 to-neutral-100 dark:bg-none dark:bg-white/[0.04] border border-neutral-200 dark:border-white/10 rounded-xl p-6">
-            <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">Total Billed</p>
+            <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">{selectedSite ? 'Billed (This Site)' : 'Total Billed'}</p>
             <p className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               ₹{total_billed.toLocaleString('en-IN')}
             </p>

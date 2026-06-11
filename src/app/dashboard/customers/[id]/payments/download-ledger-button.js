@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 
-export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending }) {
+export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site }) {
   const [loading, setLoading] = useState(false)
 
   const handleDownload = async () => {
@@ -30,9 +30,13 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.text('Swastika Ply & Laminates', margin, y)
       y += 8
 
+      const siteLabel = site
+        ? `${site.address}${site.flat_number ? `, ${site.flat_number}` : ''}`
+        : null
+
       pdf.setFontSize(12)
       pdf.setFont('helvetica', 'normal')
-      pdf.text('Customer Ledger', margin, y)
+      pdf.text(siteLabel ? 'Customer Ledger (Site-wise)' : 'Customer Ledger', margin, y)
       y += 10
 
       // Customer info
@@ -41,6 +45,10 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.text(`Customer: ${customer.name}`, margin, y)
       y += 6
       pdf.setFont('helvetica', 'normal')
+      if (siteLabel) {
+        pdf.text(`Site: ${siteLabel}`, margin, y)
+        y += 6
+      }
       if (customer.phone) {
         pdf.text(`Phone: ${customer.phone}`, margin, y)
         y += 6
@@ -66,7 +74,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       if (challans.length > 0) {
         pdf.setFontSize(13)
         pdf.setFont('helvetica', 'bold')
-        pdf.text('Challans', margin, y)
+        pdf.text(siteLabel ? 'Challans (This Site)' : 'Challans', margin, y)
         y += 8
 
         // Table header
@@ -110,7 +118,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         checkPageBreak(20)
         pdf.setFontSize(13)
         pdf.setFont('helvetica', 'bold')
-        pdf.text('Payment History', margin, y)
+        pdf.text(siteLabel ? 'Payment History (All Sites)' : 'Payment History', margin, y)
         y += 8
 
         const payCols = [
@@ -158,23 +166,24 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
 
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'normal')
-      pdf.text('Total Billed:', labelX, y)
+      pdf.text(siteLabel ? 'Billed (This Site):' : 'Total Billed:', labelX, y)
       pdf.text(formatAmt(totalBilled), rightX, y, { align: 'right' })
       y += 7
 
-      pdf.text('Total Paid:', labelX, y)
+      pdf.text(siteLabel ? 'Total Paid (All Sites):' : 'Total Paid:', labelX, y)
       pdf.setTextColor(34, 139, 34)
       pdf.text(formatAmt(totalPaid), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
       y += 7
 
       pdf.setFont('helvetica', 'bold')
-      pdf.text('Total Pending:', labelX, y)
+      pdf.text(siteLabel ? 'Total Pending (Account):' : 'Total Pending:', labelX, y)
       if (totalPending > 0) pdf.setTextColor(220, 120, 0)
       pdf.text(formatAmt(totalPending), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
 
-      pdf.save(`Ledger_${customer.name.replace(/\s+/g, '_')}.pdf`)
+      const fileSuffix = siteLabel ? `_${siteLabel.replace(/[^\w]+/g, '_').slice(0, 40)}` : ''
+      pdf.save(`Ledger_${customer.name.replace(/\s+/g, '_')}${fileSuffix}.pdf`)
     } catch (err) {
       console.error('PDF generation failed:', err)
       alert('Failed to generate PDF. Please try again.')
@@ -190,7 +199,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
     >
       <Download size={18} />
-      {loading ? 'Generating...' : 'Download Ledger PDF'}
+      {loading ? 'Generating...' : site ? 'Download Site Ledger PDF' : 'Download Ledger PDF'}
     </button>
   )
 }

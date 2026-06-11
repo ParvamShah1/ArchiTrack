@@ -188,69 +188,77 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     .eq('customer_id', customerId)
     .order('date', { ascending: false })
 
+  if (filters.siteId) {
+    challanQuery = challanQuery.eq('site_id', filters.siteId)
+  }
+
   let paymentQuery = supabase
     .from('payments')
     .select('amount')
     .eq('customer_id', customerId)
 
+  // Payments are not site-linked, so when a site filter is on, pending must be
+  // computed against the customer's full billed total (date-filtered, all sites).
+  let allBilledQuery = filters.siteId
+    ? supabase.from('challans').select('total_amount').eq('customer_id', customerId)
+    : null
+
   const filterType = filters.filter || 'all'
+
+  let rangeStart = null
+  let rangeEnd = null
 
   if (filterType !== 'all') {
     const today = new Date()
-    let startDate, endDate
+    const toDateStr = (d) => d.toISOString().split('T')[0]
 
     switch (filterType) {
-      case 'last7days':
-        startDate = new Date(today)
-        startDate.setDate(today.getDate() - 7)
-        challanQuery = challanQuery.gte('date', startDate.toISOString().split('T')[0])
-        paymentQuery = paymentQuery.gte('payment_date', startDate.toISOString().split('T')[0])
+      case 'last7days': {
+        const start = new Date(today)
+        start.setDate(today.getDate() - 7)
+        rangeStart = toDateStr(start)
         break
+      }
 
       case 'lastMonth':
-        startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-        endDate = new Date(today.getFullYear(), today.getMonth(), 0)
-        challanQuery = challanQuery
-          .gte('date', startDate.toISOString().split('T')[0])
-          .lte('date', endDate.toISOString().split('T')[0])
-        paymentQuery = paymentQuery
-          .gte('payment_date', startDate.toISOString().split('T')[0])
-          .lte('payment_date', endDate.toISOString().split('T')[0])
+        rangeStart = toDateStr(new Date(today.getFullYear(), today.getMonth() - 1, 1))
+        rangeEnd = toDateStr(new Date(today.getFullYear(), today.getMonth(), 0))
         break
 
       case 'thisMonth':
-        startDate = new Date(today.getFullYear(), today.getMonth(), 1)
-        challanQuery = challanQuery.gte('date', startDate.toISOString().split('T')[0])
-        paymentQuery = paymentQuery.gte('payment_date', startDate.toISOString().split('T')[0])
+        rangeStart = toDateStr(new Date(today.getFullYear(), today.getMonth(), 1))
         break
 
       case 'year':
         if (filters.year) {
-          startDate = new Date(filters.year, 0, 1)
-          endDate = new Date(filters.year, 11, 31)
-          challanQuery = challanQuery
-            .gte('date', startDate.toISOString().split('T')[0])
-            .lte('date', endDate.toISOString().split('T')[0])
-          paymentQuery = paymentQuery
-            .gte('payment_date', startDate.toISOString().split('T')[0])
-            .lte('payment_date', endDate.toISOString().split('T')[0])
+          rangeStart = toDateStr(new Date(filters.year, 0, 1))
+          rangeEnd = toDateStr(new Date(filters.year, 11, 31))
         }
         break
 
       case 'custom':
-        if (filters.startDate) {
-          challanQuery = challanQuery.gte('date', filters.startDate)
-          paymentQuery = paymentQuery.gte('payment_date', filters.startDate)
-        }
-        if (filters.endDate) {
-          challanQuery = challanQuery.lte('date', filters.endDate)
-          paymentQuery = paymentQuery.lte('payment_date', filters.endDate)
-        }
+        if (filters.startDate) rangeStart = filters.startDate
+        if (filters.endDate) rangeEnd = filters.endDate
         break
     }
   }
 
-  const [challansResult, paymentsResult] = await Promise.all([challanQuery, paymentQuery])
+  if (rangeStart) {
+    challanQuery = challanQuery.gte('date', rangeStart)
+    paymentQuery = paymentQuery.gte('payment_date', rangeStart)
+    if (allBilledQuery) allBilledQuery = allBilledQuery.gte('date', rangeStart)
+  }
+  if (rangeEnd) {
+    challanQuery = challanQuery.lte('date', rangeEnd)
+    paymentQuery = paymentQuery.lte('payment_date', rangeEnd)
+    if (allBilledQuery) allBilledQuery = allBilledQuery.lte('date', rangeEnd)
+  }
+
+  const [challansResult, paymentsResult, allBilledResult] = await Promise.all([
+    challanQuery,
+    paymentQuery,
+    allBilledQuery ?? Promise.resolve(null),
+  ])
   const { data: challans, error: challansError } = challansResult
   const { data: payments } = paymentsResult
 
@@ -264,11 +272,17 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
   const totalPaid = payments?.reduce((sum, payment) =>
     sum + (parseFloat(payment.amount) || 0), 0) || 0
 
+  // With a site filter, total_billed is site-scoped but payments cover the whole
+  // account, so pending is computed against the account-wide billed total.
+  const accountBilled = allBilledResult?.data
+    ? allBilledResult.data.reduce((sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
+    : totalBilled
+
   return {
     customer,
     challans: challans || [],
     total_billed: totalBilled,
     total_paid: totalPaid,
-    total_pending: totalBilled - totalPaid
+    total_pending: accountBilled - totalPaid
   }
 }

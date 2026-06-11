@@ -116,6 +116,65 @@ export async function deletePanel(id) {
   return { success: true }
 }
 
+// ── Orders ──
+
+export async function getCodeOrders() {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { data, error } = await supabase
+    .from('code_orders')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching code orders:', error)
+    return []
+  }
+
+  return data
+}
+
+export async function createCodeOrder({ creditorId, creditorName, items }) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  if (!items?.length) return { error: 'Order has no items' }
+
+  const { error } = await supabase
+    .from('code_orders')
+    .insert([{
+      tenant_id: tenantId,
+      creditor_id: creditorId,
+      creditor_name: creditorName,
+      items,
+      total_items: items.length,
+      total_quantity: items.reduce((sum, item) => sum + item.quantity, 0)
+    }])
+
+  if (error) return { error: error.message }
+
+  revalidatePath(REVALIDATE_PATH)
+  return { success: true }
+}
+
+export async function deleteCodeOrder(id) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const { error } = await supabase
+    .from('code_orders')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath(REVALIDATE_PATH)
+  return { success: true }
+}
+
 export async function searchPanels(query) {
   const supabase = await createClient()
   const tenantId = await getTenantId()

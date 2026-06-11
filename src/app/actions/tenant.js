@@ -117,3 +117,36 @@ export async function updateReceiptDisplaySettings(flags) {
   revalidatePath('/dashboard/quotations', 'layout')
   return { success: true }
 }
+
+export async function updateSignedChallanTracking(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change feature settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update({ track_signed_challans: enabled })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  return { success: true }
+}

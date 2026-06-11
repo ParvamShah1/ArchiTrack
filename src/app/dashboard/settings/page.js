@@ -8,6 +8,7 @@ import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
+import FeatureToggles from './feature-toggles'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -40,6 +41,11 @@ export default async function SettingsPage() {
       {/* Receipt Header Toggles */}
       <div className="mt-8">
         <ReceiptHeaderToggles tenant={tenant} />
+      </div>
+
+      {/* Optional Features */}
+      <div className="mt-8">
+        <FeatureToggles tenant={tenant} />
       </div>
 
       {/* Product Types */}

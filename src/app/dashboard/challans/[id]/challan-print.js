@@ -415,7 +415,7 @@ function ChallanTemplate({ challan, tenant }) {
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
-                  {item.rate ? `₹${item.rate.toFixed(2)}` : ''}
+                  {item.rate ? `₹${item.rate.toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : ''}
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.amount ? `₹${item.amount.toFixed(2)}` : ''}

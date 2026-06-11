@@ -3,11 +3,12 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
-export default function PaymentFilters({ customerId }) {
+export default function PaymentFilters({ customerId, sites = [] }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentFilter = searchParams.get('filter') || 'all'
   const currentYear = searchParams.get('year')
+  const currentSite = searchParams.get('site') || ''
   
   const [selectedYear, setSelectedYear] = useState(currentYear || new Date().getFullYear().toString())
   const [startDate, setStartDate] = useState(searchParams.get('startDate') || '')
@@ -60,6 +61,16 @@ export default function PaymentFilters({ customerId }) {
     router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
   }
 
+  const handleSiteChange = (siteId) => {
+    const params = new URLSearchParams(searchParams)
+    if (siteId) {
+      params.set('site', siteId)
+    } else {
+      params.delete('site')
+    }
+    router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
+  }
+
   const handleCustomDateApply = () => {
     const params = new URLSearchParams(searchParams)
     params.set('filter', 'custom')
@@ -75,6 +86,20 @@ export default function PaymentFilters({ customerId }) {
 
   return (
     <div className="flex flex-wrap gap-2 items-center">
+      {sites.length > 0 && (
+        <select
+          value={currentSite}
+          onChange={(e) => handleSiteChange(e.target.value)}
+          className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+        >
+          <option value="">All Sites</option>
+          {sites.map((site) => (
+            <option key={site.id} value={site.id}>
+              {site.address}{site.flat_number ? `, ${site.flat_number}` : ''}
+            </option>
+          ))}
+        </select>
+      )}
       {filters.map((filter) => (
         <div key={filter.value} className="flex items-center gap-2">
           <button

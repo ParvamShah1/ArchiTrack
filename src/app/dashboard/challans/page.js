@@ -1,5 +1,6 @@
 import { getChallansPage } from '@/app/actions/challans'
 import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { Plus, FileText } from 'lucide-react'
 import ChallanList from './challan-list'
@@ -8,10 +9,13 @@ export default async function ChallansPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
 
-  const [challansResult, userRole] = await Promise.all([
+  const [challansResult, userRole, tenant] = await Promise.all([
     getChallansPage({ page }),
     getUserRole(),
+    getTenant(),
   ])
+
+  const trackSignedChallans = tenant?.track_signed_challans === true
 
   const { data: challans, count, pageSize } = challansResult
 
@@ -66,6 +70,7 @@ export default async function ChallansPage({ searchParams }) {
           currentPage={page}
           totalCount={count}
           pageSize={pageSize}
+          trackSignedChallans={trackSignedChallans}
         />
       )}
     </div>

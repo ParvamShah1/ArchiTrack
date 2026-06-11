@@ -42,7 +42,7 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE 
   const { data, count, error } = await supabase
     .from('challans')
     .select(
-      'id, challan_number, customer_name, customer_id, date, total_amount, is_walkin, created_at, challan_items(count)',
+      'id, challan_number, customer_name, customer_id, date, total_amount, is_walkin, signed_copy_received, created_at, challan_items(count)',
       { count: 'estimated' }
     )
     .eq('tenant_id', tenantId)
@@ -210,6 +210,7 @@ export async function createChallan(formData) {
         description: item.description,
         quantity: item.quantity,
         rate: item.rate,
+        rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
         amount: item.amount,
         inventory_id: item.inventory_id || null,
       })))
@@ -423,6 +424,7 @@ export async function updateChallan(challanId, formData) {
         description: item.description,
         quantity: item.quantity,
         rate: item.rate,
+        rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
         amount: item.amount,
         inventory_id: item.inventory_id || null,
       })))
@@ -533,5 +535,38 @@ export async function deleteChallan(id) {
     revalidatePath(`/dashboard/customers/${existing.customer_id}/payments`)
     revalidatePath('/dashboard/customers')
   }
+  return { success: true }
+}
+
+// Mark whether the signed copy of a challan has been received (per-tenant opt-in feature)
+export async function setSignedCopyReceived(id, received) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  const role = await getUserRole()
+  if (role === 'viewer') return { error: 'Viewers cannot update challans' }
+
+  const { data: tenant } = await supabase
+    .from('tenants')
+    .select('track_signed_challans')
+    .eq('id', tenantId)
+    .single()
+
+  if (!tenant?.track_signed_challans) {
+    return { error: 'Signed challan tracking is not enabled for this business' }
+  }
+
+  const { error } = await supabase
+    .from('challans')
+    .update({
+      signed_copy_received: !!received,
+      signed_copy_received_at: received ? new Date().toISOString() : null
+    })
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/challans')
   return { success: true }
 }

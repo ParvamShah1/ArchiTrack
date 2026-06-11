@@ -1,15 +1,28 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { Eye, Edit, Trash2 } from 'lucide-react'
-import { deleteChallan } from '@/app/actions/challans'
+import { Eye, Edit, Trash2, CheckCircle2, Clock } from 'lucide-react'
+import { deleteChallan, setSignedCopyReceived } from '@/app/actions/challans'
 import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 
-export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize }) {
+export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize, trackSignedChallans }) {
   const canEdit = userRole !== 'viewer'
   const canDelete = userRole === 'owner'
   const router = useRouter()
+  const [togglingId, setTogglingId] = useState(null)
+
+  async function handleToggleSigned(challan) {
+    setTogglingId(challan.id)
+    const result = await setSignedCopyReceived(challan.id, !challan.signed_copy_received)
+    setTogglingId(null)
+    if (result.error) {
+      alert('Error: ' + result.error)
+    } else {
+      router.refresh()
+    }
+  }
 
   async function handleDelete(id, challanNumber) {
     if (!confirm(`Delete challan #${challanNumber}? This will NOT restore inventory.`)) {
@@ -36,6 +49,9 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
               <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Date</th>
               <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Items</th>
               <th className="px-6 py-4 text-right text-sm font-semibold whitespace-nowrap">Total Amount</th>
+              {trackSignedChallans && (
+                <th className="px-6 py-4 text-center text-sm font-semibold whitespace-nowrap">Signed Copy</th>
+              )}
               <th className="px-6 py-4 text-right text-sm font-semibold whitespace-nowrap">Actions</th>
             </tr>
           </thead>
@@ -60,6 +76,32 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
                 <td className="px-6 py-4 text-right font-semibold whitespace-nowrap">
                   ₹{challan.total_amount?.toFixed(2) || '0.00'}
                 </td>
+                {trackSignedChallans && (
+                  <td className="px-6 py-4 text-center whitespace-nowrap">
+                    <button
+                      onClick={() => handleToggleSigned(challan)}
+                      disabled={!canEdit || togglingId === challan.id}
+                      title={canEdit ? 'Click to toggle' : undefined}
+                      className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium transition-colors disabled:cursor-default ${
+                        challan.signed_copy_received
+                          ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400'
+                          : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                      } ${canEdit ? 'hover:opacity-80' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
+                    >
+                      {challan.signed_copy_received ? (
+                        <>
+                          <CheckCircle2 size={13} />
+                          Received
+                        </>
+                      ) : (
+                        <>
+                          <Clock size={13} />
+                          Pending
+                        </>
+                      )}
+                    </button>
+                  </td>
+                )}
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
                     <Link
