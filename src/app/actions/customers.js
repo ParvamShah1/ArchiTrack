@@ -72,11 +72,14 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
 // Get single customer
 export async function getCustomer(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return null
 
   const { data, error } = await supabase
     .from('customers')
     .select('*')
     .eq('id', id)
+    .eq('tenant_id', tenantId)
     .single()
 
   if (error) {
@@ -120,6 +123,9 @@ export async function updateCustomer(id, formData) {
   const role = await getUserRole()
   if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const customerData = {
     name: formData.get('name'),
     phone: formData.get('phone'),
@@ -130,6 +136,7 @@ export async function updateCustomer(id, formData) {
     .from('customers')
     .update(customerData)
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) {
     return { error: error.message }
@@ -149,10 +156,14 @@ export async function deleteCustomer(id) {
     return { error: 'Unauthorized: Only owners can delete customers' }
   }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const { error } = await supabase
     .from('customers')
     .delete()
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) {
     return { error: error.message }
@@ -171,11 +182,14 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
   }
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data: customer, error: customerError } = await supabase
     .from('customers')
     .select('*')
     .eq('id', customerId)
+    .eq('tenant_id', tenantId)
     .single()
 
   if (customerError) {
@@ -186,6 +200,7 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     .from('challans')
     .select('*')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
     .order('date', { ascending: false })
 
   if (filters.siteId) {
@@ -196,11 +211,12 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     .from('payments')
     .select('amount')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
 
   // Payments are not site-linked, so when a site filter is on, pending must be
   // computed against the customer's full billed total (date-filtered, all sites).
   let allBilledQuery = filters.siteId
-    ? supabase.from('challans').select('total_amount').eq('customer_id', customerId)
+    ? supabase.from('challans').select('total_amount').eq('customer_id', customerId).eq('tenant_id', tenantId)
     : null
 
   const filterType = filters.filter || 'all'

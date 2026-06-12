@@ -99,6 +99,7 @@ export async function deleteProductType(id) {
     .from('product_types')
     .select('name')
     .eq('id', id)
+    .eq('tenant_id', tenantId)
     .single()
 
   if (!productType) return { error: 'Product type not found' }
@@ -112,6 +113,7 @@ export async function deleteProductType(id) {
     .from('product_types')
     .delete()
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) return { error: error.message }
 

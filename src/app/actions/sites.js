@@ -30,6 +30,8 @@ export async function searchCustomers(query) {
 // Get all sites for a customer with laminate count
 export async function getSitesByCustomer(customerId, sortOrder = 'desc') {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('sites')
@@ -38,6 +40,7 @@ export async function getSitesByCustomer(customerId, sortOrder = 'desc') {
       customer:customers(name, phone),
       laminate_entries(count)
     `)
+    .eq('tenant_id', tenantId)
     .eq('customer_id', customerId)
     .order('created_at', { ascending: sortOrder === 'asc' })
 
@@ -52,6 +55,8 @@ export async function getSitesByCustomer(customerId, sortOrder = 'desc') {
 // Get single site with all details
 export async function getSite(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('sites')
@@ -60,6 +65,7 @@ export async function getSite(id) {
       customer:customers(id, name, phone, email),
       laminate_entries(*)
     `)
+    .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
 
@@ -104,6 +110,9 @@ export async function updateSite(id, formData) {
   const role = await getUserRole()
   if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const siteData = {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
@@ -112,6 +121,7 @@ export async function updateSite(id, formData) {
   const { error } = await supabase
     .from('sites')
     .update(siteData)
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) {
@@ -129,9 +139,13 @@ export async function deleteSite(id) {
   const role = await getUserRole()
   if (role !== 'owner') return { error: 'Only owners can delete sites' }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const { error } = await supabase
     .from('sites')
     .delete()
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) {

@@ -80,6 +80,9 @@ export async function createPanel(formData) {
 
 export async function updatePanel(id, formData) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { error } = await supabase
     .from('panels')
@@ -90,6 +93,7 @@ export async function updatePanel(id, formData) {
       updated_at: new Date().toISOString()
     })
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) {
     if (error.code === '23505') {
@@ -104,11 +108,15 @@ export async function updatePanel(id, formData) {
 
 export async function deletePanel(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { error } = await supabase
     .from('panels')
     .delete()
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) return { error: error.message }
 

@@ -65,6 +65,8 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE 
 // Get single challan
 export async function getChallan(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return null
 
   const { data, error } = await supabase
     .from('challans')
@@ -73,6 +75,7 @@ export async function getChallan(id) {
       challan_items(*)
     `)
     .eq('id', id)
+    .eq('tenant_id', tenantId)
     .single()
 
   if (error) {
@@ -292,6 +295,7 @@ export async function updateChallan(challanId, formData) {
       .from('challans')
       .select('*, challan_items(*)')
       .eq('id', challanId)
+      .eq('tenant_id', tenantId)
       .single()
 
     if (fetchError) {
@@ -328,6 +332,7 @@ export async function updateChallan(challanId, formData) {
       .from('challan_items')
       .delete()
       .eq('challan_id', challanId)
+      .eq('tenant_id', tenantId)
 
     if (deleteItemsError) {
       return { error: 'Failed to delete old items: ' + deleteItemsError.message }
@@ -410,6 +415,7 @@ export async function updateChallan(challanId, formData) {
         linked_payment_id: newLinkedPaymentId,
       })
       .eq('id', challanId)
+      .eq('tenant_id', tenantId)
 
     if (updateError) {
       return { error: updateError.message }
@@ -516,6 +522,7 @@ export async function deleteChallan(id) {
     .from('challans')
     .delete()
     .eq('id', id)
+    .eq('tenant_id', tenantId)
 
   if (error) {
     return { error: error.message }

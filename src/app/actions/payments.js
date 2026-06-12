@@ -55,11 +55,14 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
   await verifyManagerRole()
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected', data: [] }
 
   let query = supabase
     .from('payments')
     .select('*')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
     .order('payment_date', { ascending: false })
 
   const filterType = filters.filter || 'all'
@@ -124,17 +127,21 @@ export async function deletePayment(paymentId) {
   await verifyManagerRole()
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data: payment } = await supabase
     .from('payments')
     .select('customer_id')
     .eq('id', paymentId)
+    .eq('tenant_id', tenantId)
     .single()
 
   const { error } = await supabase
     .from('payments')
     .delete()
     .eq('id', paymentId)
+    .eq('tenant_id', tenantId)
 
   if (error) {
     return { error: error.message }
@@ -153,11 +160,14 @@ export async function getCustomerBalance(customerId) {
   await verifyManagerRole()
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data: challans, error: challansError } = await supabase
     .from('challans')
     .select('total_amount')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
 
   if (challansError) {
     return { error: challansError.message }
@@ -169,6 +179,7 @@ export async function getCustomerBalance(customerId) {
     .from('payments')
     .select('amount')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
 
   if (paymentsError) {
     return { error: paymentsError.message }
@@ -188,11 +199,14 @@ export async function getPaymentYears(customerId) {
   await verifyManagerRole()
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected', data: [] }
 
   const { data, error } = await supabase
     .from('payments')
     .select('payment_date')
     .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
     .order('payment_date', { ascending: false })
 
   if (error) {

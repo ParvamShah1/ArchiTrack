@@ -8,10 +8,13 @@ import { getUserRole } from './auth'
 // Get all laminate entries for a site
 export async function getLaminatesBySite(siteId) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('laminate_entries')
     .select('*')
+    .eq('tenant_id', tenantId)
     .eq('site_id', siteId)
     .order('date', { ascending: false })
 
@@ -57,6 +60,9 @@ export async function updateLaminate(id, siteId, formData) {
   const role = await getUserRole()
   if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const laminateData = {
     room: formData.get('room'),
     model_name: formData.get('model_name'),
@@ -68,6 +74,7 @@ export async function updateLaminate(id, siteId, formData) {
   const { error } = await supabase
     .from('laminate_entries')
     .update(laminateData)
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) {
@@ -85,9 +92,13 @@ export async function deleteLaminate(id, siteId) {
   const role = await getUserRole()
   if (role !== 'owner') return { error: 'Only owners can delete laminate entries' }
 
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+
   const { error } = await supabase
     .from('laminate_entries')
     .delete()
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) {
