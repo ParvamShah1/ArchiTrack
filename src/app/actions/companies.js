@@ -40,10 +40,13 @@ export async function getCompanies(productType = null) {
 // Get single company
 export async function getCompany(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('companies')
     .select('*')
+    .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
 
@@ -92,11 +95,14 @@ export async function updateCompany(id, formData) {
   if (blocked) return blocked
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
   const slug = formData.get('slug')
 
   const { error } = await supabase
     .from('companies')
     .update({ name: formData.get('name') })
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }
@@ -111,10 +117,13 @@ export async function deleteCompany(id) {
   if (blocked) return blocked
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { error } = await supabase
     .from('companies')
     .delete()
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }

@@ -91,7 +91,9 @@ export async function generateInventoryForCompany(companyId, productType, tenant
     return { error: error.message }
   }
 
-  revalidatePath('/dashboard/inventory')
+  // No revalidatePath here — this is called from both server actions (which
+  // revalidate themselves) and from a render-time self-heal in the inventory
+  // page (which can't call revalidatePath during render). Callers handle it.
   return { success: true, count: data?.length || 0 }
 }
 
@@ -122,5 +124,6 @@ export async function initializeInventory(tenantId = null) {
     }
   }
 
+  revalidatePath('/dashboard/inventory')
   return { success: true, totalCreated }
 }

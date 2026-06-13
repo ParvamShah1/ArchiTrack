@@ -5,7 +5,8 @@ function isExemptRoute(pathname) {
   return pathname.startsWith('/login') ||
     pathname.startsWith('/onboard') ||
     pathname.startsWith('/select-tenant') ||
-    pathname.startsWith('/admin')
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/dev')
 }
 
 export async function middleware(request) {
@@ -47,7 +48,7 @@ export async function middleware(request) {
 
   // No Supabase auth cookie at all → definitely not logged in
   const hasAuthCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
-  if (!hasAuthCookie && !pathname.startsWith('/login')) {
+  if (!hasAuthCookie && !pathname.startsWith('/login') && !pathname.startsWith('/dev')) {
     // Clear stale tenant cookie too
     const res = NextResponse.redirect(new URL('/login', request.url))
     res.cookies.delete('x-tenant-id')
@@ -65,7 +66,7 @@ export async function middleware(request) {
   }
 
   // Unauthenticated → login
-  if (!userId && !pathname.startsWith('/login')) {
+  if (!userId && !pathname.startsWith('/login') && !pathname.startsWith('/dev')) {
     const res = NextResponse.redirect(new URL('/login', request.url))
     res.cookies.delete('x-tenant-id')
     return res

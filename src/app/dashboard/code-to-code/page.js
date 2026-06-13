@@ -1,4 +1,4 @@
-import { getPanelsPage } from '@/app/actions/code-to-code'
+import { getPanelsPage, getCodeOrders } from '@/app/actions/code-to-code'
 import { getCreditors } from '@/app/actions/creditors'
 import { getTenant } from '@/lib/tenant'
 import CodeToCodeTabs from './code-to-code-tabs'
@@ -9,10 +9,11 @@ export default async function CodeToCodePage({ searchParams }) {
   const panelQ = resolvedSearchParams?.panel_q || ''
 
   // allCreditors is needed for the creditor dropdown in the panel-add modal.
-  const [allCreditors, panelsPage, tenant] = await Promise.all([
+  const [allCreditors, panelsPage, tenant, orders] = await Promise.all([
     getCreditors(),
     getPanelsPage({ page: panelPage, search: panelQ }),
     getTenant(),
+    getCodeOrders(),
   ])
 
   const showroomName = tenant?.business_name || tenant?.name || 'Business'
@@ -28,6 +29,7 @@ export default async function CodeToCodePage({ searchParams }) {
         panelsPage={panelsPage}
         panelQ={panelQ}
         showroomName={showroomName}
+        orders={orders}
       />
     </div>
   )

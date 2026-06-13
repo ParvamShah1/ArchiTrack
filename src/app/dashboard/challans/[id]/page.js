@@ -1,7 +1,7 @@
 import { getChallan } from '@/app/actions/challans'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
-import { ArrowLeft, Printer, Edit } from 'lucide-react'
+import { ArrowLeft, Printer, Edit, StickyNote } from 'lucide-react'
 import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
 import './print-styles.css'
@@ -51,6 +51,16 @@ export default async function ChallanViewPage({ params, searchParams }) {
           </Link>
         </div>
       </div>
+
+      {challan.notes && (
+        <div className="mb-8 print:hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <StickyNote size={14} className="text-neutral-400 dark:text-neutral-500" />
+            <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Notes</h2>
+          </div>
+          <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">{challan.notes}</p>
+        </div>
+      )}
 
       <ChallanPrint challan={challan} tenant={tenant} />
     </div>

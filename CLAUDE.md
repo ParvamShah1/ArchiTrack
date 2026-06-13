@@ -73,7 +73,7 @@ SQL migrations live in `database/`. Core tables (all with `tenant_id`):
 All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe).
 
 ### Product Types & Constants
-Default measurements, thicknesses, and grades are in `src/lib/constants.js` (used as fallback). Per-tenant config is stored in `product_config` table and read by `inventory-generator.js`. Product types: Plywood (has company_id), Board (has company_id), MDF (has color via grade field), Flexi (has type via grade field).
+Default measurements, thicknesses, and grades are in `src/lib/constants.js` (used as fallback). Per-tenant config is stored in `product_config` table and read by `inventory-generator.js`. **All four product types (Plywood, Board, MDF, Flexi) use companies** — every inventory row is tied to a `company_id`, and each product type has its own "Manage Companies" screen at `/dashboard/inventory/[slug]/companies`. Dimensions vary per type: Plywood/Board use measurement × thickness; MDF/Flexi use grade × thickness (no measurement). **Legacy caveat:** the `onboard.js` seed pre-creates MDF + Flexi rows with `company_id = NULL` using the constants. Those legacy rows are invisible in the new company-grouped view but preserve any pre-existing stock for tenants migrated from the single-tenant era — don't bulk-delete them without checking quantities. The inventory page self-heals at view time: any company that has zero inventory rows triggers `generateInventoryForCompany` so the grid never appears blank after a company is added.
 
 ## Key Patterns
 

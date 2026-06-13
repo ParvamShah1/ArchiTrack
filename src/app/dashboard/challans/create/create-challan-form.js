@@ -40,6 +40,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
   const [advancePaid, setAdvancePaid] = useState(0)
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState('Cash')
+  const [internalNotes, setInternalNotes] = useState('')
 
   // Handle Customer Selection
   async function handleCustomerChange(customerId) {
@@ -78,6 +79,27 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       }
   }
 
+  // Parse "8×4" / "7x2.5" style sizes into square feet. Returns null when the
+  // text has no parseable measurement — the sqft toggle disables in that case.
+  function parseAreaSqft(text) {
+    if (!text) return null
+    const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
+    if (!m) return null
+    const a = parseFloat(m[1])
+    const b = parseFloat(m[2])
+    if (!a || !b) return null
+    return a * b
+  }
+
+  function computeAmount(item) {
+    const qty = item.quantity || 0
+    const rate = item.rate || 0
+    if (item.rate_unit === 'sqft' && item.area) {
+      return qty * rate * item.area
+    }
+    return qty * rate
+  }
+
   // Add item from inventory
   function addInventoryItem(inventoryId) {
     const inventoryItem = inventory.find(i => i.id === inventoryId)
@@ -92,6 +114,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       description,
       quantity: 1,
       rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(inventoryItem.measurement),
       amount: 0,
       maxQuantity: inventoryItem.quantity
     }
@@ -107,6 +131,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       description: '',
       quantity: 1,
       rate: 0,
+      rate_unit: 'piece',
+      area: null,
       amount: 0,
       maxQuantity: null
     }
@@ -120,9 +146,15 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
+        // Custom items: re-derive area from whatever size appears in the description
+        if (field === 'description' && !updated.inventory_id) {
+          updated.area = parseAreaSqft(value)
+          if (!updated.area && updated.rate_unit === 'sqft') updated.rate_unit = 'piece'
+        }
+
         // Auto-calculate amount
-        if (field === 'quantity' || field === 'rate') {
-          updated.amount = (updated.quantity || 0) * (updated.rate || 0)
+        if (['quantity', 'rate', 'rate_unit', 'description'].includes(field)) {
+          updated.amount = computeAmount(updated)
         }
 
         return updated
@@ -178,11 +210,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('advance_paid', advancePaid)
     formData.append('advance_payment_method', advancePaymentMethod)
+    formData.append('notes', internalNotes.trim())
     formData.append('items', JSON.stringify(items.map(item => ({
       inventory_id: item.inventory_id,
       description: item.description,
       quantity: item.quantity,
       rate: item.rate,
+      rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
       amount: item.amount
     }))))
 
@@ -466,14 +500,32 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.rate}
-                        onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
-                      />
+                      <div className="flex gap-1">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.rate}
+                          onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
+                          className="w-full min-w-[72px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
+                        />
+                        {item.area ? (
+                          <select
+                            value={item.rate_unit}
+                            onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
+                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                            title="Rate unit"
+                          >
+                            <option value="piece">/pc</option>
+                            <option value="sqft">/sqft</option>
+                          </select>
+                        ) : null}
+                      </div>
+                      {item.rate_unit === 'sqft' && item.area ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -641,7 +693,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-32">Qty</th>
-                    <th className="px-4 py-3 text-right text-sm font-semibold w-32">Rate</th>
+                    <th className="px-4 py-3 text-right text-sm font-semibold w-44">Rate</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-32">Amount</th>
                     <th className="px-4 py-3 w-16"></th>
                   </tr>
@@ -680,14 +732,32 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         />
                       </td>
                       <td className="px-4 py-3">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.rate}
-                          onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
+                        <div className="flex gap-1 items-center">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.rate}
+                            onChange={(e) => updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
+                            className="w-full min-w-[72px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                          {item.area ? (
+                            <select
+                              value={item.rate_unit}
+                              onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
+                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                              title="Rate unit"
+                            >
+                              <option value="piece">/pc</option>
+                              <option value="sqft">/sqft</option>
+                            </select>
+                          ) : null}
+                        </div>
+                        {item.rate_unit === 'sqft' && item.area ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold">
                         ₹{item.amount.toFixed(2)}
@@ -876,6 +946,23 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           </div>
           </>
         )}
+      </div>
+
+      {/* Internal Notes */}
+      <div className="mb-8">
+        <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+          Notes
+        </label>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
+          For your team&apos;s reference only — never printed on the challan
+        </p>
+        <textarea
+          value={internalNotes}
+          onChange={(e) => setInternalNotes(e.target.value)}
+          rows={3}
+          placeholder="e.g. delivery instructions, pending items, special pricing reason..."
+          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 resize-y"
+        />
       </div>
 
       {/* Submit Button */}

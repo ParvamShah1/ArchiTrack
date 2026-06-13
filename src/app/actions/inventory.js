@@ -37,10 +37,13 @@ export async function getInventory() {
 // Get inventory by company
 export async function getInventoryByCompany(companyId) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('inventory')
     .select('*')
+    .eq('tenant_id', tenantId)
     .eq('company_id', companyId)
     .order('measurement')
 
@@ -55,6 +58,8 @@ export async function getInventoryByCompany(companyId) {
 // Get single inventory item
 export async function getInventoryItem(id) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data, error } = await supabase
     .from('inventory')
@@ -62,6 +67,7 @@ export async function getInventoryItem(id) {
       *,
       company:companies(name)
     `)
+    .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
 
@@ -128,6 +134,7 @@ export async function createInventoryItem(formData) {
     const { error } = await supabase
       .from('inventory')
       .update({ quantity: newQuantity })
+      .eq('tenant_id', tenantId)
       .eq('id', existing.id)
 
     if (error) return { error: error.message }
@@ -149,6 +156,8 @@ export async function updateInventoryItem(id, formData) {
   if (blocked) return blocked
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const inventoryData = {
     product_type: formData.get('product_type'),
@@ -163,6 +172,7 @@ export async function updateInventoryItem(id, formData) {
   const { error } = await supabase
     .from('inventory')
     .update(inventoryData)
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }
@@ -177,10 +187,13 @@ export async function deleteInventoryItem(id) {
   if (blocked) return blocked
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { error } = await supabase
     .from('inventory')
     .delete()
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }
@@ -195,10 +208,13 @@ export async function updateStock(id, quantityChange) {
   if (blocked) return blocked
 
   const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
 
   const { data: item, error: fetchError } = await supabase
     .from('inventory')
     .select('quantity')
+    .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
 
@@ -210,6 +226,7 @@ export async function updateStock(id, quantityChange) {
   const { error: updateError } = await supabase
     .from('inventory')
     .update({ quantity: newQuantity })
+    .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (updateError) return { error: updateError.message }

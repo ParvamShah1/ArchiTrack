@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { searchPanels } from '@/app/actions/code-to-code'
+import { searchPanels, createCodeOrder } from '@/app/actions/code-to-code'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { Search, Plus, Minus, Trash2, Send, ShoppingCart } from 'lucide-react'
 
@@ -80,7 +80,7 @@ export default function OrderSection({ showroomName }) {
     setLockedCreditorName('')
   }
 
-  function handleSendOrder() {
+  async function handleSendOrder() {
     if (cart.length === 0) return
 
     const date = new Date().toLocaleDateString('en-IN')
@@ -98,6 +98,23 @@ export default function OrderSection({ showroomName }) {
 
     const encoded = encodeURIComponent(message)
     window.open(`https://wa.me/?text=${encoded}`, '_blank')
+
+    const result = await createCodeOrder({
+      creditorId: lockedCreditorId,
+      creditorName: lockedCreditorName,
+      items: cart.map(item => ({
+        panel_no: item.panel.panel_no,
+        design_code: item.panel.design_code,
+        quantity: item.quantity
+      }))
+    })
+
+    if (result?.error) {
+      alert(`Order sent, but failed to save to history: ${result.error}`)
+      return
+    }
+
+    clearCart()
   }
 
   const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0)

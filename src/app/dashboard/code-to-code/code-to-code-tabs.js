@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import PanelsSection from './panels-section'
 import OrderSection from './order-section'
-import { Layers, ShoppingCart } from 'lucide-react'
+import OrderHistorySection from './order-history-section'
+import { Layers, ShoppingCart, History } from 'lucide-react'
 
 const TABS = [
   { key: 'panels', label: 'Panels', icon: Layers },
-  { key: 'order', label: 'Order', icon: ShoppingCart }
+  { key: 'order', label: 'Order', icon: ShoppingCart },
+  { key: 'history', label: 'Order History', icon: History }
 ]
 
 export default function CodeToCodeTabs({
@@ -15,6 +17,7 @@ export default function CodeToCodeTabs({
   panelsPage,
   panelQ,
   showroomName,
+  orders,
 }) {
   const [activeTab, setActiveTab] = useState('panels')
 
@@ -52,6 +55,7 @@ export default function CodeToCodeTabs({
         />
       )}
       {activeTab === 'order' && <OrderSection showroomName={showroomName} />}
+      {activeTab === 'history' && <OrderHistorySection orders={orders} />}
     </div>
   )
 }

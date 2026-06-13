@@ -14,7 +14,7 @@ export default async function ProductInventoryPage({ params }) {
 
   if (!productType) notFound()
 
-  const [inventory, companies, config, userRole] = await Promise.all([
+  const [initialInventory, companies, config, userRole] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
@@ -22,9 +22,26 @@ export default async function ProductInventoryPage({ params }) {
   ])
   const isViewer = userRole === 'viewer'
 
+  let inventory = initialInventory
+
+  // Self-heal: if any company for this product type has 0 inventory rows, run
+  // the generator for it. This catches companies that were created when the
+  // tenant's product_config still had empty grades/thicknesses (generator
+  // emitted 0 rows). Subsequent visits auto-fill the grid.
+  const companyIdsWithItems = new Set(
+    inventory.filter(i => i.product_type === productType.name && i.company_id).map(i => i.company_id)
+  )
+  const missingCompanies = companies.filter(c => !companyIdsWithItems.has(c.id))
+  if (missingCompanies.length > 0) {
+    const { generateInventoryForCompany } = await import('@/app/actions/inventory-generator')
+    for (const c of missingCompanies) {
+      await generateInventoryForCompany(c.id, productType.name)
+    }
+    inventory = await getInventory()
+  }
+
   const filteredInventory = inventory.filter(item => item.product_type === productType.name)
 
-  // Group by company
   const byCompany = filteredInventory.reduce((acc, item) => {
     const companyId = item.company_id
     if (!companyId) return acc

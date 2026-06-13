@@ -145,43 +145,10 @@ export async function createTenantAndOnboard(formData) {
     console.error('Error creating product config:', configError)
   }
 
-  // Initialize MDF + Flexi inventory
-  const mdfConfig = { grades: MDF_COLORS, thicknesses: MDF_THICKNESS }
-  const flexiConfig = { grades: FLEXI_TYPES, thicknesses: FLEXI_THICKNESS }
-
-  const combinations = []
-
-  for (const color of mdfConfig.grades) {
-    for (const thickness of mdfConfig.thicknesses) {
-      combinations.push({
-        tenant_id: tenant.id,
-        product_type: 'MDF',
-        company_id: null,
-        grade: color,
-        measurement: null,
-        thickness,
-        quantity: 0,
-      })
-    }
-  }
-
-  for (const type of flexiConfig.grades) {
-    for (const thickness of flexiConfig.thicknesses) {
-      combinations.push({
-        tenant_id: tenant.id,
-        product_type: 'Flexi',
-        company_id: null,
-        grade: type,
-        measurement: null,
-        thickness,
-        quantity: 0,
-      })
-    }
-  }
-
-  if (combinations.length > 0) {
-    await serviceClient.from('inventory').insert(combinations)
-  }
+  // Inventory is no longer pre-seeded. All four product types use companies now,
+  // so rows get generated per-company by `generateInventoryForCompany` when the
+  // user creates their first company for that product type. Pre-creating
+  // null-company rows would just leave invisible orphans on the inventory grid.
 
   await setTenantCookie(tenant.id)
   redirect('/dashboard')
