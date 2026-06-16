@@ -7,19 +7,34 @@ import { getUserRole } from './auth'
 
 const PAGE_SIZE = 50
 
+// Parse "8×4" / "7x2.5" style sizes (in feet) into square feet. Returns null when
+// no measurement is present. Mirrors the challan form's area parser so a rate can
+// be entered per-sqft and converted to a per-piece amount.
+function parseAreaSqft(text) {
+  if (!text) return null
+  const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
+  if (!m) return null
+  const a = parseFloat(m[1])
+  const b = parseFloat(m[2])
+  if (!a || !b) return null
+  return a * b
+}
+
 // Discount is applied per unit. For 'amount' the value is rupees off each unit;
 // for 'percentage' the value is a per-unit percent off the rate (same math as
 // applying it to the line total since percentage is scale-invariant).
-function computeItemAmount(quantity, rate, discountType, discountValue) {
+// When rateUnit is 'sqft', the rate (and discount) are per square foot, and the
+// per-piece amount is scaled by the item's area (derived from its description).
+function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit, description) {
   const q = parseFloat(quantity) || 0
   const r = parseFloat(rate) || 0
   const d = parseFloat(discountValue) || 0
-  if (discountType === 'percentage') {
-    const effRate = Math.max(0, r * (1 - d / 100))
-    return q * effRate
-  }
-  const effRate = Math.max(0, r - d)
-  return q * effRate
+  const effRate = discountType === 'percentage'
+    ? Math.max(0, r * (1 - d / 100))
+    : Math.max(0, r - d)
+  const area = rateUnit === 'sqft' ? parseAreaSqft(description) : null
+  const perUnit = area ? effRate * area : effRate
+  return q * perUnit
 }
 
 export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE } = {}) {
@@ -97,12 +112,14 @@ export async function createQuotation(formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
+      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
         description: item.description,
         quantity: parseFloat(item.quantity) || 0,
         rate: parseFloat(item.rate) || 0,
+        rate_unit: rateUnit,
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
         discount_value: parseFloat(item.discount_value) || 0,
         amount,
@@ -180,13 +197,15 @@ export async function updateQuotation(quotationId, formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value)
+      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
         quotation_id: quotationId,
         description: item.description,
         quantity: parseFloat(item.quantity) || 0,
         rate: parseFloat(item.rate) || 0,
+        rate_unit: rateUnit,
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
         discount_value: parseFloat(item.discount_value) || 0,
         amount,
