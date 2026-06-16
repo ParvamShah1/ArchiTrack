@@ -6,10 +6,9 @@ import { getProductConfig } from '@/app/actions/product-config'
 import { X } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
+import Modal from '@/components/modal'
 
 export default function EditInventoryModal({ item, onClose }) {
-  useEscapeKey(onClose)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [companies, setCompanies] = useState([])
   const [config, setConfig] = useState({ measurements: [], thicknesses: [], grades: [] })
@@ -48,8 +47,7 @@ export default function EditInventoryModal({ item, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-bold text-brand">Edit Inventory Item</h3>
           <button onClick={onClose} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors">
@@ -194,7 +192,6 @@ export default function EditInventoryModal({ item, onClose }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

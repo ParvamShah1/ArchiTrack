@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createCreditorProduct, updateCreditorProduct, deleteCreditorProduct } from '@/app/actions/creditors'
 import { Plus, Edit, Trash2, X } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
+import Modal from '@/components/modal'
 
 export default function CreditorProducts({ creditorId, products }) {
   const router = useRouter()
@@ -13,8 +13,6 @@ export default function CreditorProducts({ creditorId, products }) {
   const [editing, setEditing] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
-
-  useEscapeKey(closeModal, showModal)
 
   function openAdd() {
     setEditing(null)
@@ -113,8 +111,7 @@ export default function CreditorProducts({ creditorId, products }) {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editing ? 'Edit Product' : 'Add Product'}
@@ -171,8 +168,7 @@ export default function CreditorProducts({ creditorId, products }) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

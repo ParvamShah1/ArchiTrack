@@ -29,16 +29,16 @@ export default async function DashboardLayout({ children }) {
   const brandLight = adjustColor(brandColor, 30)
   const brandTextColor = tenant?.brand_text_color === 'black' ? '#131315' : '#FAFAFA'
 
-  const brandStyle = {
-    '--color-brand': brandColor,
-    '--color-brand-dark': brandDark,
-    '--color-brand-light': brandLight,
-    '--color-brand-contrast': brandTextColor,
-  }
+  // Brand vars are set on :root (not just the wrapper div) so portaled
+  // content — e.g. the Modal component, which renders into document.body —
+  // still inherits the tenant brand colors. The <style> tag lives in the
+  // dashboard layout, so it only applies on dashboard routes.
+  const brandVars = `:root{--color-brand:${brandColor};--color-brand-dark:${brandDark};--color-brand-light:${brandLight};--color-brand-contrast:${brandTextColor};}`
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors" style={brandStyle}>
+      <style dangerouslySetInnerHTML={{ __html: brandVars }} />
+      <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors">
         <Sidebar tenantName={tenantName} logoUrl={tenant?.logo_url} role={role} />
 
         <div className="flex-1 min-w-0 flex flex-col">

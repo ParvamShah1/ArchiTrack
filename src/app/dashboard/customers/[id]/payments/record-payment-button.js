@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { recordPayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
+import Modal from '@/components/modal'
 import { todayLocal } from '@/lib/utils'
 
 export default function RecordPaymentButton({ customerId, customerName, totalPending }) {
@@ -53,8 +53,6 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     setAmount('')
   }
 
-  useEscapeKey(handleClose, isOpen)
-
   return (
     <>
       <button
@@ -65,8 +63,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6">
+        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-brand">Record Payment</h2>
               <button
@@ -179,8 +176,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

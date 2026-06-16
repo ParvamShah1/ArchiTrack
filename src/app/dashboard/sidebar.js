@@ -89,8 +89,10 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
   function Brand({ showLabel }) {
     return (
       <div className={`flex items-center gap-2.5 ${showLabel ? 'px-5' : 'px-3 justify-center'} h-16`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain flex-shrink-0" />
+        <span className="flex items-center justify-center flex-shrink-0 w-7 h-7 rounded-md bg-neutral-900 p-1 dark:bg-transparent dark:p-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/architrack-mark.png" alt="" className="w-full h-full object-contain" />
+        </span>
         {showLabel && (
           <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-white">
             ArchiTrack
@@ -105,8 +107,10 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
       {/* Mobile top bar (shown only on small screens) */}
       <div className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between h-14 px-4 bg-white dark:bg-[#0f0f10] border-b border-neutral-200 dark:border-white/5">
         <div className="flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain" />
+          <span className="flex items-center justify-center flex-shrink-0 w-7 h-7 rounded-md bg-neutral-900 p-1 dark:bg-transparent dark:p-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/architrack-mark.png" alt="" className="w-full h-full object-contain" />
+          </span>
           <span className="text-sm font-semibold text-neutral-900 dark:text-white">ArchiTrack</span>
         </div>
         <button
@@ -154,8 +158,10 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
       >
         <div className="flex items-center justify-between h-14 px-4 border-b border-neutral-200 dark:border-white/5">
           <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/architrack-mark.png" alt="" className="w-7 h-7 object-contain" />
+            <span className="flex items-center justify-center flex-shrink-0 w-7 h-7 rounded-md bg-neutral-900 p-1 dark:bg-transparent dark:p-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/architrack-mark.png" alt="" className="w-full h-full object-contain" />
+            </span>
             <span className="text-sm font-semibold text-neutral-900 dark:text-white">ArchiTrack</span>
           </div>
           <button
