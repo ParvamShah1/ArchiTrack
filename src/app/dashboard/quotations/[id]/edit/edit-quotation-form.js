@@ -9,14 +9,27 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
 
 // Per-unit discount: 'amount' = ₹ off each unit, '%' = percent off the rate
-function computeAmount(qty, rate, discType, discValue) {
+// Parse "8×4" / "7x2.5" style sizes (in feet) into square feet, or null if absent.
+function parseAreaSqft(text) {
+  if (!text) return null
+  const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
+  if (!m) return null
+  const a = parseFloat(m[1])
+  const b = parseFloat(m[2])
+  if (!a || !b) return null
+  return a * b
+}
+
+// When rateUnit is 'sqft', the rate is per square foot and gets scaled by area.
+function computeAmount(qty, rate, discType, discValue, rateUnit, area) {
   const q = parseFloat(qty) || 0
   const r = parseFloat(rate) || 0
   const d = parseFloat(discValue) || 0
-  if (discType === 'percentage') {
-    return q * Math.max(0, r * (1 - d / 100))
-  }
-  return q * Math.max(0, r - d)
+  const effRate = discType === 'percentage'
+    ? Math.max(0, r * (1 - d / 100))
+    : Math.max(0, r - d)
+  const perUnit = (rateUnit === 'sqft' && area) ? effRate * area : effRate
+  return q * perUnit
 }
 
 export default function EditQuotationForm({ quotation, inventory, customers, initialSites }) {
@@ -42,6 +55,8 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       description: it.description,
       quantity: Number(it.quantity),
       rate: Number(it.rate),
+      rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
+      area: parseAreaSqft(it.description),
       discount_type: it.discount_type || 'amount',
       discount_value: Number(it.discount_value) || 0,
       amount: Number(it.amount),
@@ -91,6 +106,8 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       description,
       quantity: 1,
       rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(invItem.measurement),
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
@@ -105,6 +122,8 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       description: '',
       quantity: 1,
       rate: 0,
+      rate_unit: 'piece',
+      area: null,
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
@@ -116,8 +135,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const updated = { ...item, [field]: value }
-      if (['quantity', 'rate', 'discount_type', 'discount_value'].includes(field)) {
-        updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value)
+      // Custom items: re-derive area from whatever size appears in the description
+      if (field === 'description' && !updated.inventory_id) {
+        updated.area = parseAreaSqft(value)
+        if (!updated.area && updated.rate_unit === 'sqft') updated.rate_unit = 'piece'
+      }
+      if (['quantity', 'rate', 'discount_type', 'discount_value', 'rate_unit', 'description'].includes(field)) {
+        updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area)
       }
       return updated
     }))
@@ -161,6 +185,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       description: it.description,
       quantity: it.quantity,
       rate: it.rate,
+      rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
       discount_type: it.discount_type,
       discount_value: it.discount_value,
     }))))
@@ -378,12 +403,30 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
-                      <input
-                        type="number" min="0" step="0.01"
-                        value={item.rate}
-                        onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
-                      />
+                      <div className="flex gap-1">
+                        <input
+                          type="number" min="0" step="0.01"
+                          value={item.rate}
+                          onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
+                          className="w-full min-w-[64px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
+                        />
+                        {item.area ? (
+                          <select
+                            value={item.rate_unit}
+                            onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
+                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                            title="Rate unit"
+                          >
+                            <option value="piece">/pc</option>
+                            <option value="sqft">/sqft</option>
+                          </select>
+                        ) : null}
+                      </div>
+                      {item.rate_unit === 'sqft' && item.area ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                   <div>
@@ -428,7 +471,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-24">Qty</th>
-                    <th className="px-4 py-3 text-right text-sm font-semibold w-28">Rate</th>
+                    <th className="px-4 py-3 text-right text-sm font-semibold w-40">Rate</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-40">Discount</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-32">Amount</th>
                     <th className="px-4 py-3 w-16"></th>
@@ -456,12 +499,30 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                         />
                       </td>
                       <td className="px-4 py-3">
-                        <input
-                          type="number" min="0" step="0.01"
-                          value={item.rate}
-                          onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
-                        />
+                        <div className="flex gap-1 items-center">
+                          <input
+                            type="number" min="0" step="0.01"
+                            value={item.rate}
+                            onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
+                            className="w-full min-w-[64px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
+                          />
+                          {item.area ? (
+                            <select
+                              value={item.rate_unit}
+                              onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
+                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                              title="Rate unit"
+                            >
+                              <option value="piece">/pc</option>
+                              <option value="sqft">/sqft</option>
+                            </select>
+                          ) : null}
+                        </div>
+                        {item.rate_unit === 'sqft' && item.area ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1">

@@ -4,10 +4,9 @@ import { updateLaminate } from '@/app/actions/laminates'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
+import Modal from '@/components/modal'
 
 export default function EditLaminateModal({ laminate, siteId, onClose }) {
-  useEscapeKey(onClose)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
 
@@ -28,8 +27,7 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-bold text-brand">Edit Laminate Entry</h3>
           <button
@@ -139,7 +137,6 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createCreditor, updateCreditor, deleteCreditor } from '@/app/actions/creditors'
 import { Plus, Edit, Trash2, X, Phone, ChevronRight, Wallet } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
+import Modal from '@/components/modal'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
@@ -18,8 +18,6 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
   const [editing, setEditing] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
-
-  useEscapeKey(closeModal, showModal)
 
   function openAdd() {
     setEditing(null)
@@ -152,8 +150,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editing ? 'Edit Creditor' : 'Add Creditor'}
@@ -221,8 +218,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

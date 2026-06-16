@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Download, Share2, FileText, X } from 'lucide-react'
+import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
 
 const COLUMNS = [
@@ -201,8 +202,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6">
+        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-1">
               <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">Export Site Details</h3>
               <button
@@ -251,8 +251,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
                 {busy === 'share' ? 'Sharing...' : 'Share'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

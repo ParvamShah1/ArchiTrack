@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPanel, updatePanel, deletePanel } from '@/app/actions/code-to-code'
 import { Plus, Edit, Trash2, X } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
+import Modal from '@/components/modal'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
@@ -16,7 +16,6 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
 
-  useEscapeKey(closeModal, showModal)
 
   function openAddModal() {
     setEditingPanel(null)
@@ -139,8 +138,7 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editingPanel ? 'Edit Panel' : 'Add Panel'}
@@ -216,8 +214,7 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

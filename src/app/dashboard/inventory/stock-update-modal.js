@@ -4,10 +4,9 @@ import { updateStock } from '@/app/actions/inventory'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
+import Modal from '@/components/modal'
 
 export default function StockUpdateModal({ item, onClose }) {
-  useEscapeKey(onClose)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [type, setType] = useState('addition')
   const router = useRouter()
@@ -33,8 +32,7 @@ export default function StockUpdateModal({ item, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-bold text-brand">Update Stock</h3>
           <button
@@ -138,7 +136,6 @@ export default function StockUpdateModal({ item, onClose }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
