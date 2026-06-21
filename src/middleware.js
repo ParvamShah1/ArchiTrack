@@ -1,6 +1,10 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 
+// How long a validated tenant cookie is trusted before the membership is
+// re-checked against the DB. Bounds how long a revoked member keeps access.
+const TENANT_REVALIDATE_TTL = 10 * 60 // 10 minutes
+
 function isExemptRoute(pathname) {
   return pathname.startsWith('/login') ||
     pathname.startsWith('/onboard') ||
@@ -86,6 +90,16 @@ export async function middleware(request) {
   const tenantId = request.cookies.get('x-tenant-id')?.value
 
   if (tenantId) {
+    // Happy path: if we validated THIS tenant for this session within the TTL,
+    // trust the httpOnly cookie and skip the per-request DB round-trip. The
+    // marker is httpOnly, scoped to the validated tenant id, and expires after
+    // TENANT_REVALIDATE_TTL so membership revocations are picked up within that
+    // window. Switching tenants changes the id, so the marker no longer matches.
+    const validatedMarker = request.cookies.get('x-tenant-validated')?.value
+    if (validatedMarker === tenantId) {
+      return response
+    }
+
     // Validate this tenant actually belongs to this user
     const { data: membership } = await supabase
       .from('tenant_members')
@@ -95,12 +109,20 @@ export async function middleware(request) {
       .maybeSingle()
 
     if (membership) {
-      // Valid — proceed
+      // Valid — stamp the short-lived marker so subsequent requests skip the query
+      response.cookies.set('x-tenant-validated', tenantId, {
+        path: '/',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: TENANT_REVALIDATE_TTL,
+      })
       return response
     }
 
     // Invalid cookie (belongs to another user) — clear it and re-resolve
     response.cookies.delete('x-tenant-id')
+    response.cookies.delete('x-tenant-validated')
   }
 
   // No valid tenant cookie — resolve from memberships
@@ -149,6 +171,15 @@ export async function middleware(request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24 * 365,
+    })
+    // Membership was just confirmed here — stamp the marker so the next request
+    // skips the validation query.
+    response.cookies.set('x-tenant-validated', tenantIdValue, {
+      path: '/',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: TENANT_REVALIDATE_TTL,
     })
     return response
   }
