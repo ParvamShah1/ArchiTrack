@@ -102,7 +102,7 @@ export async function createCustomer(formData) {
     email: formData.get('email') || null,
   }
 
-  const { data, error } = await supabase
+  const { data: customer, error } = await supabase
     .from('customers')
     .insert([customerData])
     .select()
@@ -112,8 +112,67 @@ export async function createCustomer(formData) {
     return { error: error.message }
   }
 
+  // Optional opening balance — a previous debt or advance carried forward.
+  // "debit" → the customer already owes us, recorded as a challan (raises billed).
+  // "credit" → the customer has an advance, recorded as a payment (raises paid).
+  const obType = formData.get('opening_balance_type')
+  const obAmount = parseFloat(formData.get('opening_balance_amount')) || 0
+  const obDate = formData.get('opening_balance_date') || new Date().toISOString().split('T')[0]
+
+  if ((obType === 'debit' || obType === 'credit') && obAmount > 0) {
+    const obError = await recordOpeningBalance(supabase, tenantId, customer, obType, obAmount, obDate)
+    if (obError) {
+      return { error: `Customer created, but opening balance failed: ${obError}` }
+    }
+    revalidatePath(`/dashboard/customers/${customer.id}/payments`)
+  }
+
   revalidatePath('/dashboard/customers')
   redirect('/dashboard/customers')
+}
+
+// Writes a customer's carried-forward opening balance as either a challan (debit)
+// or a payment (credit). Returns an error string on failure, or null on success.
+async function recordOpeningBalance(supabase, tenantId, customer, type, amount, date) {
+  if (type === 'credit') {
+    const { error } = await supabase
+      .from('payments')
+      .insert([{
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        amount: amount,
+        payment_date: date,
+        payment_method: 'Other',
+        notes: 'Opening balance (advance)',
+      }])
+    return error ? error.message : null
+  }
+
+  // Debit: create an opening-balance challan (no items) so the amount shows as billed.
+  const { data: challanNumber, error: numError } = await supabase
+    .rpc('next_challan_number', { p_tenant_id: tenantId })
+
+  if (numError) {
+    return numError.message
+  }
+
+  const { error } = await supabase
+    .from('challans')
+    .insert([{
+      tenant_id: tenantId,
+      challan_number: challanNumber,
+      customer_name: customer.name,
+      customer_id: customer.id,
+      phone: customer.phone,
+      date: date,
+      subtotal: amount,
+      total_amount: amount,
+      is_walkin: false,
+      advance_paid: 0,
+      notes: 'Opening balance (previous debt)',
+    }])
+
+  return error ? error.message : null
 }
 
 // Update customer

@@ -1,8 +1,11 @@
 import { createCustomer } from '@/app/actions/customers'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
+import OpeningBalanceFields from './opening-balance-fields'
 
 export default function NewCustomerPage() {
+  const todayStr = new Date().toISOString().split('T')[0]
+
   return (
     <div>
       {/* Header */}
@@ -66,6 +69,9 @@ export default function NewCustomerPage() {
               placeholder="customer@example.com"
             />
           </div>
+
+          {/* Opening Balance */}
+          <OpeningBalanceFields todayStr={todayStr} />
 
           {/* Actions */}
           <div className="flex gap-3 pt-4">
