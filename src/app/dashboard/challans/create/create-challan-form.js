@@ -29,9 +29,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   const [phone, setPhone] = useState('')
   const [additionalPhone, setAdditionalPhone] = useState('')
+  const [salesperson, setSalesperson] = useState('')
 
   const [date, setDate] = useState(todayLocal)
   const [items, setItems] = useState([])
+  // id of a just-added custom item whose description input should grab focus
+  const [focusItemId, setFocusItemId] = useState(null)
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
 
@@ -50,6 +53,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     setSites([])
     setSelectedSiteId('')
     setSiteAddress('')
+    setSalesperson('')
 
     if (customerId) {
         const customer = customers.find(c => c.id === customerId)
@@ -74,8 +78,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       const site = sites.find(s => s.id === siteId)
       if (site) {
           setSiteAddress(`${site.flat_number}, ${site.address}`)
+          setSalesperson(site.salesperson || '')
       } else {
           setSiteAddress('')
+          setSalesperson('')
       }
   }
 
@@ -138,6 +144,18 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     }
 
     setItems([...items, newItem])
+    setFocusItemId(newItem.id)
+  }
+
+  // Focus + scroll the freshly-added custom row into view. Guarded by
+  // offsetParent so only the currently-visible input (mobile card OR desktop
+  // table — both render the same id) claims focus.
+  function focusNewItem(el, itemId) {
+    if (el && itemId === focusItemId && el.offsetParent !== null) {
+      el.focus()
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      setFocusItemId(null)
+    }
   }
 
   // Update item
@@ -201,6 +219,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('site_address', siteAddress)
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
+    formData.append('salesperson', salesperson)
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
@@ -371,6 +390,20 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             />
         </div>
 
+        {/* Salesperson (auto-filled from site, editable) */}
+        <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <input
+                type="text"
+                value={salesperson}
+                onChange={(e) => setSalesperson(e.target.value)}
+                placeholder="Auto-filled from site or type manually"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+        </div>
+
         {!isWalkin && (
           <>
             {/* Phone Number (read-only for existing) */}
@@ -474,6 +507,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                       </div>
                     ) : (
                       <input
+                        ref={(el) => focusNewItem(el, item.id)}
                         type="text"
                         value={item.description}
                         onChange={(e) => updateItem(item.id, 'description', e.target.value)}
@@ -545,6 +579,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </div>
                 </div>
               ))}
+
+              {/* Bottom add button — keeps "Add" reachable right under the last
+                  row on mobile so you don't scroll back up after each item */}
+              <button
+                type="button"
+                onClick={addCustomItem}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+              >
+                <Plus size={20} />
+                Add Custom Item
+              </button>
             </div>
 
             {/* Mobile Summary Section */}
@@ -606,22 +651,6 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     step="0.01"
                     value={transportCharges}
                     onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center text-sm gap-4">
-                <span className="text-neutral-600 dark:text-neutral-400">Labour</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={labourCharges}
-                    onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
                     className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
@@ -711,6 +740,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           </div>
                         ) : (
                           <input
+                            ref={(el) => focusNewItem(el, item.id)}
                             type="text"
                             value={item.description}
                             onChange={(e) => updateItem(item.id, 'description', e.target.value)}
