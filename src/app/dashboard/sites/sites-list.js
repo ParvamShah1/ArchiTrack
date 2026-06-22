@@ -3,7 +3,7 @@
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
-import { MapPin, Calendar, ArrowUpDown, X } from 'lucide-react'
+import { MapPin, Calendar, ArrowUpDown, X, User } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 export default function SitesList({ customerId }) {
@@ -236,6 +236,13 @@ export default function SitesList({ customerId }) {
             <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4 line-clamp-2">
               {site.address}
             </p>
+
+            {site.salesperson && (
+              <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 mb-2">
+                <User size={14} />
+                <span className="truncate">{site.salesperson}</span>
+              </div>
+            )}
 
             <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <Calendar size={14} />
