@@ -14,11 +14,15 @@ export async function logout() {
   redirect('/login')
 }
 
-// Cached per-request — deduplicates multiple getUser() calls in the same render
+// Cached per-request — deduplicates multiple getUser() calls in the same render.
+// Verifies the JWT locally via getClaims() (asymmetric ES256 keys) instead of a
+// network round-trip to the Auth server. Middleware runs on every protected route
+// and refreshes the token, so claims read here are already fresh.
 export const getUser = cache(async () => {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
+  const { data } = await supabase.auth.getClaims()
+  const claims = data?.claims
+  return claims?.sub ? { id: claims.sub, email: claims.email } : null
 })
 
 // True when the current user is a 'viewer' — viewers can create new records
@@ -29,23 +33,12 @@ export async function isViewer() {
   return role === 'viewer'
 }
 
-// Cached per-request
+// Cached per-request. Derives from getDashboardContext (also cached) so the
+// role + tenant membership is fetched in a single tenant_members query per
+// request instead of getUserRole and getDashboardContext each issuing their own.
 export const getUserRole = cache(async () => {
-  const supabase = await createClient()
-  const user = await getUser()
-  if (!user) return null
-
-  const tenantId = await getTenantId()
-  if (!tenantId) return null
-
-  const { data } = await supabase
-    .from('tenant_members')
-    .select('role')
-    .eq('tenant_id', tenantId)
-    .eq('user_id', user.id)
-    .single()
-
-  return data?.role || null
+  const ctx = await getDashboardContext()
+  return ctx?.role || null
 })
 
 // Cached per-request
