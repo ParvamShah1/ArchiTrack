@@ -557,6 +557,11 @@ function ChallanTemplate({ challan, tenant }) {
           </div>
           <div className="text-right">
             <p className="font-semibold">For {businessName}</p>
+            {/* Space for the receiver to sign, with a line + label below */}
+            <div className="mt-12 inline-block text-center">
+              <div className="border-t border-black dark:border-neutral-400 w-40"></div>
+              <p className="mt-1 text-[9px]">Receiver Signature</p>
+            </div>
           </div>
         </div>
         )}
