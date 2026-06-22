@@ -87,6 +87,7 @@ export async function createSite(customerId, formData) {
     customer_id: customerId,
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
+    salesperson: formData.get('salesperson')?.trim() || null,
   }
 
   const { data, error } = await supabase
@@ -116,6 +117,7 @@ export async function updateSite(id, formData) {
   const siteData = {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
+    salesperson: formData.get('salesperson')?.trim() || null,
   }
 
   const { error } = await supabase

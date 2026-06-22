@@ -59,6 +59,11 @@ export default async function SiteDetailsPage({ params }) {
             <p className="text-sm text-neutral-600 dark:text-neutral-400">Customer</p>
             <p className="font-semibold text-neutral-900 dark:text-neutral-100">{site.customer.name}</p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">{site.customer.phone}</p>
+            {site.salesperson && (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+                Salesperson: <span className="font-medium text-neutral-900 dark:text-neutral-100">{site.salesperson}</span>
+              </p>
+            )}
           </div>
         </div>
       </div>

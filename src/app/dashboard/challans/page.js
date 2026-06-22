@@ -8,9 +8,10 @@ import ChallanList from './challan-list'
 export default async function ChallansPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
+  const search = resolvedSearchParams?.q || ''
 
   const [challansResult, userRole, tenant] = await Promise.all([
-    getChallansPage({ page }),
+    getChallansPage({ page, search }),
     getUserRole(),
     getTenant(),
   ])
@@ -49,7 +50,7 @@ export default async function ChallansPage({ searchParams }) {
       </div>
 
       {/* Challans List */}
-      {count === 0 ? (
+      {count === 0 && !search ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
           <FileText size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
           <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-4">
@@ -71,6 +72,7 @@ export default async function ChallansPage({ searchParams }) {
           totalCount={count}
           pageSize={pageSize}
           trackSignedChallans={trackSignedChallans}
+          hasSearch={!!search}
         />
       )}
     </div>

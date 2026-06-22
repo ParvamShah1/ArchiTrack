@@ -31,7 +31,7 @@ const CHALLANS_PAGE_SIZE = 50
 
 // Paginated list view — selects only the columns the list needs and fetches
 // just the item count rather than every challan_item row.
-export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE } = {}) {
+export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE, search = '' } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -39,13 +39,25 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE 
   const from = (safePage - 1) * pageSize
   const to = from + pageSize - 1
 
-  const { data, count, error } = await supabase
+  let query = supabase
     .from('challans')
     .select(
-      'id, challan_number, customer_name, customer_id, date, total_amount, is_walkin, signed_copy_received, created_at, challan_items(count)',
+      'id, challan_number, customer_name, salesperson, customer_id, date, total_amount, is_walkin, signed_copy_received, created_at, challan_items(count)',
       { count: 'estimated' }
     )
     .eq('tenant_id', tenantId)
+
+  if (search) {
+    // Strip PostgREST OR/ilike meta chars to keep the query safe
+    const cleaned = search.replace(/[%_,()]/g, '').trim()
+    if (cleaned) {
+      query = query.or(
+        `challan_number.ilike.%${cleaned}%,customer_name.ilike.%${cleaned}%,salesperson.ilike.%${cleaned}%`
+      )
+    }
+  }
+
+  const { data, count, error } = await query
     .order('created_at', { ascending: false })
     .range(from, to)
 
@@ -155,6 +167,7 @@ export async function createChallan(formData) {
         site_address: formData.get('site_address'),
         phone: formData.get('phone'),
         additional_phone: formData.get('additional_phone'),
+        salesperson: formData.get('salesperson')?.trim() || null,
         date: formData.get('date'),
         subtotal: subtotal,
         cgst_percentage: cgstPercentage,
@@ -398,6 +411,7 @@ export async function updateChallan(challanId, formData) {
         site_address: formData.get('site_address'),
         phone: formData.get('phone'),
         additional_phone: formData.get('additional_phone'),
+        salesperson: formData.get('salesperson')?.trim() || null,
         date: formData.get('date'),
         subtotal,
         cgst_percentage: cgstPercentage,
