@@ -6,8 +6,9 @@ import { Eye, Edit, Trash2, CheckCircle2, Clock } from 'lucide-react'
 import { deleteChallan, setSignedCopyReceived } from '@/app/actions/challans'
 import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
+import SearchInput from '@/app/components/search-input'
 
-export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize, trackSignedChallans }) {
+export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize, trackSignedChallans, hasSearch }) {
   const canEdit = userRole !== 'viewer'
   const canDelete = userRole === 'owner'
   const router = useRouter()
@@ -37,8 +38,11 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
     }
   }
 
+  const colSpan = trackSignedChallans ? 7 : 6
+
   return (
     <div className="space-y-4">
+    <SearchInput placeholder="Search by challan no., customer, or salesperson..." />
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full">
@@ -56,7 +60,14 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {challans.map((challan) => (
+            {challans.length === 0 ? (
+              <tr>
+                <td colSpan={colSpan} className="px-6 py-12 text-center text-neutral-500 dark:text-neutral-400">
+                  {hasSearch ? 'No challans match your search' : 'No challans yet'}
+                </td>
+              </tr>
+            ) : (
+            challans.map((challan) => (
               <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
                 <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}</td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -132,7 +143,7 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
                   </div>
                 </td>
               </tr>
-            ))}
+            )))}
           </tbody>
         </table>
       </div>
