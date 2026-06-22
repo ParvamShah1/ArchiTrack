@@ -396,6 +396,13 @@ function ChallanTemplate({ challan, tenant }) {
               </span>
             </div>
           )}
+
+          {challan.salesperson && (
+            <div className="mt-1">
+              <span className="font-normal">Salesperson:</span>{' '}
+              <span className="font-bold">{challan.salesperson}</span>
+            </div>
+          )}
         </div>
 
         {/* Items Table — flex-1 + height:100% makes the table stretch to fill the

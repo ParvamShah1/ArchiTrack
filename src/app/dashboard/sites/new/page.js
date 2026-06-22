@@ -73,6 +73,21 @@ export default async function NewSitePage({ searchParams }) {
             />
           </div>
 
+          {/* Salesperson */}
+          <div>
+            <label htmlFor="salesperson" className="block text-sm font-medium mb-2">
+              Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <input
+              type="text"
+              id="salesperson"
+              name="salesperson"
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              placeholder="Name of the salesperson for this site"
+            />
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site. Leave blank to skip.</p>
+          </div>
+
           {/* Actions */}
           <div className="flex gap-3 pt-4">
             <button
