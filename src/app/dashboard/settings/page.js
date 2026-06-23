@@ -8,6 +8,7 @@ import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
+import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
 
 export default async function SettingsPage() {
@@ -41,6 +42,11 @@ export default async function SettingsPage() {
       {/* Receipt Header Toggles */}
       <div className="mt-8">
         <ReceiptHeaderToggles tenant={tenant} />
+      </div>
+
+      {/* Document Notes */}
+      <div className="mt-8">
+        <ReceiptNotes tenant={tenant} />
       </div>
 
       {/* Optional Features */}

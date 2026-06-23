@@ -331,6 +331,13 @@ function ChallanTemplate({ challan, tenant }) {
     ? tenant?.show_header_on_walkin_receipt !== false
     : tenant?.show_header_on_challan !== false
 
+  // Custom per-tenant note printed at the bottom; each doc type has its own toggle.
+  const notesEnabled = challan.is_walkin
+    ? tenant?.show_notes_on_walkin_receipt !== false
+    : tenant?.show_notes_on_challan !== false
+  const receiptNotes = tenant?.receipt_notes?.trim()
+  const showNotes = notesEnabled && receiptNotes
+
 
   return (
     <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
@@ -554,6 +561,11 @@ function ChallanTemplate({ challan, tenant }) {
               Bill will be made on confirmation of this<br />
               memo and approval of goods.
             </p>
+            {showNotes && (
+              <p className="text-left text-[9px] text-neutral-700 dark:text-neutral-300 mt-1 whitespace-pre-line leading-snug">
+                {receiptNotes}
+              </p>
+            )}
           </div>
           <div className="text-right">
             <p className="font-semibold">For {businessName}</p>
@@ -566,10 +578,11 @@ function ChallanTemplate({ challan, tenant }) {
         </div>
         )}
 
-        {/* Watermark — small attribution at the very bottom */}
-        <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
-          This invoice is generated from architrack.store
-        </p>
+        {showNotes && !showHeader && (
+          <p className="text-left text-[9px] text-neutral-700 dark:text-neutral-300 mt-3 whitespace-pre-line leading-snug">
+            {receiptNotes}
+          </p>
+        )}
       </div>
     </div>
   )

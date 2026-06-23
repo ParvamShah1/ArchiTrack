@@ -358,10 +358,6 @@ function PurchaseTemplate({ purchase, tenant }) {
             <p className="font-semibold">For {businessName}</p>
           </div>
         </div>
-
-        <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
-          This receipt is generated from architrack.store
-        </p>
       </div>
     </div>
   )

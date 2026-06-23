@@ -118,6 +118,53 @@ export async function updateReceiptDisplaySettings(flags) {
   return { success: true }
 }
 
+export async function updateReceiptNotes(payload) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change receipt settings' }
+  }
+
+  const update = {}
+  if (typeof payload.receipt_notes === 'string') {
+    update.receipt_notes = payload.receipt_notes.trim() || null
+  }
+  if (typeof payload.show_notes_on_challan === 'boolean') {
+    update.show_notes_on_challan = payload.show_notes_on_challan
+  }
+  if (typeof payload.show_notes_on_walkin_receipt === 'boolean') {
+    update.show_notes_on_walkin_receipt = payload.show_notes_on_walkin_receipt
+  }
+  if (typeof payload.show_notes_on_quotation === 'boolean') {
+    update.show_notes_on_quotation = payload.show_notes_on_quotation
+  }
+  if (Object.keys(update).length === 0) return { error: 'Nothing to update' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update(update)
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  revalidatePath('/dashboard/quotations', 'layout')
+  return { success: true }
+}
+
 export async function updateSignedChallanTracking(enabled) {
   const supabase = await createClient()
   const tenantId = await getTenantId()

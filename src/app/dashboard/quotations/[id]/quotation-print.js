@@ -171,6 +171,10 @@ function QuotationTemplate({ quotation, tenant }) {
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
   const showHeader = tenant?.show_header_on_quotation !== false
 
+  // Custom per-tenant note printed at the bottom (separate from the per-quotation note).
+  const receiptNotes = tenant?.receipt_notes?.trim()
+  const showNotes = tenant?.show_notes_on_quotation !== false && receiptNotes
+
   return (
     <div className="print-quotation bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
@@ -360,9 +364,11 @@ function QuotationTemplate({ quotation, tenant }) {
         </div>
         )}
 
-        <p className="text-center text-[7px] text-neutral-500 dark:text-neutral-500 mt-2 tracking-wide">
-          This quotation is generated from architrack.store
-        </p>
+        {showNotes && (
+          <p className="text-left text-[9px] text-neutral-700 dark:text-neutral-300 mt-3 whitespace-pre-line leading-snug">
+            {receiptNotes}
+          </p>
+        )}
       </div>
     </div>
   )
