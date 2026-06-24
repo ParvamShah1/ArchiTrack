@@ -338,6 +338,9 @@ function ChallanTemplate({ challan, tenant }) {
   const receiptNotes = tenant?.receipt_notes?.trim()
   const showNotes = notesEnabled && receiptNotes
 
+  // Only show the discount column when at least one item actually has a discount.
+  const hasAnyDiscount = (challan.challan_items || []).some(it => Number(it.discount_value) > 0)
+
 
   return (
     <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
@@ -391,7 +394,11 @@ function ChallanTemplate({ challan, tenant }) {
           {challan.site_address && (
             <div className="mt-1">
               <span className="font-normal">Site:</span>{' '}
-              <span className="font-bold">{challan.site_address}</span>
+              <span className="font-bold">
+                {challan.site_address_in_hindi && challan.site_address_hi
+                  ? challan.site_address_hi
+                  : challan.site_address}
+              </span>
             </div>
           )}
 
@@ -420,22 +427,35 @@ function ChallanTemplate({ challan, tenant }) {
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-left font-bold">Description</th>
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center w-[15mm] font-bold">Qty</th>
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[22mm] font-bold">Rate</th>
+              {hasAnyDiscount && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[18mm] font-bold">Disc.</th>
+              )}
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[25mm] font-bold">Amount</th>
             </tr>
           </thead>
           <tbody>
-            {challan.challan_items.map((item) => (
+            {challan.challan_items.map((item) => {
+              const discLabel = Number(item.discount_value) > 0
+                ? (item.discount_type === 'percentage'
+                    ? `${Number(item.discount_value).toFixed(2)}%`
+                    : `₹${Number(item.discount_value).toFixed(2)}`)
+                : ''
+              return (
               <tr key={item.id}>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.rate ? `₹${item.rate.toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : ''}
                 </td>
+                {hasAnyDiscount && (
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discLabel}</td>
+                )}
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.amount ? `₹${item.amount.toFixed(2)}` : ''}
                 </td>
               </tr>
-            ))}
+              )
+            })}
             {/* Spacer — single row that stretches to consume any unused space
                 inside the table. Cells are kept content-less (line-height 0)
                 so the row collapses to 0px when items already fill the page. */}
@@ -443,11 +463,14 @@ function ChallanTemplate({ challan, tenant }) {
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              {hasAnyDiscount && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
             </tr>
             {/* Subtotal */}
             <tr>
-              <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
+              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
                 Subtotal
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
@@ -457,7 +480,7 @@ function ChallanTemplate({ challan, tenant }) {
             {/* Transport / Labour appear BEFORE GST when flag is on so the tax base reads correctly */}
             {challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -467,7 +490,7 @@ function ChallanTemplate({ challan, tenant }) {
             )}
             {challan.tax_includes_charges && challan.labour_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -478,7 +501,7 @@ function ChallanTemplate({ challan, tenant }) {
             {/* CGST */}
             {challan.cgst_percentage > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   CGST ({challan.cgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -489,7 +512,7 @@ function ChallanTemplate({ challan, tenant }) {
             {/* SGST */}
             {challan.sgst_percentage > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   SGST ({challan.sgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -500,7 +523,7 @@ function ChallanTemplate({ challan, tenant }) {
             {/* Transport / Labour appear AFTER GST when flag is off (default) */}
             {!challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -510,7 +533,7 @@ function ChallanTemplate({ challan, tenant }) {
             )}
             {!challan.tax_includes_charges && challan.labour_charges > 0 && (
               <tr>
-                <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -520,7 +543,7 @@ function ChallanTemplate({ challan, tenant }) {
             )}
             {/* Total */}
             <tr className="font-bold">
-              <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 Total
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
@@ -530,7 +553,7 @@ function ChallanTemplate({ challan, tenant }) {
             {Number(challan.advance_paid) > 0 && (
               <>
                 <tr>
-                  <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                     Paid{challan.advance_payment_method ? ` (${challan.advance_payment_method})` : ''}
                   </td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -538,7 +561,7 @@ function ChallanTemplate({ challan, tenant }) {
                   </td>
                 </tr>
                 <tr className="font-bold">
-                  <td colSpan="3" className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+                  <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                     Pending
                   </td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">

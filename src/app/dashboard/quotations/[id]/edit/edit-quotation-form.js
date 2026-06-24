@@ -463,6 +463,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                   </div>
                 </div>
               ))}
+
+              {/* Bottom add button — keeps "Add" reachable right under the last
+                  row on mobile so you don't scroll back up after each item */}
+              <button
+                type="button"
+                onClick={addCustomItem}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+              >
+                <Plus size={20} />
+                Add Custom Item
+              </button>
             </div>
 
             <div className="hidden md:block border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">

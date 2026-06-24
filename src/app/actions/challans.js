@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
+import { transliterateToHindi } from '@/lib/transliterate'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -155,6 +156,11 @@ export async function createChallan(formData) {
     const customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
 
+    // Optional: show the site address transliterated to Hindi on the printed challan.
+    const siteAddress = formData.get('site_address')
+    const siteAddressInHindi = formData.get('site_address_in_hindi') === 'true'
+    const siteAddressHi = siteAddressInHindi ? await transliterateToHindi(siteAddress) : null
+
     // Create challan
     const { data: challan, error: challanError } = await supabase
       .from('challans')
@@ -164,7 +170,9 @@ export async function createChallan(formData) {
         customer_name: formData.get('customer_name'),
         customer_id: customerId,
         site_id: formData.get('site_id') || null,
-        site_address: formData.get('site_address'),
+        site_address: siteAddress,
+        site_address_hi: siteAddressHi,
+        site_address_in_hindi: siteAddressInHindi,
         phone: formData.get('phone'),
         additional_phone: formData.get('additional_phone'),
         salesperson: formData.get('salesperson')?.trim() || null,
@@ -227,6 +235,8 @@ export async function createChallan(formData) {
         quantity: item.quantity,
         rate: item.rate,
         rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
+        discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
+        discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,
         inventory_id: item.inventory_id || null,
       })))
@@ -401,6 +411,19 @@ export async function updateChallan(challanId, formData) {
       newLinkedPaymentId = payment.id
     }
 
+    // Optional: show the site address transliterated to Hindi on the printed challan.
+    // Re-convert only when newly enabled or the address changed; otherwise keep the stored Hindi.
+    const siteAddress = formData.get('site_address')
+    const siteAddressInHindi = formData.get('site_address_in_hindi') === 'true'
+    let siteAddressHi = null
+    if (siteAddressInHindi) {
+      const addressChanged = (existingChallan.site_address || '') !== (siteAddress || '')
+      const needsConversion = addressChanged || !existingChallan.site_address_hi || !existingChallan.site_address_in_hindi
+      siteAddressHi = needsConversion
+        ? await transliterateToHindi(siteAddress)
+        : existingChallan.site_address_hi
+    }
+
     // 4. Update challan record
     const { error: updateError } = await supabase
       .from('challans')
@@ -408,7 +431,9 @@ export async function updateChallan(challanId, formData) {
         customer_name: formData.get('customer_name'),
         customer_id: customerId,
         site_id: formData.get('site_id') || null,
-        site_address: formData.get('site_address'),
+        site_address: siteAddress,
+        site_address_hi: siteAddressHi,
+        site_address_in_hindi: siteAddressInHindi,
         phone: formData.get('phone'),
         additional_phone: formData.get('additional_phone'),
         salesperson: formData.get('salesperson')?.trim() || null,
@@ -445,6 +470,8 @@ export async function updateChallan(challanId, formData) {
         quantity: item.quantity,
         rate: item.rate,
         rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
+        discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
+        discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,
         inventory_id: item.inventory_id || null,
       })))

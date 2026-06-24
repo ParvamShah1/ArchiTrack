@@ -26,6 +26,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [sites, setSites] = useState([])
   const [selectedSiteId, setSelectedSiteId] = useState('')
   const [siteAddress, setSiteAddress] = useState('')
+  const [siteAddressInHindi, setSiteAddressInHindi] = useState(false)
 
   const [phone, setPhone] = useState('')
   const [additionalPhone, setAdditionalPhone] = useState('')
@@ -97,13 +98,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     return a * b
   }
 
+  // Per-unit discount: 'amount' = ₹ off each unit, 'percentage' = % off the rate.
+  // When rate_unit is 'sqft', the effective rate is per square foot and scaled by area.
   function computeAmount(item) {
-    const qty = item.quantity || 0
-    const rate = item.rate || 0
-    if (item.rate_unit === 'sqft' && item.area) {
-      return qty * rate * item.area
-    }
-    return qty * rate
+    const qty = parseFloat(item.quantity) || 0
+    const rate = parseFloat(item.rate) || 0
+    const d = parseFloat(item.discount_value) || 0
+    const effRate = item.discount_type === 'percentage'
+      ? Math.max(0, rate * (1 - d / 100))
+      : Math.max(0, rate - d)
+    const perUnit = (item.rate_unit === 'sqft' && item.area) ? effRate * item.area : effRate
+    return qty * perUnit
   }
 
   // Add item from inventory
@@ -122,6 +127,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       rate: 0,
       rate_unit: 'piece',
       area: parseAreaSqft(inventoryItem.measurement),
+      discount_type: 'amount',
+      discount_value: 0,
       amount: 0,
       maxQuantity: inventoryItem.quantity
     }
@@ -139,6 +146,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       rate: 0,
       rate_unit: 'piece',
       area: null,
+      discount_type: 'amount',
+      discount_value: 0,
       amount: 0,
       maxQuantity: null
     }
@@ -171,7 +180,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         }
 
         // Auto-calculate amount
-        if (['quantity', 'rate', 'rate_unit', 'description'].includes(field)) {
+        if (['quantity', 'rate', 'rate_unit', 'description', 'discount_type', 'discount_value'].includes(field)) {
           updated.amount = computeAmount(updated)
         }
 
@@ -217,6 +226,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('customer_id', isWalkin ? '' : selectedCustomerId)
     formData.append('site_id', isWalkin ? '' : selectedSiteId)
     formData.append('site_address', siteAddress)
+    formData.append('site_address_in_hindi', siteAddressInHindi ? 'true' : 'false')
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
     formData.append('salesperson', salesperson)
@@ -236,6 +246,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       quantity: item.quantity,
       rate: item.rate,
       rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
+      discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
+      discount_value: item.discount_value,
       amount: item.amount
     }))))
 
@@ -388,6 +400,15 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 placeholder={isWalkin ? 'Enter address (optional)' : 'Auto-filled from site or type manually'}
                 className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <label className="mt-2 flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400 cursor-pointer">
+                <input
+                    type="checkbox"
+                    checked={siteAddressInHindi}
+                    onChange={(e) => setSiteAddressInHindi(e.target.checked)}
+                    className="h-4 w-4 rounded border-neutral-300 dark:border-neutral-600 text-blue-600 focus:ring-blue-500"
+                />
+                Show site address in Hindi on the challan
+            </label>
         </div>
 
         {/* Salesperson (auto-filled from site, editable) */}
@@ -563,6 +584,29 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     </div>
                   </div>
 
+                  {/* Discount */}
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Discount</label>
+                    <div className="flex gap-2">
+                      <select
+                        value={item.discount_type}
+                        onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
+                        className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-sm"
+                      >
+                        <option value="amount">₹</option>
+                        <option value="percentage">%</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.discount_value}
+                        onChange={(e) => updateItem(item.id, 'discount_value', e.target.value)}
+                        className="flex-1 px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
+                      />
+                    </div>
+                  </div>
+
                   {/* Amount & Action */}
                   <div className="flex justify-between items-center pt-3 border-t border-neutral-200 dark:border-neutral-800">
                     <div>
@@ -723,6 +767,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-32">Qty</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-44">Rate</th>
+                    <th className="px-4 py-3 text-center text-sm font-semibold w-40">Discount</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-32">Amount</th>
                     <th className="px-4 py-3 w-16"></th>
                   </tr>
@@ -789,6 +834,28 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           </p>
                         ) : null}
                       </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1">
+                          <select
+                            value={item.discount_type}
+                            onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
+                            className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-sm"
+                            title="Discount type"
+                          >
+                            <option value="amount">₹</option>
+                            <option value="percentage">%</option>
+                          </select>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.discount_value}
+                            onChange={(e) => updateItem(item.id, 'discount_value', e.target.value)}
+                            className="w-full px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="0"
+                          />
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-right font-semibold">
                         ₹{item.amount.toFixed(2)}
                       </td>
@@ -806,7 +873,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
               </tbody>
               <tfoot className="bg-neutral-50 dark:bg-neutral-900">
                 <tr className="border-t border-neutral-200 dark:border-neutral-800">
-                  <td colSpan="5" className="px-4 py-2">
+                  <td colSpan="6" className="px-4 py-2">
                     <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
                       <input
                         type="checkbox"
@@ -819,7 +886,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan="3" className="px-4 py-2 text-right text-sm">
+                  <td colSpan="4" className="px-4 py-2 text-right text-sm">
                     Subtotal
                   </td>
                   <td className="px-4 py-2 text-right font-semibold">
@@ -828,7 +895,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr>
-                  <td colSpan="2" className="px-4 py-2">
+                  <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
                       <input
@@ -851,7 +918,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr>
-                  <td colSpan="2" className="px-4 py-2">
+                  <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
                       <input
@@ -874,7 +941,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr>
-                  <td colSpan="2" className="px-4 py-2">
+                  <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <label className="text-sm text-neutral-600 dark:text-neutral-400">Transport</label>
                       <input
@@ -897,7 +964,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr>
-                  <td colSpan="2" className="px-4 py-2">
+                  <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <label className="text-sm text-neutral-600 dark:text-neutral-400">Labour</label>
                       <input
@@ -920,7 +987,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr className="border-t-2 border-neutral-300 dark:border-neutral-700">
-                  <td colSpan="3" className="px-4 py-4 text-right font-semibold text-lg">
+                  <td colSpan="4" className="px-4 py-4 text-right font-semibold text-lg">
                     Total
                   </td>
                   <td className="px-4 py-4 text-right font-bold text-xl">
@@ -929,7 +996,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td></td>
                 </tr>
                 <tr className="border-t border-neutral-200 dark:border-neutral-800">
-                  <td colSpan="2" className="px-4 py-2">
+                  <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <label className="text-sm text-neutral-600 dark:text-neutral-400">Advance Paid</label>
                       <select
@@ -964,7 +1031,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 </tr>
                 {advancePaid > 0 && (
                   <tr>
-                    <td colSpan="3" className="px-4 py-2 text-right text-sm">Pending</td>
+                    <td colSpan="4" className="px-4 py-2 text-right text-sm">Pending</td>
                     <td className={`px-4 py-2 text-right font-semibold tabular-nums ${total - advancePaid > 0.001 ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400'}`}>
                       ₹{Math.max(0, total - advancePaid).toFixed(2)}
                     </td>
