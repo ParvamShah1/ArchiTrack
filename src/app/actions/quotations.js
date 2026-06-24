@@ -292,20 +292,19 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     .rpc('next_challan_number', { p_tenant_id: tenantId })
   if (nErr) return { error: nErr.message }
 
-  // Build challan items — use effective per-unit rate so qty * rate = post-discount amount.
-  const challanItems = quotation.quotation_items.map((it) => {
-    const q = Number(it.quantity) || 0
-    const amount = Number(it.amount) || 0
-    const effectiveRate = q > 0 ? amount / q : 0
-    return {
-      tenant_id: tenantId,
-      description: it.description,
-      quantity: q,
-      rate: effectiveRate,
-      amount,
-      inventory_id: it.inventory_id || null,
-    }
-  })
+  // Build challan items — carry the original rate + discount across so the challan
+  // shows the discount as-is (not a pre-discounted effective rate). amount stays post-discount.
+  const challanItems = quotation.quotation_items.map((it) => ({
+    tenant_id: tenantId,
+    description: it.description,
+    quantity: Number(it.quantity) || 0,
+    rate: Number(it.rate) || 0,
+    rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
+    discount_type: it.discount_type === 'percentage' ? 'percentage' : 'amount',
+    discount_value: Number(it.discount_value) || 0,
+    amount: Number(it.amount) || 0,
+    inventory_id: it.inventory_id || null,
+  }))
 
   const { data: challan, error: cErr } = await supabase
     .from('challans')
