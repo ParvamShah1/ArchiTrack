@@ -341,6 +341,15 @@ function ChallanTemplate({ challan, tenant }) {
   // Only show the discount column when at least one item actually has a discount.
   const hasAnyDiscount = (challan.challan_items || []).some(it => Number(it.discount_value) > 0)
 
+  // Round-off: stored total_amount is rounded to the nearest rupee; derive the
+  // adjustment from the exact components so we can show a "Round Off" line.
+  const rawTotal = (Number(challan.subtotal) || 0)
+    + (Number(challan.transport_charges) || 0)
+    + (Number(challan.labour_charges) || 0)
+    + (Number(challan.cgst_amount) || 0)
+    + (Number(challan.sgst_amount) || 0)
+  const roundOff = (Number(challan.total_amount) || 0) - rawTotal
+
 
   return (
     <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
@@ -538,6 +547,17 @@ function ChallanTemplate({ challan, tenant }) {
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{(challan.labour_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {/* Round Off — nearest-rupee adjustment on the grand total */}
+            {Math.abs(roundOff) >= 0.01 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Round Off
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}
                 </td>
               </tr>
             )}

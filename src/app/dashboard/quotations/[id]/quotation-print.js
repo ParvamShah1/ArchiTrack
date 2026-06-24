@@ -169,6 +169,15 @@ function QuotationTemplate({ quotation, tenant }) {
 
   const items = quotation.quotation_items || []
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
+
+  // Round-off: stored total_amount is rounded to the nearest rupee; derive the
+  // adjustment from the exact components so we can show a "Round Off" line.
+  const rawTotal = (Number(quotation.subtotal) || 0)
+    + (Number(quotation.transport_charges) || 0)
+    + (Number(quotation.labour_charges) || 0)
+    + (Number(quotation.cgst_amount) || 0)
+    + (Number(quotation.sgst_amount) || 0)
+  const roundOff = (Number(quotation.total_amount) || 0) - rawTotal
   const showHeader = tenant?.show_header_on_quotation !== false
 
   // Custom per-tenant note printed at the bottom (separate from the per-quotation note).
@@ -331,6 +340,14 @@ function QuotationTemplate({ quotation, tenant }) {
                 <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.labour_charges || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {Math.abs(roundOff) >= 0.01 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Round Off</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}
                 </td>
               </tr>
             )}

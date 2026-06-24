@@ -145,8 +145,10 @@ export async function createChallan(formData) {
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
 
-    // Total is the same either way: items + charges + taxes
-    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    // Total is the same either way: items + charges + taxes.
+    // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
+    // the print derives the round-off adjustment from these stored components.
+    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
 
     // Advance payment at challan creation
     const advancePaid = parseFloat(formData.get('advance_paid')) || 0
@@ -374,7 +376,8 @@ export async function updateChallan(challanId, formData) {
       : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
-    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact).
+    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
 
     // 3a. Advance payment handling
     const advancePaid = parseFloat(formData.get('advance_paid')) || 0

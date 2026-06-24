@@ -143,7 +143,10 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
   const cgstAmount = (taxBase * cgstPercentage) / 100
   const sgstAmount = (taxBase * sgstPercentage) / 100
-  const total = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  // Grand total is rounded to the nearest rupee; roundOff is the shown adjustment.
+  const rawTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  const total = Math.round(rawTotal)
+  const roundOff = total - rawTotal
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -703,6 +706,13 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                     <td className="px-4 py-2 text-right tabular-nums">₹{labourCharges.toFixed(2)}</td>
                     <td></td>
                   </tr>
+                  {Math.abs(roundOff) >= 0.01 && (
+                    <tr>
+                      <td colSpan="4" className="px-4 py-2 text-right text-sm">Round Off</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</td>
+                      <td></td>
+                    </tr>
+                  )}
                   <tr className="border-t-2 border-neutral-300 dark:border-neutral-700">
                     <td colSpan="4" className="px-4 py-4 text-right font-semibold text-lg">Total</td>
                     <td className="px-4 py-4 text-right font-bold text-xl tabular-nums">₹{total.toFixed(2)}</td>
@@ -783,6 +793,12 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                   />
                 </div>
               </div>
+              {Math.abs(roundOff) >= 0.01 && (
+                <div className="flex justify-between items-center text-sm gap-4">
+                  <span className="text-neutral-600 dark:text-neutral-400">Round Off</span>
+                  <span className="tabular-nums">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between items-center pt-3 border-t border-neutral-300 dark:border-neutral-700 font-bold text-lg">
                 <span>Total</span>
                 <span className="tabular-nums">₹{total.toFixed(2)}</span>

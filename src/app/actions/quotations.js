@@ -131,7 +131,9 @@ export async function createQuotation(formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
-    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
+    // the print derives the round-off adjustment from these stored components.
+    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
 
     const { data: quotation, error: qErr } = await supabase
       .from('quotations')
@@ -217,7 +219,9 @@ export async function updateQuotation(quotationId, formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
-    const totalAmount = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
+    // the print derives the round-off adjustment from these stored components.
+    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
 
     const { error: uErr } = await supabase
       .from('quotations')
