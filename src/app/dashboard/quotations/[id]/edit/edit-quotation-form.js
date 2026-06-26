@@ -345,7 +345,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </div>
       </div>
 
-      <div className="flex gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
           <SearchableSelect
@@ -362,7 +362,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
           <button
             type="button"
             onClick={addCustomItem}
-            className="flex items-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
           >
             <Plus size={20} />
             Add Custom Item
