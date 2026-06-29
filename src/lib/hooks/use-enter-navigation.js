@@ -8,8 +8,14 @@ import { useCallback } from 'react'
 export function useEnterNavigation() {
   return useCallback((e) => {
     if (e.key !== 'Enter') return
-    if (e.target.tagName === 'TEXTAREA') return // allow Enter in textareas
     if (e.target.tagName === 'BUTTON') return // allow Enter on buttons
+    if (e.target.tagName === 'TEXTAREA') {
+      // Shift+Enter always inserts a newline. Plain Enter inserts a newline too,
+      // EXCEPT for textareas that opt into navigation (data-enter-nav) — e.g. the
+      // item description fields, which should jump to the next field on Enter and
+      // only add a line on Shift+Enter. Other textareas (Notes) keep Enter = newline.
+      if (e.shiftKey || !e.target.hasAttribute('data-enter-nav')) return
+    }
 
     const form = e.target.closest('form')
     if (!form) return

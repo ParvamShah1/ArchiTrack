@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createChallan } from '@/app/actions/challans'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import { todayLocal } from '@/lib/utils'
+import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
@@ -530,13 +530,15 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         </div>
                       </div>
                     ) : (
-                      <input
+                      <textarea
                         ref={(el) => focusNewItem(el, item.id)}
-                        type="text"
+                        rows={1}
+                        data-enter-nav
                         value={item.description}
                         onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                        onInput={autoGrowTextarea}
                         placeholder="Enter description"
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
+                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                         required
                       />
                     )}
@@ -794,13 +796,15 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                             </div>
                           </div>
                         ) : (
-                          <input
+                          <textarea
                             ref={(el) => focusNewItem(el, item.id)}
-                            type="text"
+                            rows={1}
+                            data-enter-nav
                             value={item.description}
                             onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                            onInput={autoGrowTextarea}
                             placeholder="Enter description"
-                            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden"
                             required
                           />
                         )}

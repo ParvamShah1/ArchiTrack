@@ -61,6 +61,18 @@ async function renderChallanCanvasForShare(html2canvas) {
   }
 }
 
+// Stamp "P.T.O." (Please Turn Over) at the bottom-right of the current PDF page.
+// Used on every page except the last when a challan spills across multiple pages.
+function stampPTO(pdf) {
+  const pageW = pdf.internal.pageSize.getWidth()
+  const pageH = pdf.internal.pageSize.getHeight()
+  pdf.setFont(undefined, 'bold')
+  pdf.setFontSize(8)
+  pdf.setTextColor(0, 0, 0)
+  pdf.text('P.T.O.', pageW - 6, pageH - 3, { align: 'right' })
+  pdf.setFont(undefined, 'normal')
+}
+
 function buildSharePDF(jsPDF, canvas) {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' })
   const naturalImgWidth = 132
@@ -81,6 +93,7 @@ function buildSharePDF(jsPDF, canvas) {
 export default function ChallanPrint({ challan, tenant }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
+  const [isPrinting, setIsPrinting] = useState(false)
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -89,9 +102,11 @@ export default function ChallanPrint({ challan, tenant }) {
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  async function generatePDF() {
+  // Build the paginated A5 PDF — shared by Download and Print so both produce
+  // identical output (including the "P.T.O." marks on multi-page challans).
+  async function buildChallanPDF() {
     const original = document.querySelector('.print-challan')
-    if (!original) return
+    if (!original) return null
 
     // Hidden off-screen clone — visible challan never changes.
     const clone = original.cloneNode(true)
@@ -193,36 +208,47 @@ export default function ChallanPrint({ challan, tenant }) {
           pdf.addImage(pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, thisSliceMm)
 
           sourceYPx += thisSlicePx
+
+          // More content after this slice ⇒ this isn't the last page ⇒ "P.T.O."
+          if (sourceYPx < canvas.height) stampPTO(pdf)
+
           isFirst = false
         }
       }
 
-      // Use a hyphen-based filename — Chrome's filename canonicalisation seems
-      // to strip after underscores ("Challan_007" → "Challan"), so hyphens are
-      // safer. Also append the document number for uniqueness across challans.
-      const num = challan.challan_number || 'invoice'
-      const filename = `Challan-${num}.pdf`
-
-      // Hijack document.title for the duration of the click — some Chrome
-      // versions pull the suggested filename from document.title for PDF blobs.
-      const originalTitle = document.title
-      document.title = `Challan-${num}`
-
-      try {
-        const blob = pdf.output('blob')
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = filename
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        setTimeout(() => URL.revokeObjectURL(url), 5_000)
-      } finally {
-        setTimeout(() => { document.title = originalTitle }, 2_000)
-      }
+      return pdf
     } finally {
       if (clone.parentNode) clone.parentNode.removeChild(clone)
+    }
+  }
+
+  async function generatePDF() {
+    const pdf = await buildChallanPDF()
+    if (!pdf) return
+
+    // Use a hyphen-based filename — Chrome's filename canonicalisation seems
+    // to strip after underscores ("Challan_007" → "Challan"), so hyphens are
+    // safer. Also append the document number for uniqueness across challans.
+    const num = challan.challan_number || 'invoice'
+    const filename = `Challan-${num}.pdf`
+
+    // Hijack document.title for the duration of the click — some Chrome
+    // versions pull the suggested filename from document.title for PDF blobs.
+    const originalTitle = document.title
+    document.title = `Challan-${num}`
+
+    try {
+      const blob = pdf.output('blob')
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 5_000)
+    } finally {
+      setTimeout(() => { document.title = originalTitle }, 2_000)
     }
   }
 
@@ -276,8 +302,43 @@ export default function ChallanPrint({ challan, tenant }) {
     }
   }
 
-  function handlePrint() {
-    window.print()
+  async function handlePrint() {
+    setIsPrinting(true)
+    try {
+      // Print the same generated PDF as Download, so the printout has identical
+      // A5 pagination and the "P.T.O." marks on multi-page challans. (The
+      // browser's native window.print() can't reliably mark non-last pages.)
+      const pdf = await buildChallanPDF()
+      if (!pdf) { window.print(); return }
+
+      const blob = pdf.output('blob')
+      const url = URL.createObjectURL(blob)
+      const iframe = document.createElement('iframe')
+      Object.assign(iframe.style, {
+        position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0',
+      })
+      iframe.src = url
+      document.body.appendChild(iframe)
+
+      await new Promise((resolve) => { iframe.onload = resolve })
+      // Let the embedded PDF viewer initialise before invoking print.
+      setTimeout(() => {
+        try {
+          iframe.contentWindow.focus()
+          iframe.contentWindow.print()
+        } catch {
+          window.open(url, '_blank') // fallback: open PDF for manual print
+        }
+      }, 400)
+
+      // Clean up well after the print dialog has had time to open.
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe)
+        URL.revokeObjectURL(url)
+      }, 60_000)
+    } finally {
+      setIsPrinting(false)
+    }
   }
 
   return (
@@ -294,10 +355,11 @@ export default function ChallanPrint({ challan, tenant }) {
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+            disabled={isPrinting}
+            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Printer size={20} />
-            Print
+            {isPrinting ? 'Preparing...' : 'Print'}
           </button>
           {isMobile && (
             <button
@@ -451,7 +513,7 @@ function ChallanTemplate({ challan, tenant }) {
                 : ''
               return (
               <tr key={item.id}>
-                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {item.rate ? `₹${item.rate.toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : ''}

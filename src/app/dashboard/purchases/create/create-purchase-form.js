@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPurchase } from '@/app/actions/purchases'
 import { getCreditorProducts } from '@/app/actions/creditors'
-import { todayLocal } from '@/lib/utils'
+import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { Plus, Trash2, Package } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
@@ -257,12 +257,14 @@ export default function CreatePurchaseForm({ creditors }) {
                 <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
-                    <input
-                      type="text"
+                    <textarea
+                      rows={1}
+                      data-enter-nav
                       value={item.description}
                       onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                      onInput={autoGrowTextarea}
                       placeholder="Product name"
-                      className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
+                      className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                       required
                     />
                   </div>
@@ -324,12 +326,14 @@ export default function CreatePurchaseForm({ creditors }) {
                   {items.map(item => (
                     <tr key={item.id}>
                       <td className="px-4 py-3">
-                        <input
-                          type="text"
+                        <textarea
+                          rows={1}
+                          data-enter-nav
                           value={item.description}
                           onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                          onInput={autoGrowTextarea}
                           placeholder="Product name"
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                           required
                         />
                       </td>

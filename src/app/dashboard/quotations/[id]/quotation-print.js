@@ -260,7 +260,7 @@ function QuotationTemplate({ quotation, tenant }) {
                 : ''
               return (
                 <tr key={item.id}>
-                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5">{item.description}</td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                     {item.rate ? `₹${Number(item.rate).toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : ''}

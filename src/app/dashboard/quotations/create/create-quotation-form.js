@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createQuotation } from '@/app/actions/quotations'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import { todayLocal } from '@/lib/utils'
+import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
@@ -400,12 +400,14 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                     {item.inventory_id ? (
                       <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</div>
                     ) : (
-                      <input
-                        type="text"
+                      <textarea
+                        rows={1}
+                        data-enter-nav
                         value={item.description}
                         onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                        onInput={autoGrowTextarea}
                         placeholder="Enter description"
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
+                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                         required
                       />
                     )}
@@ -527,12 +529,14 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                             )}
                           </div>
                         ) : (
-                          <input
-                            type="text"
+                          <textarea
+                            rows={1}
+                            data-enter-nav
                             value={item.description}
                             onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                            onInput={autoGrowTextarea}
                             placeholder="Enter description"
-                            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                             required
                           />
                         )}

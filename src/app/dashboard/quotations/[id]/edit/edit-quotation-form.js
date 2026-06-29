@@ -7,6 +7,7 @@ import { getSitesByCustomer } from '@/app/actions/sites'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import { autoGrowTextarea } from '@/lib/utils'
 
 // Per-unit discount: 'amount' = ₹ off each unit, '%' = percent off the rate
 // Parse "8×4" / "7x2.5" style sizes (in feet) into square feet, or null if absent.
@@ -385,11 +386,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
-                    <input
-                      type="text"
+                    <textarea
+                      rows={1}
+                      data-enter-nav
                       value={item.description}
                       onChange={(e) => updateItem(item.id, 'description', e.target.value)}
-                      className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
+                      onInput={autoGrowTextarea}
+                      className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                       required
                     />
                   </div>
@@ -495,11 +498,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                   {items.map(item => (
                     <tr key={item.id}>
                       <td className="px-4 py-3">
-                        <input
-                          type="text"
+                        <textarea
+                          rows={1}
+                          data-enter-nav
                           value={item.description}
                           onChange={(e) => updateItem(item.id, 'description', e.target.value)}
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                          onInput={autoGrowTextarea}
+                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                           required
                         />
                       </td>

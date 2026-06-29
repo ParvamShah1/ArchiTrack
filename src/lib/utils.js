@@ -34,3 +34,13 @@ export function formatPhone(phone) {
 export function todayLocal() {
   return istToday()
 }
+
+// Auto-resize a <textarea> to fit its content. Wire to onInput (and call once
+// after mount for pre-filled values). Used by single-line-looking item
+// description fields that grow when the user adds lines via Shift+Enter.
+export function autoGrowTextarea(el) {
+  const node = el?.currentTarget || el?.target || el
+  if (!node) return
+  node.style.height = 'auto'
+  node.style.height = `${node.scrollHeight}px`
+}
