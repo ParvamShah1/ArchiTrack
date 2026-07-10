@@ -62,13 +62,13 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           Back to Customers
         </Link>
 
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">{customer.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{customer.name}</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Payment tracking and history</p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
             <DownloadLedgerButton
               customer={customer}
               challans={challans}
@@ -89,7 +89,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
 
       {/* Account Summary with Filters */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
           <h2 className="text-xl font-bold text-brand">Account Summary</h2>
           <PaymentFilters customerId={id} sites={sites} />
         </div>

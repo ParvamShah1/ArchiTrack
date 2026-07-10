@@ -77,7 +77,7 @@ export default function OrderHistorySection({ orders }) {
               <button
                 onClick={() => handleDelete(order)}
                 disabled={deletingId === order.id}
-                className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
                 title="Delete order"
               >
                 <Trash2 size={16} />

@@ -24,23 +24,23 @@ export default async function ChallansPage({ searchParams }) {
     <div>
       {/* Header */}
       <div className="mb-8">
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">Delivery Challans</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Delivery Challans</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Create and manage delivery challans</p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-2 sm:gap-3">
             <Link
               href="/dashboard/challans/create?walkin=true"
-              className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
             >
               <Plus size={20} />
               Walk-in Receipt
             </Link>
             <Link
               href="/dashboard/challans/create"
-              className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors whitespace-nowrap"
             >
               <Plus size={20} />
               New Challan

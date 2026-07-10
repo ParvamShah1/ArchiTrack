@@ -93,7 +93,7 @@ export default function ProductTypesEditor({ productTypes }) {
             <span className="font-medium text-neutral-900 dark:text-neutral-100">{type.name}</span>
             <button
               onClick={() => handleDelete(type)}
-              className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+              className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
               title={`Delete ${type.name}`}
             >
               <Trash2 size={16} />

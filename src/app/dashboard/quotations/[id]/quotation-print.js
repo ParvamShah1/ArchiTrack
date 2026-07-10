@@ -155,7 +155,9 @@ export default function QuotationPrint({ quotation, tenant }) {
         </div>
       </div>
 
-      <QuotationTemplate quotation={quotation} tenant={tenant} />
+      <div className="overflow-x-auto print:overflow-visible">
+        <QuotationTemplate quotation={quotation} tenant={tenant} />
+      </div>
     </div>
   )
 }
@@ -185,8 +187,8 @@ function QuotationTemplate({ quotation, tenant }) {
   const showNotes = tenant?.show_notes_on_quotation !== false && receiptNotes
 
   return (
-    <div className="print-quotation bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
-      <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
+    <div className="print-quotation w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+      <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         {showHeader && (
         <div className="text-center mb-4">

@@ -68,16 +68,16 @@ export default function LaminateTable({ siteId, laminates }) {
                   <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes || '—'}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
+                  <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setEditingLaminate(laminate)}
-                      className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                     >
                       <Edit size={16} />
                     </button>
                     <button
                       onClick={() => handleDelete(laminate.id)}
-                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                      className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
                     </button>

@@ -312,7 +312,10 @@ export default function ChallanPrint({ challan, tenant }) {
         </div>
       </div>
 
-      <ChallanTemplate challan={challan} tenant={tenant} />
+      {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
+      <div className="overflow-x-auto print:overflow-visible">
+        <ChallanTemplate challan={challan} tenant={tenant} />
+      </div>
     </div>
   )
 }
@@ -352,8 +355,8 @@ function ChallanTemplate({ challan, tenant }) {
 
 
   return (
-    <div className="print-challan bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
-      <div className="max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
+    <div className="print-challan w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+      <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         {showHeader && (
         <div className="text-center mb-4">

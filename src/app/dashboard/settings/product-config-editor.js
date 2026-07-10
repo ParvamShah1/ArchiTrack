@@ -136,7 +136,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
             <button
               onClick={() => handleRemove(value)}
               disabled={removing === value}
-              className="text-neutral-400 dark:text-neutral-500 hover:text-red-500 transition-colors disabled:opacity-50"
+              className="p-1.5 -m-1 text-neutral-400 dark:text-neutral-500 hover:text-red-500 transition-colors disabled:opacity-50"
               title={`Remove ${value}`}
             >
               <X size={14} />
@@ -156,12 +156,12 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
             value={newValue}
             onChange={(e) => setNewValue(e.target.value)}
             placeholder={placeholder}
-            className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
+            className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
           />
           <button
             type="submit"
             disabled={loading || !newValue.trim()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 text-sm font-medium bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
           >
             <Plus size={14} />
             Add

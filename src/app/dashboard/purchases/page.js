@@ -26,7 +26,7 @@ export default async function PurchasesPage({ searchParams }) {
         </div>
         <Link
           href="/dashboard/purchases/create"
-          className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
         >
           <Plus size={18} />
           Record Purchase
@@ -42,7 +42,55 @@ export default async function PurchasesPage({ searchParams }) {
       ) : (
         <>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile: stacked cards */}
+            <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+              {purchasesPage.data.map(p => (
+                <div key={p.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
+                        {p.purchase_number || '—'}
+                      </p>
+                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}</p>
+                      <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(p.date)}</p>
+                    </div>
+                    <div className="flex-shrink-0 text-right">
+                      <p className="font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">Subtotal ₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Link
+                      href={`/dashboard/purchases/${p.id}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                    >
+                      <Eye size={15} />
+                      View
+                    </Link>
+                    {canEdit && (
+                      <Link
+                        href={`/dashboard/purchases/${p.id}/edit`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      >
+                        <Edit size={15} />
+                        Edit
+                      </Link>
+                    )}
+                    {canDelete && (
+                      <DeletePurchaseButton
+                        purchaseId={p.id}
+                        purchaseNumber={p.purchase_number}
+                        creditorName={p.creditor?.name}
+                        date={formatDate(p.date)}
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
                   <tr>

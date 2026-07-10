@@ -204,8 +204,8 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 md:p-8">
-      <div className="flex items-center gap-3 mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
         <button
           type="button"
           onClick={() => setIsWalkin(false)}
@@ -420,7 +420,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           <select
                             value={item.rate_unit}
                             onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
-                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base md:text-xs bg-white dark:bg-neutral-900"
                             title="Rate unit"
                           >
                             <option value="piece">/pc</option>
@@ -441,7 +441,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                       <select
                         value={item.discount_type}
                         onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
-                        className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 text-sm"
+                        className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 text-base md:text-sm"
                       >
                         <option value="amount">₹</option>
                         <option value="percentage">%</option>
@@ -529,7 +529,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                             <select
                               value={item.rate_unit}
                               onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
-                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base md:text-xs bg-white dark:bg-neutral-900"
                               title="Rate unit"
                             >
                               <option value="piece">/pc</option>
@@ -548,7 +548,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           <select
                             value={item.discount_type}
                             onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
-                            className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 text-sm"
+                            className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 text-base md:text-sm"
                           >
                             <option value="amount">₹</option>
                             <option value="percentage">%</option>
@@ -601,7 +601,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           type="number" min="0" step="0.01"
                           value={cgstPercentage}
                           onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                         />
                       </div>
                     </td>
@@ -617,7 +617,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           type="number" min="0" step="0.01"
                           value={sgstPercentage}
                           onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                         />
                       </div>
                     </td>
@@ -633,7 +633,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           type="number" min="0" step="0.01"
                           value={transportCharges}
                           onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
+                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
                         />
                       </div>
                     </td>
@@ -649,7 +649,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           type="number" min="0" step="0.01"
                           value={labourCharges}
                           onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
-                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
+                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
                         />
                       </div>
                     </td>
@@ -671,6 +671,89 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                   </tr>
                 </tfoot>
               </table>
+            </div>
+
+            {/* Mobile summary — mirrors the desktop tfoot, which is hidden below md */}
+            <div className="md:hidden mt-4 bg-neutral-50 dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+              <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={taxIncludesCharges}
+                  onChange={(e) => setTaxIncludesCharges(e.target.checked)}
+                  className="mt-0.5 accent-brand"
+                />
+                <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + charges)</span></span>
+              </label>
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
+                <span className="font-semibold tabular-nums">₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={cgstPercentage}
+                    onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                  />
+                </div>
+                <span className="tabular-nums">₹{cgstAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={sgstPercentage}
+                    onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                  />
+                </div>
+                <span className="tabular-nums">₹{sgstAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={transportCharges}
+                    onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <span className="text-neutral-600 dark:text-neutral-400">Labour</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={labourCharges}
+                    onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                  />
+                </div>
+              </div>
+              {Math.abs(roundOff) >= 0.01 && (
+                <div className="flex justify-between items-center text-sm gap-4">
+                  <span className="text-neutral-600 dark:text-neutral-400">Round Off</span>
+                  <span className="tabular-nums">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-center pt-3 border-t border-neutral-300 dark:border-neutral-700 font-bold text-lg">
+                <span>Total</span>
+                <span className="tabular-nums">₹{total.toFixed(2)}</span>
+              </div>
             </div>
           </>
         )}

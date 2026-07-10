@@ -59,7 +59,13 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: '#131315',
+  // viewport-fit=cover makes env(safe-area-inset-*) report real values on
+  // notched phones — required for the safe-area padding on sticky bars.
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FAFAFA' },
+    { media: '(prefers-color-scheme: dark)', color: '#131315' },
+  ],
 };
 
 export default function RootLayout({ children }) {

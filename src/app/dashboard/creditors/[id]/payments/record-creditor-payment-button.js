@@ -54,18 +54,18 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+        className="w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
       >
         Record Payment
       </button>
 
       {isOpen && (
-        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
+        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-brand">Record Payment</h2>
               <button
                 onClick={handleClose}
-                className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
+                className="p-2 -m-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
               >
                 <X size={24} />
               </button>

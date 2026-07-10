@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, disabled }) {
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed after:absolute after:-inset-3 after:content-[''] ${
         checked ? 'bg-brand' : 'bg-neutral-300 dark:bg-neutral-700'
       }`}
     >
@@ -99,7 +99,7 @@ export default function ReceiptNotes({ tenant }) {
         disabled={saving}
         rows={4}
         placeholder="e.g. Goods once sold will not be taken back. Thank you for your business!"
-        className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-4 py-3 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:opacity-50"
+        className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-4 py-3 text-base sm:text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:opacity-50"
       />
 
       <div className="mt-2 divide-y divide-neutral-200 dark:divide-neutral-800">

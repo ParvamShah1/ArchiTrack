@@ -6,8 +6,11 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Package, FileText, FileSpreadsheet, Users, Building2,
   Code2, Settings, ChevronsLeft, ChevronsRight,
-  Menu, X, Wallet, ShoppingBag
+  Menu, X, Wallet, ShoppingBag, LogOut
 } from 'lucide-react'
+import ThemeToggle from '@/components/theme-toggle'
+import TenantSwitcher from './tenant-switcher'
+import { logout } from '@/app/actions/auth'
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, ownerOnly: true },
@@ -24,7 +27,7 @@ const LINKS = [
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId }) {
   const visibleLinks = LINKS.filter(l => !l.ownerOnly || role === 'owner')
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
@@ -105,21 +108,24 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
   return (
     <>
       {/* Mobile top bar (shown only on small screens) */}
-      <div className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between h-14 px-4 bg-white dark:bg-[#0f0f10] border-b border-neutral-200 dark:border-white/5">
-        <div className="flex items-center gap-2">
+      <div className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between h-14 px-4 pt-[env(safe-area-inset-top)] box-content bg-white dark:bg-[#0f0f10] border-b border-neutral-200 dark:border-white/5">
+        <div className="flex items-center gap-2 min-w-0">
           <span className="flex items-center justify-center flex-shrink-0 w-7 h-7 rounded-md bg-neutral-900 p-1 dark:bg-transparent dark:p-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/architrack-mark.png" alt="" className="w-full h-full object-contain" />
           </span>
-          <span className="text-sm font-semibold text-neutral-900 dark:text-white">ArchiTrack</span>
+          <span className="text-sm font-semibold text-neutral-900 dark:text-white truncate">ArchiTrack</span>
         </div>
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10 transition-colors"
-          aria-label="Open menu"
-        >
-          <Menu size={20} />
-        </button>
+        <div className="flex items-center gap-1">
+          <ThemeToggle className="!w-11 !h-11 !border-0 !bg-transparent" />
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="inline-flex items-center justify-center w-11 h-11 rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10 transition-colors"
+            aria-label="Open menu"
+          >
+            <Menu size={22} />
+          </button>
+        </div>
       </div>
 
       {/* Desktop sidebar */}
@@ -156,7 +162,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between h-14 px-4 border-b border-neutral-200 dark:border-white/5">
+        <div className="flex items-center justify-between h-14 px-4 pt-[env(safe-area-inset-top)] box-content border-b border-neutral-200 dark:border-white/5">
           <div className="flex items-center gap-2">
             <span className="flex items-center justify-center flex-shrink-0 w-7 h-7 rounded-md bg-neutral-900 p-1 dark:bg-transparent dark:p-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -174,6 +180,23 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role }) {
         </div>
         <div className="flex-1 overflow-y-auto py-3">
           <NavList showLabels={true} />
+        </div>
+        {/* Drawer footer: account + actions (desktop shows these in the top header) */}
+        <div className="border-t border-neutral-200 dark:border-white/5 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3">
+          {userEmail && (
+            <div className="min-w-0">
+              <p className="text-sm text-neutral-900 dark:text-white truncate">{userEmail}</p>
+              {role && <p className="text-[10px] uppercase tracking-wider text-neutral-500 font-medium">{role}</p>}
+            </div>
+          )}
+          {userTenants.length > 1 && (
+            <TenantSwitcher tenants={userTenants} currentTenantId={currentTenantId} dropUp fullWidth />
+          )}
+          <form action={logout}>
+            <button className="w-full flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-neutral-200 rounded-lg transition-colors">
+              <LogOut size={16} /> Logout
+            </button>
+          </form>
         </div>
       </aside>
     </>

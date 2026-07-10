@@ -90,7 +90,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
         <select
           value={currentSite}
           onChange={(e) => handleSiteChange(e.target.value)}
-          className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+          className="w-full sm:w-auto px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
         >
           <option value="">All Sites</option>
           {sites.map((site) => (
@@ -101,7 +101,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
         </select>
       )}
       {filters.map((filter) => (
-        <div key={filter.value} className="flex items-center gap-2">
+        <div key={filter.value} className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => handleFilterChange(filter.value)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -117,7 +117,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
             <select
               value={selectedYear}
               onChange={(e) => handleYearChange(e.target.value)}
-              className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+              className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
             >
               {years.map((year) => (
                 <option key={year} value={year}>
@@ -128,12 +128,12 @@ export default function PaymentFilters({ customerId, sites = [] }) {
           )}
           
           {filter.value === 'custom' && currentFilter === 'custom' && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+                className="flex-1 min-w-[130px] sm:flex-none px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
                 placeholder="Start Date"
               />
               <span className="text-neutral-600 dark:text-neutral-400">to</span>
@@ -141,7 +141,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
+                className="flex-1 min-w-[130px] sm:flex-none px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
                 placeholder="End Date"
               />
               <button

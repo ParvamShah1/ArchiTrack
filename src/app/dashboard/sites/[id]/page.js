@@ -29,13 +29,13 @@ export default async function SiteDetailsPage({ params }) {
           Back to Sites
         </Link>
         
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">{site.flat_number}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{site.flat_number}</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">{site.address}</p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <ShareSitePdfButton site={site} tenant={tenant} />
             <Link
               href={`/dashboard/sites/${id}/edit`}

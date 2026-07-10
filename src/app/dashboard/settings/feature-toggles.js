@@ -13,7 +13,7 @@ function Toggle({ checked, onChange, disabled }) {
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed after:absolute after:-inset-3 after:content-[''] ${
         checked ? 'bg-brand' : 'bg-neutral-300 dark:bg-neutral-700'
       }`}
     >

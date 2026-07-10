@@ -402,7 +402,7 @@ export default function CreatePurchaseForm({ creditors }) {
                           step="0.01"
                           value={cgstPercentage}
                           onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                           placeholder="0"
                         />
                       </div>
@@ -421,7 +421,7 @@ export default function CreatePurchaseForm({ creditors }) {
                           step="0.01"
                           value={sgstPercentage}
                           onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                           placeholder="0"
                         />
                       </div>
@@ -440,7 +440,7 @@ export default function CreatePurchaseForm({ creditors }) {
                           step="0.01"
                           value={transportCharges}
                           onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
+                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
                           placeholder="0.00"
                         />
                       </div>
@@ -482,7 +482,7 @@ export default function CreatePurchaseForm({ creditors }) {
                     step="0.01"
                     value={cgstPercentage}
                     onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                     placeholder="0"
                   />
                 </div>
@@ -497,7 +497,7 @@ export default function CreatePurchaseForm({ creditors }) {
                     step="0.01"
                     value={sgstPercentage}
                     onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
                     placeholder="0"
                   />
                 </div>
@@ -513,7 +513,7 @@ export default function CreatePurchaseForm({ creditors }) {
                     step="0.01"
                     value={transportCharges}
                     onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
                     placeholder="0.00"
                   />
                 </div>

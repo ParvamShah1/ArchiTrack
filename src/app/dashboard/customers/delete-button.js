@@ -25,7 +25,7 @@ export default function DeleteCustomerButton({ id, name }) {
     <button
       onClick={handleDelete}
       disabled={isDeleting}
-      className="px-3 py-1.5 text-sm font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1"
+      className="px-3 py-2 md:py-1.5 text-sm font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1"
     >
       {isDeleting ? 'Deleting...' : (
         <>

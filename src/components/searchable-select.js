@@ -117,7 +117,7 @@ export default function SearchableSelect({
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); pick(null) }}
-            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+            className="p-2 -m-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
             tabIndex={-1}
           >
             <X size={16} />
