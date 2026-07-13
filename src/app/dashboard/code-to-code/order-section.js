@@ -204,36 +204,36 @@ export default function OrderSection({ showroomName }) {
           {/* Cart items */}
           <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
             {cart.map(item => (
-              <div key={item.panel.id} className="px-6 py-4 flex items-center gap-4">
+              <div key={item.panel.id} className="px-4 sm:px-6 py-4 flex items-center gap-2 sm:gap-4">
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.panel.design_code}</div>
+                  <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{item.panel.design_code}</div>
                   <div className="text-sm text-neutral-500 dark:text-neutral-400">Panel: {item.panel.panel_no}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
                     disabled={item.quantity <= 1}
-                    className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   >
-                    <Minus size={14} />
+                    <Minus size={16} />
                   </button>
                   <input
                     type="number"
                     min="1"
                     value={item.quantity}
                     onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
-                    className="w-14 text-center py-1.5 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                    className="w-12 sm:w-14 text-center py-2 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                   <button
                     onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
-                    className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                    className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
                   >
-                    <Plus size={14} />
+                    <Plus size={16} />
                   </button>
                 </div>
                 <button
                   onClick={() => removeFromCart(item.panel.id)}
-                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                  className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                 >
                   <Trash2 size={16} />
                 </button>

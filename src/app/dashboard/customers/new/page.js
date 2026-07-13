@@ -22,7 +22,7 @@ export default function NewCustomerPage() {
       </div>
 
       {/* Form */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 max-w-2xl">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
         <form action={createCustomer} className="space-y-6">
           {/* Name */}
           <div>

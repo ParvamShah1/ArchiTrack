@@ -64,7 +64,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
         <SearchInput placeholder="Search creditors..." paramKey="q" pageParam="page" className="w-full sm:w-72" />
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
         >
           <Plus size={18} />
           Add Creditor
@@ -78,7 +78,54 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
       ) : (
         <>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile: stacked cards */}
+            <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+              {creditors.map(c => (
+                <div key={c.id} className="p-4 space-y-2">
+                  <Link href={`/dashboard/creditors/${c.id}`} className="font-medium text-neutral-900 dark:text-neutral-100 hover:text-brand inline-flex items-center gap-1">
+                    {c.name}
+                    <ChevronRight size={14} className="opacity-60" />
+                  </Link>
+                  <div className="text-sm text-neutral-600 dark:text-neutral-400 space-y-0.5">
+                    {c.phone && (
+                      <p className="flex items-center gap-1.5"><Phone size={14} />{c.phone}</p>
+                    )}
+                    {c.gstin && <p className="font-mono">{c.gstin}</p>}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Link
+                      href={`/dashboard/creditors/${c.id}/payments`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                    >
+                      <Wallet size={15} />
+                      Payments
+                    </Link>
+                    <div className="flex-1" />
+                    {canEdit && (
+                      <button
+                        onClick={() => openEdit(c)}
+                        title="Edit creditor"
+                        className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      >
+                        <Edit size={17} />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => handleDelete(c)}
+                        title="Delete creditor"
+                        className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop: table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
                   <tr>
@@ -150,7 +197,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
       )}
 
       {showModal && (
-        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editing ? 'Edit Creditor' : 'Add Creditor'}

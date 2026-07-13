@@ -107,7 +107,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
                 key={preset}
                 type="button"
                 onClick={() => setColor(preset)}
-                className={`relative w-9 h-9 rounded-full border-2 transition-all ${
+                className={`relative w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 transition-all ${
                   isSelected ? 'border-neutral-900 dark:border-white scale-110' : 'border-transparent hover:scale-105'
                 }`}
                 style={{ backgroundColor: preset }}

@@ -36,7 +36,35 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
   }
 
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* Mobile: stacked cards */}
+    <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+      {payments.map((payment) => (
+        <div key={payment.id} className="py-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold text-green-600 dark:text-green-400">
+              ₹{parseFloat(payment.amount).toLocaleString('en-IN')}
+              <span className="ml-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">{payment.payment_method}</span>
+            </p>
+            <p className="text-sm text-neutral-700 dark:text-neutral-300">{formatDate(payment.payment_date)}</p>
+            {payment.notes && (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{payment.notes}</p>
+            )}
+          </div>
+          <button
+            onClick={() => handleDelete(payment.id)}
+            disabled={deletingId === payment.id}
+            className="flex-shrink-0 inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg disabled:opacity-50 transition-colors"
+            aria-label="Delete payment"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
+      ))}
+    </div>
+
+    {/* Desktop: table */}
+    <div className="hidden md:block overflow-x-auto">
       <table className="w-full">
         <thead className="border-b border-neutral-200 dark:border-neutral-800">
           <tr>
@@ -77,5 +105,6 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
         </tbody>
       </table>
     </div>
+    </>
   )
 }

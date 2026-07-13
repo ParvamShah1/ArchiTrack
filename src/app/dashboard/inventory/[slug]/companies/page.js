@@ -24,9 +24,9 @@ export default async function CompaniesPage({ params }) {
           Back to {productType.name} Inventory
         </Link>
 
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
               {productType.name} Companies
             </h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">
@@ -36,7 +36,7 @@ export default async function CompaniesPage({ params }) {
 
           <Link
             href={`/dashboard/inventory/${slug}/companies/new`}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
+            className="flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
           >
             <Plus size={20} />
             Add Company

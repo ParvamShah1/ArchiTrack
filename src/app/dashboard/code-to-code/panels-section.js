@@ -112,16 +112,16 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300">{panel.design_code}</td>
                       <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.creditor?.name || '—'}</td>
                       <td className="px-6 py-4">
-                        <div className="flex justify-end gap-1">
+                        <div className="flex justify-end gap-2">
                           <button
                             onClick={() => openEditModal(panel)}
-                            className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                           >
                             <Edit size={16} />
                           </button>
                           <button
                             onClick={() => handleDelete(panel)}
-                            className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                            className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -138,7 +138,7 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
       )}
 
       {showModal && (
-        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editingPanel ? 'Edit Panel' : 'Add Panel'}

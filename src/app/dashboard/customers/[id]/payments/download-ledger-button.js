@@ -196,7 +196,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
     <button
       onClick={handleDownload}
       disabled={loading}
-      className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
+      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
     >
       <Download size={18} />
       {loading ? 'Generating...' : site ? 'Download Site Ledger PDF' : 'Download Ledger PDF'}

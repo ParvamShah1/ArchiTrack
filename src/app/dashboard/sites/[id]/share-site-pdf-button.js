@@ -202,7 +202,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
       </button>
 
       {open && (
-        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-1">
               <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">Export Site Details</h3>
               <button

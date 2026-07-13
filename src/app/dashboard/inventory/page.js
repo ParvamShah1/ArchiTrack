@@ -24,9 +24,9 @@ export default async function InventoryPage() {
   return (
     <div>
       <div className="mb-8">
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">Inventory Management</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Inventory Management</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your product inventory by type</p>
           </div>
 

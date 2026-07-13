@@ -36,8 +36,8 @@ export default function Pagination({ currentPage, totalCount, pageSize, pagePara
   const from = (currentPage - 1) * pageSize + 1
   const to = Math.min(currentPage * pageSize, totalCount)
 
-  const btn = 'inline-flex items-center justify-center min-w-9 h-9 px-3 text-sm rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors'
-  const active = 'inline-flex items-center justify-center min-w-9 h-9 px-3 text-sm rounded-lg bg-brand text-brand-contrast font-medium'
+  const btn = 'inline-flex items-center justify-center min-w-11 h-11 sm:min-w-9 sm:h-9 px-3 text-sm rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors'
+  const active = 'inline-flex items-center justify-center min-w-11 h-11 sm:min-w-9 sm:h-9 px-3 text-sm rounded-lg bg-brand text-brand-contrast font-medium'
 
   return (
     <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between mt-4">

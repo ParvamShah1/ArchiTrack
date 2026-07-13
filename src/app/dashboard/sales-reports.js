@@ -236,7 +236,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
         
         {/* Date Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-neutral-100/50 dark:bg-white/5 p-1 rounded-lg border border-neutral-200 dark:border-white/10">
+          <div className="flex items-center gap-2 bg-neutral-100/50 dark:bg-white/5 p-1 rounded-lg border border-neutral-200 dark:border-white/10 max-w-full overflow-x-auto">
             {[
               { key: 'last_7_days', label: 'Last 7 Days' },
               { key: 'this_month', label: 'This Month' },
@@ -246,7 +246,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
               <button
                 key={opt.key}
                 onClick={() => setDateRange(opt.key)}
-                className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+                className={`flex-shrink-0 whitespace-nowrap px-3 py-2 sm:py-1.5 text-sm font-medium rounded-md transition-all ${
                   dateRange === opt.key
                     ? 'bg-brand text-brand-contrast font-semibold'
                     : 'text-neutral-600 dark:text-neutral-300 hover:text-brand hover:bg-brand/5 dark:hover:bg-white/10'
@@ -258,19 +258,19 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
           </div>
 
           {dateRange === 'custom' && (
-            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-4">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto animate-in fade-in slide-in-from-right-4">
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="flex-1 min-w-[130px] sm:flex-none px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
               <span className="text-neutral-400 dark:text-neutral-500">-</span>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="flex-1 min-w-[130px] sm:flex-none px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           )}

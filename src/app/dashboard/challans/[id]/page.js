@@ -32,9 +32,9 @@ export default async function ChallanViewPage({ params, searchParams }) {
           {backLabel}
         </Link>
 
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start gap-3 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-brand">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
               Challan #{challan.challan_number}
             </h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">

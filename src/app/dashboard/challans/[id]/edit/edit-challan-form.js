@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { updateChallan } from '@/app/actions/challans'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { getLaminatesBySite } from '@/app/actions/laminates'
 import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
@@ -79,6 +80,18 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState(challan.advance_payment_method || 'Cash')
   const [internalNotes, setInternalNotes] = useState(challan.notes || '')
 
+  // Laminate entries of the selected site, offered as quick-add challan items
+  const [siteProducts, setSiteProducts] = useState([])
+
+  // Load laminates for the challan's pre-selected site on mount
+  useEffect(() => {
+    if (!challan.site_id) return
+    getLaminatesBySite(challan.site_id).then(laminates => {
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Handle Customer Selection
   async function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId)
@@ -87,6 +100,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
+    setSiteProducts([])
 
     if (customerId) {
       const customer = customers.find(c => c.id === customerId)
@@ -104,13 +118,18 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   }
 
   // Handle Site Selection
-  function handleSiteChange(siteId) {
+  async function handleSiteChange(siteId) {
     setSelectedSiteId(siteId)
+    setSiteProducts([])
 
     const site = sites.find(s => s.id === siteId)
     if (site) {
       setSiteAddress(`${site.flat_number}, ${site.address}`)
       setSalesperson(site.salesperson || '')
+
+      // Fetch the site's laminate entries so they can be added as items
+      const laminates = await getLaminatesBySite(siteId)
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
     } else {
       setSiteAddress('')
       setSalesperson('')
@@ -149,6 +168,40 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       discount_value: 0,
       amount: 0,
       maxQuantity: inventoryItem.quantity
+    }
+
+    setItems([...items, newItem])
+  }
+
+  // Site laminate entries expanded into one option per model
+  // ("Merino 123, Century 456" in one room → two options)
+  const siteProductOptions = siteProducts.flatMap(l =>
+    String(l.model_name || '').split(',').map(s => s.trim()).filter(Boolean).map((model, idx) => ({
+      value: `${l.id}:${idx}`,
+      label: `${model} — ${l.room}`,
+      model,
+      room: l.room,
+      laminateDescription: l.description,
+    }))
+  )
+
+  // Add item from the selected site's laminate entries
+  function addSiteProduct(value) {
+    const opt = siteProductOptions.find(o => o.value === value)
+    if (!opt) return
+
+    const newItem = {
+      id: Date.now(),
+      inventory_id: null,
+      description: `${opt.model} (${opt.room})`,
+      quantity: 1,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: null
     }
 
     setItems([...items, newItem])
@@ -280,9 +333,9 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8">
+    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Walk-in Toggle */}
-      <div className="flex items-center gap-3 mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
         <button
           type="button"
           onClick={() => {
@@ -504,6 +557,20 @@ export default function EditChallanForm({ challan, inventory, customers, initial
           />
         </div>
 
+        {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Add from Site Details
+            </label>
+            <SearchableSelect
+              value=""
+              onChange={(v) => { if (v) addSiteProduct(v) }}
+              placeholder="Search site laminates..."
+              options={siteProductOptions.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        )}
+
         <div className="flex items-end">
           <button
             type="button"
@@ -584,7 +651,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           <select
                             value={item.rate_unit}
                             onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
-                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                            className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base md:text-xs bg-white dark:bg-neutral-900"
                             title="Rate unit"
                           >
                             <option value="piece">/pc</option>
@@ -606,7 +673,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       <select
                         value={item.discount_type}
                         onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
-                        className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-sm"
+                        className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-base md:text-sm"
                       >
                         <option value="amount">₹</option>
                         <option value="percentage">%</option>
@@ -676,7 +743,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                     step="0.01"
                     value={cgstPercentage}
                     onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0"
                   />
                 </div>
@@ -692,7 +759,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                     step="0.01"
                     value={sgstPercentage}
                     onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0"
                   />
                 </div>
@@ -709,7 +776,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                     step="0.01"
                     value={transportCharges}
                     onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
@@ -725,7 +792,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                     step="0.01"
                     value={labourCharges}
                     onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
@@ -749,7 +816,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                   <select
                     value={advancePaymentMethod}
                     onChange={(e) => setAdvancePaymentMethod(e.target.value)}
-                    className="px-2 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-sm bg-white dark:bg-neutral-900"
+                    className="px-2 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm bg-white dark:bg-neutral-900"
                   >
                     <option value="Cash">Cash</option>
                     <option value="UPI">UPI</option>
@@ -765,7 +832,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                     max={total}
                     value={advancePaid}
                     onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
-                    className="flex-1 px-3 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="flex-1 px-3 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="0.00"
                   />
                 </div>
@@ -843,7 +910,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                             <select
                               value={item.rate_unit}
                               onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
-                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-xs bg-white dark:bg-neutral-900"
+                              className="shrink-0 px-1.5 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base md:text-xs bg-white dark:bg-neutral-900"
                               title="Rate unit"
                             >
                               <option value="piece">/pc</option>
@@ -862,7 +929,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           <select
                             value={item.discount_type}
                             onChange={(e) => updateItem(item.id, 'discount_type', e.target.value)}
-                            className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-sm"
+                            className="px-2 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 text-base md:text-sm"
                             title="Discount type"
                           >
                             <option value="amount">₹</option>
@@ -1034,7 +1101,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                         <select
                           value={advancePaymentMethod}
                           onChange={(e) => setAdvancePaymentMethod(e.target.value)}
-                          className="px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm bg-white dark:bg-neutral-900"
+                          className="px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm bg-white dark:bg-neutral-900"
                         >
                           <option value="Cash">Cash</option>
                           <option value="UPI">UPI</option>

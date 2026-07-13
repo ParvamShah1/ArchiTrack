@@ -39,7 +39,14 @@ export default async function DashboardLayout({ children }) {
     <ThemeProvider>
       <style dangerouslySetInnerHTML={{ __html: brandVars }} />
       <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors">
-        <Sidebar tenantName={tenantName} logoUrl={tenant?.logo_url} role={role} />
+        <Sidebar
+          tenantName={tenantName}
+          logoUrl={tenant?.logo_url}
+          role={role}
+          userEmail={user.email}
+          userTenants={userTenants}
+          currentTenantId={tenant?.id}
+        />
 
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top utility bar (desktop only — mobile has its own bar in Sidebar) */}
@@ -59,7 +66,7 @@ export default async function DashboardLayout({ children }) {
             </form>
           </header>
 
-          <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:p-0 print:max-w-none">
+          <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] print:p-0 print:max-w-none">
             {children}
           </main>
         </div>

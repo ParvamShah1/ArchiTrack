@@ -44,7 +44,86 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
     <div className="space-y-4">
     <SearchInput placeholder="Search by challan no., customer, or salesperson..." />
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-      <div className="overflow-x-auto">
+      {/* Mobile: stacked cards */}
+      <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+        {challans.length === 0 ? (
+          <p className="px-4 py-12 text-center text-neutral-500 dark:text-neutral-400">
+            {hasSearch ? 'No challans match your search' : 'No challans yet'}
+          </p>
+        ) : (
+          challans.map((challan) => (
+            <div key={challan.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono font-semibold">#{challan.challan_number}</p>
+                  <p className="text-neutral-900 dark:text-neutral-100 truncate">
+                    {challan.customer_name}
+                    {challan.is_walkin && (
+                      <span className="ml-2 text-xs bg-amber-100 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">
+                        Walk-in
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                    {new Date(challan.date).toLocaleDateString('en-IN')} · {challan.items_count ?? (challan.challan_items?.length || 0)} items
+                  </p>
+                </div>
+                <p className="flex-shrink-0 font-semibold text-right">₹{challan.total_amount?.toFixed(2) || '0.00'}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                {trackSignedChallans ? (
+                  <button
+                    onClick={() => handleToggleSigned(challan)}
+                    disabled={!canEdit || togglingId === challan.id}
+                    title={canEdit ? 'Tap to toggle' : undefined}
+                    className={`inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-full font-medium transition-colors disabled:cursor-default ${
+                      challan.signed_copy_received
+                        ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400'
+                        : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                    } ${canEdit ? 'hover:opacity-80' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
+                  >
+                    {challan.signed_copy_received ? (
+                      <><CheckCircle2 size={15} /> Received</>
+                    ) : (
+                      <><Clock size={15} /> Pending</>
+                    )}
+                  </button>
+                ) : <span />}
+                <div className="flex items-center gap-1">
+                  <Link
+                    href={`/dashboard/challans/${challan.id}`}
+                    className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                    title="View/Print"
+                  >
+                    <Eye size={19} />
+                  </Link>
+                  {canEdit && (
+                    <Link
+                      href={`/dashboard/challans/${challan.id}/edit`}
+                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      title="Edit"
+                    >
+                      <Edit size={19} />
+                    </Link>
+                  )}
+                  {canDelete && (
+                    <button
+                      onClick={() => handleDelete(challan.id, challan.challan_number)}
+                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 size={19} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full">
           <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
             <tr>

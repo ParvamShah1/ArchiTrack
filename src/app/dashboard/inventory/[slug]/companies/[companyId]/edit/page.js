@@ -29,7 +29,7 @@ export default async function EditCompanyPage({ params }) {
         <p className="text-neutral-600 dark:text-neutral-400 mt-1">Update company information</p>
       </div>
 
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 max-w-2xl">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
         <form action={handleUpdate} className="space-y-6">
           <input type="hidden" name="slug" value={slug} />
 

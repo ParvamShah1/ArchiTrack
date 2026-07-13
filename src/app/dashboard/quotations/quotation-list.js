@@ -21,7 +21,72 @@ export default function QuotationList({ quotations, userRole, currentPage, total
   return (
     <div className="space-y-4">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile: stacked cards */}
+        <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+          {quotations.map((q) => (
+            <div key={q.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono font-semibold">#{q.quotation_number}</p>
+                  <p className="text-neutral-900 dark:text-neutral-100 truncate">
+                    {q.customer_name}
+                    {q.is_walkin && (
+                      <span className="ml-2 text-xs bg-amber-100 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">
+                        Walk-in
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                    {new Date(q.date).toLocaleDateString('en-IN')}
+                  </p>
+                </div>
+                <p className="flex-shrink-0 font-semibold text-right">₹{Number(q.total_amount || 0).toFixed(2)}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                {q.converted_to_challan_id ? (
+                  <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300 px-2 py-0.5 rounded-full font-medium">
+                    <CheckCircle2 size={12} />
+                    Converted
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs bg-neutral-100 text-neutral-700 dark:bg-white/5 dark:text-neutral-300 px-2 py-0.5 rounded-full font-medium">
+                    Draft
+                  </span>
+                )}
+                <div className="flex items-center gap-1">
+                  <Link
+                    href={`/dashboard/quotations/${q.id}`}
+                    className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                    title="View"
+                  >
+                    <Eye size={19} />
+                  </Link>
+                  {canEdit && (
+                    <Link
+                      href={`/dashboard/quotations/${q.id}/edit`}
+                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      title="Edit"
+                    >
+                      <Edit size={19} />
+                    </Link>
+                  )}
+                  {canDelete && (
+                    <button
+                      onClick={() => handleDelete(q.id, q.quotation_number)}
+                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 size={19} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop: table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full">
             <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
               <tr>

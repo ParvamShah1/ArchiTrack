@@ -130,7 +130,7 @@ export default async function DashboardPage() {
                 <li key={c.id}>
                   <Link
                     href={`/dashboard/challans/${c.id}`}
-                    className="grid grid-cols-[auto_1fr_auto] items-center gap-3 text-sm hover:bg-neutral-100 dark:hover:bg-white/5 -mx-2 px-2 py-1 rounded transition-colors"
+                    className="grid grid-cols-[auto_1fr_auto] items-center gap-3 text-sm hover:bg-neutral-100 dark:hover:bg-white/5 -mx-2 px-2 py-2 sm:py-1 rounded transition-colors"
                   >
                     <span className="text-neutral-500 tabular-nums">#{c.challan_number}</span>
                     <span className="text-neutral-700 dark:text-neutral-300 truncate">{c.customer_name}</span>

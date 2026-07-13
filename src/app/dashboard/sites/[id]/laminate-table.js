@@ -33,9 +33,74 @@ export default function LaminateTable({ siteId, laminates }) {
     )
   }
 
+  // "Merino 123, Century 456" → one line per model
+  const modelLines = (name) => String(name || '').split(',').map(s => s.trim()).filter(Boolean)
+
+  // Group entries by room (in order of first appearance) for the mobile view
+  const roomGroups = []
+  const roomIndex = new Map()
+  for (const laminate of laminates) {
+    if (!roomIndex.has(laminate.room)) {
+      roomIndex.set(laminate.room, roomGroups.length)
+      roomGroups.push({ room: laminate.room, entries: [] })
+    }
+    roomGroups[roomIndex.get(laminate.room)].entries.push(laminate)
+  }
+
   return (
     <>
-      <div className="overflow-x-auto">
+      {/* Mobile: grouped by room, one sub-card per entry — no sideways scrolling */}
+      <div className="md:hidden space-y-5">
+        {roomGroups.map((group) => (
+          <div key={group.room}>
+            <span className="inline-flex px-2.5 py-1 bg-brand/10 text-brand border border-brand/20 text-sm font-semibold rounded-lg">
+              {group.room}
+            </span>
+            <div className="mt-2 space-y-2">
+              {group.entries.map((laminate) => (
+                <div
+                  key={laminate.id}
+                  className="bg-neutral-50 dark:bg-white/[0.03] border border-neutral-200 dark:border-white/10 rounded-xl p-3 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 font-medium text-neutral-900 dark:text-neutral-100">
+                      {modelLines(laminate.model_name).map((line, i) => (
+                        <p key={i}>{line}</p>
+                      ))}
+                    </div>
+                    <div className="flex gap-1 flex-shrink-0 -mt-1 -mr-1">
+                      <button
+                        onClick={() => setEditingLaminate(laminate)}
+                        className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                        aria-label="Edit entry"
+                      >
+                        <Edit size={18} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(laminate.id)}
+                        className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+                        aria-label="Delete entry"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  {laminate.description && (
+                    <p className="text-sm text-neutral-700 dark:text-neutral-300">{laminate.description}</p>
+                  )}
+                  {laminate.notes && (
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes}</p>
+                  )}
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">{formatDate(laminate.date)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full">
           <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
             <tr>
@@ -56,7 +121,11 @@ export default function LaminateTable({ siteId, laminates }) {
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{laminate.model_name}</p>
+                  <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                    {modelLines(laminate.model_name).map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <p className="text-neutral-700 dark:text-neutral-300 text-sm">{laminate.description}</p>
@@ -68,16 +137,16 @@ export default function LaminateTable({ siteId, laminates }) {
                   <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes || '—'}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
+                  <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setEditingLaminate(laminate)}
-                      className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                      className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                     >
                       <Edit size={16} />
                     </button>
                     <button
                       onClick={() => handleDelete(laminate.id)}
-                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                      className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
                     </button>
