@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { updateChallan } from '@/app/actions/challans'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { getLaminatesBySite } from '@/app/actions/laminates'
 import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
@@ -79,6 +80,18 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState(challan.advance_payment_method || 'Cash')
   const [internalNotes, setInternalNotes] = useState(challan.notes || '')
 
+  // Laminate entries of the selected site, offered as quick-add challan items
+  const [siteProducts, setSiteProducts] = useState([])
+
+  // Load laminates for the challan's pre-selected site on mount
+  useEffect(() => {
+    if (!challan.site_id) return
+    getLaminatesBySite(challan.site_id).then(laminates => {
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Handle Customer Selection
   async function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId)
@@ -87,6 +100,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
+    setSiteProducts([])
 
     if (customerId) {
       const customer = customers.find(c => c.id === customerId)
@@ -104,13 +118,18 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   }
 
   // Handle Site Selection
-  function handleSiteChange(siteId) {
+  async function handleSiteChange(siteId) {
     setSelectedSiteId(siteId)
+    setSiteProducts([])
 
     const site = sites.find(s => s.id === siteId)
     if (site) {
       setSiteAddress(`${site.flat_number}, ${site.address}`)
       setSalesperson(site.salesperson || '')
+
+      // Fetch the site's laminate entries so they can be added as items
+      const laminates = await getLaminatesBySite(siteId)
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
     } else {
       setSiteAddress('')
       setSalesperson('')
@@ -149,6 +168,40 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       discount_value: 0,
       amount: 0,
       maxQuantity: inventoryItem.quantity
+    }
+
+    setItems([...items, newItem])
+  }
+
+  // Site laminate entries expanded into one option per model
+  // ("Merino 123, Century 456" in one room → two options)
+  const siteProductOptions = siteProducts.flatMap(l =>
+    String(l.model_name || '').split(',').map(s => s.trim()).filter(Boolean).map((model, idx) => ({
+      value: `${l.id}:${idx}`,
+      label: `${model} — ${l.room}`,
+      model,
+      room: l.room,
+      laminateDescription: l.description,
+    }))
+  )
+
+  // Add item from the selected site's laminate entries
+  function addSiteProduct(value) {
+    const opt = siteProductOptions.find(o => o.value === value)
+    if (!opt) return
+
+    const newItem = {
+      id: Date.now(),
+      inventory_id: null,
+      description: `${opt.model} (${opt.room})`,
+      quantity: 1,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: null
     }
 
     setItems([...items, newItem])
@@ -503,6 +556,20 @@ export default function EditChallanForm({ challan, inventory, customers, initial
             }))}
           />
         </div>
+
+        {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Add from Site Details
+            </label>
+            <SearchableSelect
+              value=""
+              onChange={(v) => { if (v) addSiteProduct(v) }}
+              placeholder="Search site laminates..."
+              options={siteProductOptions.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        )}
 
         <div className="flex items-end">
           <button
