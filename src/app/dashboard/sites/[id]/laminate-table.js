@@ -35,7 +35,47 @@ export default function LaminateTable({ siteId, laminates }) {
 
   return (
     <>
-      <div className="overflow-x-auto">
+      {/* Mobile: stacked cards — one per room entry, no sideways scrolling */}
+      <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+        {laminates.map((laminate) => (
+          <div key={laminate.id} className="py-3 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-flex px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-medium rounded-lg">
+                  {laminate.room}
+                </span>
+                <p className="font-medium text-neutral-900 dark:text-neutral-100 mt-1.5">{laminate.model_name}</p>
+              </div>
+              <div className="flex gap-1 flex-shrink-0">
+                <button
+                  onClick={() => setEditingLaminate(laminate)}
+                  className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                  aria-label="Edit entry"
+                >
+                  <Edit size={18} />
+                </button>
+                <button
+                  onClick={() => handleDelete(laminate.id)}
+                  className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+                  aria-label="Delete entry"
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </div>
+            {laminate.description && (
+              <p className="text-sm text-neutral-700 dark:text-neutral-300">{laminate.description}</p>
+            )}
+            {laminate.notes && (
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes}</p>
+            )}
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">{formatDate(laminate.date)}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full">
           <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
             <tr>
