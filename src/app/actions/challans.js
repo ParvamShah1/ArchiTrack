@@ -99,6 +99,32 @@ export async function getChallan(id) {
   return data
 }
 
+// Get several challans (with items) by id — used for the combined PDF
+export async function getChallansByIds(ids) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return []
+  if (!Array.isArray(ids) || ids.length === 0) return []
+
+  const { data, error } = await supabase
+    .from('challans')
+    .select(`
+      *,
+      challan_items(*)
+    `)
+    .eq('tenant_id', tenantId)
+    .in('id', ids.slice(0, 50))
+    .order('date', { ascending: true })
+    .order('challan_number', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching challans by ids:', error)
+    return []
+  }
+
+  return data
+}
+
 // Get next challan number (race-safe via DB function)
 export async function getNextChallanNumber() {
   const supabase = await createClient()

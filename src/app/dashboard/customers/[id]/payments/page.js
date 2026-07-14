@@ -2,6 +2,8 @@ import { getCustomerWithPaymentDetails } from '@/app/actions/customers'
 import { getPaymentsByCustomer } from '@/app/actions/payments'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
+import CustomerChallans from './customer-challans'
 import { formatDate } from '@/lib/utils'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -23,11 +25,12 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const siteId = resolvedSearchParams?.site
 
   // Fetch role, customer details + payments concurrently — role check still gates rendering below
-  const [userRole, result, paymentsResult, sites] = await Promise.all([
+  const [userRole, result, paymentsResult, sites, tenant] = await Promise.all([
     getUserRole(),
     getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
     getPaymentsByCustomer(id, { filter, year, startDate, endDate }),
     getSitesByCustomer(id),
+    getTenant(),
   ])
 
   const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
@@ -141,41 +144,12 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         {challans.length === 0 ? (
           <p className="text-neutral-600 dark:text-neutral-400 text-center py-8">No challans found for this customer</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-neutral-200 dark:border-neutral-800">
-                <tr>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Challan #</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Date</th>
-                  <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Amount</th>
-                  <th className="text-center py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {challans.map((challan) => (
-                  <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
-                    <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
-                      {challan.challan_number}
-                    </td>
-                    <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">
-                      {formatDate(challan.date)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-semibold text-neutral-900 dark:text-neutral-100">
-                      ₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <Link
-                        href={`/dashboard/challans/${challan.id}?from=/dashboard/customers/${id}/payments`}
-                        className="text-brand hover:text-brand-dark text-sm font-medium hover:underline transition-colors"
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CustomerChallans
+            challans={challans}
+            customerId={id}
+            customerName={customer.name}
+            tenant={tenant}
+          />
         )}
       </div>
 
