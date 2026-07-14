@@ -10,6 +10,7 @@ export default function OrderSection({ showroomName }) {
   const [searchResults, setSearchResults] = useState([])
   const [showResults, setShowResults] = useState(false)
   const [cart, setCart] = useState([])
+  const [orderNotes, setOrderNotes] = useState('')
   const [lockedCreditorId, setLockedCreditorId] = useState(null)
   const [lockedCreditorName, setLockedCreditorName] = useState('')
   const debouncedSearch = useDebounce(search, 300)
@@ -76,6 +77,7 @@ export default function OrderSection({ showroomName }) {
 
   function clearCart() {
     setCart([])
+    setOrderNotes('')
     setLockedCreditorId(null)
     setLockedCreditorName('')
   }
@@ -95,6 +97,10 @@ export default function OrderSection({ showroomName }) {
 
     message += `\n*Total Items: ${cart.length}*`
     message += `\n*Total Quantity: ${cart.reduce((sum, item) => sum + item.quantity, 0)}*`
+
+    if (orderNotes.trim()) {
+      message += `\n\n*Note:* ${orderNotes.trim()}`
+    }
 
     const encoded = encodeURIComponent(message)
     window.open(`https://wa.me/?text=${encoded}`, '_blank')
@@ -247,6 +253,19 @@ export default function OrderSection({ showroomName }) {
               <div className="text-sm text-neutral-600 dark:text-neutral-400">
                 <span className="font-medium">{cart.length}</span> items, <span className="font-medium">{totalQuantity}</span> total qty
               </div>
+            </div>
+            <div className="mb-4">
+              <label htmlFor="order-notes" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional — included in the WhatsApp message)</span>
+              </label>
+              <textarea
+                id="order-notes"
+                value={orderNotes}
+                onChange={e => setOrderNotes(e.target.value)}
+                rows={2}
+                placeholder="e.g., Urgent — needed by Friday, deliver to godown"
+                className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+              />
             </div>
             <button
               onClick={handleSendOrder}

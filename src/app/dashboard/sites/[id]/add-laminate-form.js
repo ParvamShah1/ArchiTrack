@@ -2,16 +2,36 @@
 
 import { createLaminate } from '@/app/actions/laminates'
 import { getPanels } from '@/app/actions/code-to-code'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { todayLocal } from '@/lib/utils'
 import SearchableSelect from '@/components/searchable-select'
 
-export default function AddLaminateForm({ siteId }) {
+const NEW_ROOM = '__new__'
+
+export default function AddLaminateForm({ siteId, existingRooms = [], openWithRoom = null }) {
   const [isOpen, setIsOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
+  const formRef = useRef(null)
+
+  // Room: pick an existing room of this site, or add a new one
+  const [roomChoice, setRoomChoice] = useState(existingRooms.length === 0 ? NEW_ROOM : '')
+  const [customRoom, setCustomRoom] = useState('')
+  const resolvedRoom = roomChoice === NEW_ROOM ? customRoom.trim() : roomChoice
+
+  // "Add laminate to <room>" from the room list: open the form pre-filled
+  useEffect(() => {
+    if (openWithRoom?.room) {
+      setIsOpen(true)
+      setRoomChoice(openWithRoom.room)
+      setCustomRoom('')
+      requestAnimationFrame(() => {
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
+  }, [openWithRoom])
 
   // Code-to-Code panels: each pick APPENDS panel no → Model and design code →
   // Description (comma-separated), so one entry can hold multiple panels.
@@ -45,13 +65,20 @@ export default function AddLaminateForm({ siteId }) {
   function resetFields() {
     setModelName('')
     setDescription('')
+    setRoomChoice(existingRooms.length === 0 ? NEW_ROOM : '')
+    setCustomRoom('')
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (!resolvedRoom) {
+      alert('Please select a room or add a new one')
+      return
+    }
     setIsSubmitting(true)
 
     const formData = new FormData(e.target)
+    formData.set('room', resolvedRoom)
     const result = await createLaminate(siteId, formData)
 
     if (result.error) {
@@ -69,18 +96,26 @@ export default function AddLaminateForm({ siteId }) {
   if (!isOpen) {
     return (
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          // Main button starts a NEW room (existing rooms have their own
+          // "Add laminate to <room>" button in the list below)
+          setRoomChoice(NEW_ROOM)
+          setCustomRoom('')
+          setIsOpen(true)
+        }}
         className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
       >
         <Plus size={20} />
-        Add Laminate Entry
+        Add Room
       </button>
     )
   }
 
   return (
-    <div className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6">
-      <h3 className="font-semibold mb-4">Add New Laminate Entry</h3>
+    <div ref={formRef} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-6 scroll-mt-20">
+      <h3 className="font-semibold mb-4">
+        {roomChoice !== NEW_ROOM && roomChoice ? `Add Laminate to ${roomChoice}` : 'Add Room'}
+      </h3>
       
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Optional Code-to-Code panel picker: fills Model + Description below */}
@@ -105,19 +140,33 @@ export default function AddLaminateForm({ siteId }) {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Room */}
+          {/* Room — pick an existing room or add a new one */}
           <div>
             <label htmlFor="room" className="block text-sm font-medium mb-2">
               Room <span className="text-red-500">*</span>
             </label>
-            <input
-              type="text"
-              id="room"
-              name="room"
-              required
-              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              placeholder="e.g., Living Room, Bedroom 1"
-            />
+            {existingRooms.length > 0 && (
+              <SearchableSelect
+                value={roomChoice}
+                onChange={(v) => { setRoomChoice(v || ''); if (v !== NEW_ROOM) setCustomRoom('') }}
+                placeholder="Select room..."
+                options={[
+                  ...existingRooms.map(r => ({ value: r, label: r })),
+                  { value: NEW_ROOM, label: '+ Add new room…' },
+                ]}
+              />
+            )}
+            {roomChoice === NEW_ROOM && (
+              <input
+                type="text"
+                id="room"
+                required
+                value={customRoom}
+                onChange={(e) => setCustomRoom(e.target.value)}
+                className={`w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand ${existingRooms.length > 0 ? 'mt-2' : ''}`}
+                placeholder="e.g., Living Room, Bedroom 1"
+              />
+            )}
           </div>
 
           {/* Model Name */}
@@ -149,6 +198,22 @@ export default function AddLaminateForm({ siteId }) {
               required
               defaultValue={todayLocal()}
               className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          </div>
+
+          {/* Rate */}
+          <div>
+            <label htmlFor="rate" className="block text-sm font-medium mb-2">
+              Rate (₹) <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <input
+              type="number"
+              id="rate"
+              name="rate"
+              min="0"
+              step="0.01"
+              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+              placeholder="e.g., 1250"
             />
           </div>
         </div>

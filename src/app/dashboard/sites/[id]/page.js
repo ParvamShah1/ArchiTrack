@@ -4,8 +4,7 @@ import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, MapPin, User, Edit, Trash2 } from 'lucide-react'
 import { notFound } from 'next/navigation'
-import AddLaminateForm from './add-laminate-form'
-import LaminateTable from './laminate-table'
+import LaminatesSection from './laminates-section'
 import DeleteSiteButton from './delete-site-button'
 import ShareSitePdfButton from './share-site-pdf-button'
 
@@ -74,18 +73,13 @@ export default async function SiteDetailsPage({ params }) {
           <div>
             <h2 className="text-xl font-bold text-brand">Laminate Entries</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-              {site.laminate_entries?.length || 0} room(s) configured
+              {new Set((site.laminate_entries || []).map(l => l.room)).size} room(s) · {site.laminate_entries?.length || 0} entries
             </p>
           </div>
         </div>
 
-        {/* Add Laminate Form */}
-        <AddLaminateForm siteId={id} />
-
-        {/* Laminate Table */}
-        <div className="mt-6">
-          <LaminateTable siteId={id} laminates={site.laminate_entries || []} />
-        </div>
+        {/* Rooms + laminate entries (form and room list are linked) */}
+        <LaminatesSection siteId={id} laminates={site.laminate_entries || []} />
       </div>
     </div>
   )

@@ -39,11 +39,18 @@ export async function createLaminate(siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
+    rate: parseFloat(formData.get('rate')) || null,
   }
 
-  const { error } = await supabase
+  let { error } = await supabase
     .from('laminate_entries')
     .insert([laminateData])
+
+  // Fallback until the add_laminate_rate.sql migration is applied
+  if (error && error.message.includes("'rate'")) {
+    const { rate, ...withoutRate } = laminateData
+    ;({ error } = await supabase.from('laminate_entries').insert([withoutRate]))
+  }
 
   if (error) {
     return { error: error.message }
@@ -69,13 +76,24 @@ export async function updateLaminate(id, siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
+    rate: parseFloat(formData.get('rate')) || null,
   }
 
-  const { error } = await supabase
+  let { error } = await supabase
     .from('laminate_entries')
     .update(laminateData)
     .eq('tenant_id', tenantId)
     .eq('id', id)
+
+  // Fallback until the add_laminate_rate.sql migration is applied
+  if (error && error.message.includes("'rate'")) {
+    const { rate, ...withoutRate } = laminateData
+    ;({ error } = await supabase
+      .from('laminate_entries')
+      .update(withoutRate)
+      .eq('tenant_id', tenantId)
+      .eq('id', id))
+  }
 
   if (error) {
     return { error: error.message }
