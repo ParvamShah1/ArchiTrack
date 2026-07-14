@@ -86,6 +86,23 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
                 className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
+
+            {/* Rate */}
+            <div>
+              <label htmlFor="rate" className="block text-sm font-medium mb-2">
+                Rate (₹) <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              </label>
+              <input
+                type="number"
+                id="rate"
+                name="rate"
+                min="0"
+                step="0.01"
+                defaultValue={laminate.rate ?? ''}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                placeholder="e.g., 1250"
+              />
+            </div>
           </div>
 
           {/* Description */}
