@@ -339,8 +339,9 @@ export default function ChallanPrint({ challan, tenant }) {
   )
 }
 
-// Separate component for challan template
-function ChallanTemplate({ challan, tenant, hideRates = false }) {
+// Separate component for challan template. Exported so the combined-PDF
+// feature on the customer payments page can render the exact same layout.
+export function ChallanTemplate({ challan, tenant, hideRates = false }) {
   const businessName = tenant?.business_name || tenant?.name || 'Business Name'
   const address = tenant?.address || ''
   const phone = tenant?.phone || ''
