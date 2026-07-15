@@ -27,14 +27,37 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
       return [...ordered, ...extras]
     }
 
-    const orderedMeasurements = orderedValues('measurement', measurements)
-    const orderedGrades = orderedValues('grade', grades)
-    const orderedThicknesses = orderedValues('thickness', thicknesses)
+    const dimDefs = [
+      { field: 'measurement', label: 'Size', config: measurements },
+      { field: 'grade', label: 'Grade', config: grades },
+      { field: 'thickness', label: 'Thickness', config: thicknesses },
+    ]
 
-    const axes = []
-    if (orderedMeasurements.length > 0) axes.push({ field: 'measurement', label: 'Size', values: orderedMeasurements })
-    if (orderedGrades.length > 0) axes.push({ field: 'grade', label: 'Grade', values: orderedGrades })
-    if (orderedThicknesses.length > 0) axes.push({ field: 'thickness', label: 'Thickness', values: orderedThicknesses })
+    // Axes come from product settings: a dimension only becomes a grid axis
+    // when it has values configured there. Values that exist only on items are
+    // NOT an axis by themselves — e.g. the 8×4 stored on MDF rows purely for
+    // sqft rate calculation on challans must not reshape the grid.
+    let axes = dimDefs
+      .filter(d => (d.config || []).length > 0)
+      .map(d => ({ field: d.field, label: d.label, values: orderedValues(d.field, d.config) }))
+      .filter(a => a.values.length > 0)
+
+    // Legacy fallback: nothing configured at all → derive axes from the items
+    // so old data stays visible.
+    if (axes.length === 0) {
+      axes = dimDefs
+        .map(d => ({ field: d.field, label: d.label, values: orderedValues(d.field, d.config) }))
+        .filter(a => a.values.length > 0)
+    }
+
+    // The table renders at most 2 axes; item keys must match the rendered
+    // cells, so drop the least-informative axis (fewest distinct values) if
+    // more are configured.
+    while (axes.length > 2) {
+      let minIdx = 0
+      axes.forEach((a, i) => { if (a.values.length < axes[minIdx].values.length) minIdx = i })
+      axes.splice(minIdx, 1)
+    }
 
     return axes
   }, [items, measurements, thicknesses, grades])
