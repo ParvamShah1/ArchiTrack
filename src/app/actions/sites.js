@@ -154,6 +154,20 @@ export async function deleteSite(id) {
     return { error: error.message }
   }
 
+  // Reclaim storage: remove all laminate photos under this site's folder.
+  // Best-effort — a failed cleanup must not fail the delete.
+  try {
+    const { createServiceClient } = await import('@/lib/supabase/service')
+    const service = createServiceClient()
+    const folder = `${tenantId}/${id}`
+    const { data: files } = await service.storage.from('laminate-photos').list(folder, { limit: 1000 })
+    if (files?.length) {
+      await service.storage.from('laminate-photos').remove(files.map(f => `${folder}/${f.name}`))
+    }
+  } catch (e) {
+    console.error('Error cleaning laminate photos for site:', e)
+  }
+
   revalidatePath('/dashboard/sites')
   return { success: true }
 }

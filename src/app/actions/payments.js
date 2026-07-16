@@ -13,8 +13,9 @@ async function verifyManagerRole() {
   }
 }
 
-// Record a payment for a customer
-export async function recordPayment(customerId, amount, paymentDate, paymentMethod, notes = null) {
+// Record a payment for a customer. `reference` links the payment to a
+// specific challan or site; both empty = on account (unchanged behavior).
+export async function recordPayment(customerId, amount, paymentDate, paymentMethod, notes = null, reference = {}) {
   await verifyManagerRole()
 
   const supabase = await createClient()
@@ -25,18 +26,31 @@ export async function recordPayment(customerId, amount, paymentDate, paymentMeth
   }
 
   try {
-    const { data, error } = await supabase
+    const challanIds = (reference?.challanIds || (reference?.challanId ? [reference.challanId] : []))
+      .filter(Boolean)
+    const paymentData = {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      amount: parseFloat(amount),
+      payment_date: paymentDate,
+      payment_method: paymentMethod,
+      notes: notes,
+      challan_id: challanIds[0] || null,
+      challan_ids: challanIds.length > 0 ? challanIds : null,
+      site_id: reference?.siteId || null,
+    }
+
+    let { data, error } = await supabase
       .from('payments')
-      .insert([{
-        tenant_id: tenantId,
-        customer_id: customerId,
-        amount: parseFloat(amount),
-        payment_date: paymentDate,
-        payment_method: paymentMethod,
-        notes: notes
-      }])
+      .insert([paymentData])
       .select()
       .single()
+
+    // Fallback until the add_payment_reference.sql migration is applied
+    if (error && (error.message.includes("'challan_id'") || error.message.includes("'site_id'") || error.message.includes("'challan_ids'"))) {
+      const { challan_id, challan_ids, site_id, ...withoutRef } = paymentData
+      ;({ data, error } = await supabase.from('payments').insert([withoutRef]).select().single())
+    }
 
     if (error) {
       return { error: error.message }
@@ -58,68 +72,108 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected', data: [] }
 
-  let query = supabase
-    .from('payments')
-    .select('*')
-    .eq('customer_id', customerId)
-    .eq('tenant_id', tenantId)
-    .order('payment_date', { ascending: false })
+  // Embedded challan/site give the reference labels for the history view.
+  // Falls back to a plain select until the add_payment_reference.sql
+  // migration (which creates the FKs the embeds rely on) is applied.
+  function buildQuery(selectClause) {
+    let query = supabase
+      .from('payments')
+      .select(selectClause)
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .order('payment_date', { ascending: false })
 
-  const filterType = filters.filter || 'all'
+    const filterType = filters.filter || 'all'
 
-  if (filterType !== 'all') {
-    const today = new Date()
-    let startDate, endDate
+    if (filterType !== 'all') {
+      const today = new Date()
+      let startDate, endDate
 
-    switch (filterType) {
-      case 'last7days':
-        startDate = new Date(today)
-        startDate.setDate(today.getDate() - 7)
-        query = query.gte('payment_date', startDate.toISOString().split('T')[0])
-        break
+      switch (filterType) {
+        case 'last7days':
+          startDate = new Date(today)
+          startDate.setDate(today.getDate() - 7)
+          query = query.gte('payment_date', startDate.toISOString().split('T')[0])
+          break
 
-      case 'lastMonth':
-        startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-        endDate = new Date(today.getFullYear(), today.getMonth(), 0)
-        query = query
-          .gte('payment_date', startDate.toISOString().split('T')[0])
-          .lte('payment_date', endDate.toISOString().split('T')[0])
-        break
-
-      case 'thisMonth':
-        startDate = new Date(today.getFullYear(), today.getMonth(), 1)
-        query = query.gte('payment_date', startDate.toISOString().split('T')[0])
-        break
-
-      case 'year':
-        if (filters.year) {
-          startDate = new Date(filters.year, 0, 1)
-          endDate = new Date(filters.year, 11, 31)
+        case 'lastMonth':
+          startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+          endDate = new Date(today.getFullYear(), today.getMonth(), 0)
           query = query
             .gte('payment_date', startDate.toISOString().split('T')[0])
             .lte('payment_date', endDate.toISOString().split('T')[0])
-        }
-        break
+          break
 
-      case 'custom':
-        if (filters.startDate) {
-          query = query.gte('payment_date', filters.startDate)
-        }
-        if (filters.endDate) {
-          query = query.lte('payment_date', filters.endDate)
-        }
-        break
+        case 'thisMonth':
+          startDate = new Date(today.getFullYear(), today.getMonth(), 1)
+          query = query.gte('payment_date', startDate.toISOString().split('T')[0])
+          break
+
+        case 'year':
+          if (filters.year) {
+            startDate = new Date(filters.year, 0, 1)
+            endDate = new Date(filters.year, 11, 31)
+            query = query
+              .gte('payment_date', startDate.toISOString().split('T')[0])
+              .lte('payment_date', endDate.toISOString().split('T')[0])
+          }
+          break
+
+        case 'custom':
+          if (filters.startDate) {
+            query = query.gte('payment_date', filters.startDate)
+          }
+          if (filters.endDate) {
+            query = query.lte('payment_date', filters.endDate)
+          }
+          break
+      }
     }
+
+    return query
   }
 
-  const { data, error } = await query
+  let { data, error } = await buildQuery('*, challan:challans(challan_number, site_id), site:sites(address, flat_number)')
+
+  if (error) {
+    ;({ data, error } = await buildQuery('*'))
+  }
 
   if (error) {
     console.error('Error fetching payments:', error)
     return { error: error.message, data: [] }
   }
 
-  return { data: data || [] }
+  let payments = data || []
+
+  // Resolve multi-challan references (challan_ids uuid[]) to numbers + sites
+  // in one query, attached as payment.challans_ref.
+  const allRefIds = [...new Set(payments.flatMap(p => p.challan_ids || []))]
+  if (allRefIds.length > 0) {
+    const { data: refChallans } = await supabase
+      .from('challans')
+      .select('id, challan_number, site_id')
+      .eq('tenant_id', tenantId)
+      .in('id', allRefIds)
+    const byId = new Map((refChallans || []).map(c => [c.id, c]))
+    payments = payments.map(p => ({
+      ...p,
+      challans_ref: (p.challan_ids || []).map(id => byId.get(id)).filter(Boolean),
+    }))
+  }
+
+  // Site filter: keep payments recorded against this site directly, or
+  // against any challan that belongs to it. (On-account payments have no
+  // site linkage, so they drop out of a site-filtered view.)
+  if (filters.siteId) {
+    payments = payments.filter(p =>
+      p.site_id === filters.siteId ||
+      p.challan?.site_id === filters.siteId ||
+      (p.challans_ref || []).some(c => c.site_id === filters.siteId)
+    )
+  }
+
+  return { data: payments }
 }
 
 // Delete a payment

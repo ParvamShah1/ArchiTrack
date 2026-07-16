@@ -28,7 +28,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const [userRole, result, paymentsResult, sites, tenant] = await Promise.all([
     getUserRole(),
     getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
-    getPaymentsByCustomer(id, { filter, year, startDate, endDate }),
+    getPaymentsByCustomer(id, { filter, year, startDate, endDate, siteId }),
     getSitesByCustomer(id),
     getTenant(),
   ])
@@ -85,6 +85,8 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               customerId={id}
               customerName={customer.name}
               totalPending={total_pending}
+              challans={challans}
+              sites={sites}
             />
           </div>
         </div>
@@ -99,8 +101,8 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
 
         {selectedSite && (
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            Billed amount and challans below are for site <span className="font-medium text-neutral-700 dark:text-neutral-300">{selectedSite.address}{selectedSite.flat_number ? `, ${selectedSite.flat_number}` : ''}</span>.
-            Payments and pending balance cover the whole account.
+            Billed amount, challans and payment history below are for site <span className="font-medium text-neutral-700 dark:text-neutral-300">{selectedSite.address}{selectedSite.flat_number ? `, ${selectedSite.flat_number}` : ''}</span> (payments recorded against this site or its challans).
+            Total paid and pending balance cover the whole account.
           </p>
         )}
 
