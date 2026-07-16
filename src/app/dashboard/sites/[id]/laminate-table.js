@@ -134,7 +134,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             <button
                               type="button"
                               onClick={() => setViewingPhoto(laminate)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-brand/10 text-brand border border-brand/20 rounded-lg hover:bg-brand/20 transition-colors"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-600 rounded-lg hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors"
                             >
                               <Camera size={14} />
                               Photo
@@ -189,7 +189,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                                     type="button"
                                     onClick={() => setViewingPhoto(laminate)}
                                     title="View photo"
-                                    className="p-2.5 text-brand hover:bg-brand/10 rounded-lg transition-colors"
+                                    className="p-2.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                                   >
                                     <Camera size={16} />
                                   </button>

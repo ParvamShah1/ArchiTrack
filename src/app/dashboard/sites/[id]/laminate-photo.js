@@ -108,7 +108,7 @@ export function PhotoInput({ photoFile, onChange, existingUrl, onRemoveExisting 
             type="button"
             onClick={() => cameraRef.current?.click()}
             disabled={compressing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
           >
             {compressing ? <Loader2 size={17} className="animate-spin" /> : <Camera size={17} />}
             {compressing ? 'Processing...' : 'Take Photo'}
@@ -117,7 +117,7 @@ export function PhotoInput({ photoFile, onChange, existingUrl, onRemoveExisting 
             type="button"
             onClick={() => galleryRef.current?.click()}
             disabled={compressing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
           >
             <ImageIcon size={17} />
             Gallery
