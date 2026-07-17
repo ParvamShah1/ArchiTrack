@@ -1,13 +1,21 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import CustomerSearch from './customer-search'
 import SitesList from './sites-list'
+import { getRecentSiteCustomers } from '@/app/actions/sites'
+import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
-import { Plus, User } from 'lucide-react'
+import { Plus, User, ChevronRight } from 'lucide-react'
 
 export default function SitesPage() {
   const [selectedCustomer, setSelectedCustomer] = useState(null)
+  // Customers with the latest site activity — shown instead of a blank page
+  const [recentCustomers, setRecentCustomers] = useState(null)
+
+  useEffect(() => {
+    getRecentSiteCustomers().then(data => setRecentCustomers(Array.isArray(data) ? data : []))
+  }, [])
 
   return (
     <div>
@@ -57,8 +65,44 @@ export default function SitesPage() {
       {selectedCustomer ? (
         <SitesList customerId={selectedCustomer.id} />
       ) : (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
-          <p className="text-neutral-600 dark:text-neutral-400">Search and select a customer to view their sites</p>
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
+          <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
+            <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">Recent Site Activity</h2>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Customers with the most recently added or updated sites</p>
+          </div>
+
+          {recentCustomers === null ? (
+            <div className="p-4 space-y-3">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="h-14 rounded-xl bg-neutral-100 dark:bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          ) : recentCustomers.length === 0 ? (
+            <p className="p-12 text-center text-neutral-600 dark:text-neutral-400">
+              No sites yet. Search a customer above to add their first site.
+            </p>
+          ) : (
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {recentCustomers.map(({ customer, latestSite, lastActivity }) => (
+                <button
+                  key={customer.id}
+                  onClick={() => setSelectedCustomer(customer)}
+                  className="w-full flex items-center gap-3 px-4 sm:px-6 py-3.5 text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{customer.name}</p>
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400 truncate">
+                      {latestSite.flat_number ? `${latestSite.flat_number}, ` : ''}{latestSite.address}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-xs text-neutral-400 dark:text-neutral-500 hidden sm:inline">{formatDate(lastActivity)}</span>
+                    <ChevronRight size={18} className="text-neutral-400 dark:text-neutral-500" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

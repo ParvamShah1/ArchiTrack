@@ -134,6 +134,56 @@ export async function updateSite(id, formData) {
   redirect(`/dashboard/sites/${id}`)
 }
 
+// Customers ordered by most recent site activity (site added, or laminate
+// entry added to one of their sites) — powers the sites landing page list.
+export async function getRecentSiteCustomers(limit = 15) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return []
+
+  const [{ data: sites }, { data: laminates }] = await Promise.all([
+    supabase
+      .from('sites')
+      .select('id, address, flat_number, created_at, customer:customers(id, name, phone, email)')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false })
+      .limit(300),
+    supabase
+      .from('laminate_entries')
+      .select('site_id, created_at')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+  ])
+
+  if (!sites?.length) return []
+
+  // Latest laminate timestamp per site
+  const lamBySite = new Map()
+  for (const l of laminates || []) {
+    if (!lamBySite.has(l.site_id)) lamBySite.set(l.site_id, l.created_at)
+  }
+
+  // Group by customer, keeping the most recent activity + that site
+  const byCustomer = new Map()
+  for (const site of sites) {
+    if (!site.customer) continue
+    const activity = [site.created_at, lamBySite.get(site.id)].filter(Boolean).sort().pop()
+    const existing = byCustomer.get(site.customer.id)
+    if (!existing || activity > existing.lastActivity) {
+      byCustomer.set(site.customer.id, {
+        customer: site.customer,
+        latestSite: { address: site.address, flat_number: site.flat_number },
+        lastActivity: activity,
+      })
+    }
+  }
+
+  return [...byCustomer.values()]
+    .sort((a, b) => (a.lastActivity < b.lastActivity ? 1 : -1))
+    .slice(0, limit)
+}
+
 // Delete site
 export async function deleteSite(id) {
   const supabase = await createClient()
@@ -152,6 +202,20 @@ export async function deleteSite(id) {
 
   if (error) {
     return { error: error.message }
+  }
+
+  // Reclaim storage: remove all laminate photos under this site's folder.
+  // Best-effort — a failed cleanup must not fail the delete.
+  try {
+    const { createServiceClient } = await import('@/lib/supabase/service')
+    const service = createServiceClient()
+    const folder = `${tenantId}/${id}`
+    const { data: files } = await service.storage.from('laminate-photos').list(folder, { limit: 1000 })
+    if (files?.length) {
+      await service.storage.from('laminate-photos').remove(files.map(f => `${folder}/${f.name}`))
+    }
+  } catch (e) {
+    console.error('Error cleaning laminate photos for site:', e)
   }
 
   revalidatePath('/dashboard/sites')

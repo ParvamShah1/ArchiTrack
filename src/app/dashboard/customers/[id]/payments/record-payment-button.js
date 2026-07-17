@@ -5,13 +5,24 @@ import { recordPayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import Modal from '@/components/modal'
-import { todayLocal } from '@/lib/utils'
+import SearchableSelect from '@/components/searchable-select'
+import { todayLocal, formatDate } from '@/lib/utils'
 
-export default function RecordPaymentButton({ customerId, customerName, totalPending }) {
+const REF_MODES = [
+  { key: 'account', label: 'On Account' },
+  { key: 'challan', label: 'Against Challan' },
+  { key: 'site', label: 'Against Site' },
+]
+
+export default function RecordPaymentButton({ customerId, customerName, totalPending, challans = [], sites = [] }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [amount, setAmount] = useState('')
+  // Payment reference: on account (default) / against challan(s) / against a site
+  const [refMode, setRefMode] = useState('account')
+  const [refChallanIds, setRefChallanIds] = useState([])
+  const [refSiteId, setRefSiteId] = useState('')
   const router = useRouter()
 
   const numericAmount = parseFloat(amount) || 0
@@ -19,6 +30,16 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+
+    if (refMode === 'challan' && refChallanIds.length === 0) {
+      setError('Please select at least one challan this payment is against')
+      return
+    }
+    if (refMode === 'site' && !refSiteId) {
+      setError('Please select the site this payment is against')
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -28,7 +49,12 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     const paymentMethod = formData.get('payment_method')
     const notes = formData.get('notes')
 
-    const result = await recordPayment(customerId, amount, paymentDate, paymentMethod, notes)
+    const reference = {
+      challanIds: refMode === 'challan' ? refChallanIds : [],
+      siteId: refMode === 'site' ? refSiteId : null,
+    }
+
+    const result = await recordPayment(customerId, amount, paymentDate, paymentMethod, notes, reference)
 
     if (result.error) {
       setError(result.error)
@@ -37,6 +63,9 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
       // Reset form and state
       e.target.reset()
       setAmount('')
+      setRefMode('account')
+      setRefChallanIds([])
+      setRefSiteId('')
       setLoading(false)
       setError(null)
       setIsOpen(false)
@@ -51,6 +80,9 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     setLoading(false)
     setError(null)
     setAmount('')
+    setRefMode('account')
+    setRefChallanIds([])
+    setRefSiteId('')
   }
 
   return (
@@ -86,6 +118,96 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                  Payment For *
+                </label>
+                <div className="grid grid-cols-3 gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+                  {REF_MODES.map(mode => (
+                    <button
+                      key={mode.key}
+                      type="button"
+                      onClick={() => { setRefMode(mode.key); setError(null) }}
+                      className={`px-2 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+                        refMode === mode.key
+                          ? 'bg-brand text-brand-contrast shadow-sm'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                {refMode === 'challan' && (
+                  <div className="mt-2">
+                    {challans.length === 0 ? (
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">No challans found for this customer.</p>
+                    ) : (
+                      <>
+                        <SearchableSelect
+                          value=""
+                          onChange={(v) => {
+                            if (v && !refChallanIds.includes(v)) setRefChallanIds(prev => [...prev, v])
+                            setError(null)
+                          }}
+                          placeholder={refChallanIds.length > 0 ? 'Add another challan...' : 'Select challan(s)...'}
+                          options={challans
+                            .filter(c => !refChallanIds.includes(c.id))
+                            .map(c => ({
+                              value: c.id,
+                              label: `#${c.challan_number} — ${formatDate(c.date)} — ₹${parseFloat(c.total_amount).toLocaleString('en-IN')}`,
+                            }))}
+                        />
+                        {refChallanIds.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {refChallanIds.map(id => {
+                              const c = challans.find(ch => ch.id === id)
+                              if (!c) return null
+                              return (
+                                <span
+                                  key={id}
+                                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 bg-brand/10 text-brand border border-brand/20 rounded-lg text-sm font-medium"
+                                >
+                                  #{c.challan_number} · ₹{parseFloat(c.total_amount).toLocaleString('en-IN')}
+                                  <button
+                                    type="button"
+                                    onClick={() => setRefChallanIds(prev => prev.filter(x => x !== id))}
+                                    className="p-1 hover:bg-brand/20 rounded"
+                                    aria-label={`Remove challan ${c.challan_number}`}
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {refMode === 'site' && (
+                  <div className="mt-2">
+                    {sites.length === 0 ? (
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">No sites found for this customer.</p>
+                    ) : (
+                      <SearchableSelect
+                        value={refSiteId}
+                        onChange={(v) => { setRefSiteId(v || ''); setError(null) }}
+                        clearable
+                        placeholder="Select site..."
+                        options={sites.map(s => ({
+                          value: s.id,
+                          label: `${s.flat_number ? `${s.flat_number}, ` : ''}${s.address}`,
+                        }))}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                   Amount *

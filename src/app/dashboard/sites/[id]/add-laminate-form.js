@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { todayLocal } from '@/lib/utils'
 import SearchableSelect from '@/components/searchable-select'
+import { PhotoInput } from './laminate-photo'
 
 const NEW_ROOM = '__new__'
 
@@ -38,6 +39,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
   const [panels, setPanels] = useState(null)
   const [modelName, setModelName] = useState('')
   const [description, setDescription] = useState('')
+  const [photoFile, setPhotoFile] = useState(null)
 
   useEffect(() => {
     if (isOpen && panels === null) {
@@ -65,6 +67,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
   function resetFields() {
     setModelName('')
     setDescription('')
+    setPhotoFile(null)
     setRoomChoice(existingRooms.length === 0 ? NEW_ROOM : '')
     setCustomRoom('')
   }
@@ -79,6 +82,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
 
     const formData = new FormData(e.target)
     formData.set('room', resolvedRoom)
+    if (photoFile) formData.set('photo', photoFile)
     const result = await createLaminate(siteId, formData)
 
     if (result.error) {
@@ -233,6 +237,14 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
             className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
             placeholder="Describe the laminate details"
           />
+        </div>
+
+        {/* Photo */}
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Photo <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+          </label>
+          <PhotoInput photoFile={photoFile} onChange={setPhotoFile} />
         </div>
 
         {/* Notes */}

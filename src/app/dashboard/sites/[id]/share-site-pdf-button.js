@@ -4,19 +4,51 @@ import { useState } from 'react'
 import { Download, Share2, FileText, X } from 'lucide-react'
 import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
+import { laminatePhotoUrl } from './laminate-photo'
 
 const COLUMNS = [
   { key: 'room', label: 'Room', weight: 1 },
   { key: 'model_name', label: 'Model', weight: 1.3 },
   { key: 'description', label: 'Description', weight: 1.8 },
+  { key: 'rate', label: 'Rate', weight: 0.8 },
   { key: 'date', label: 'Date', weight: 0.9 },
   { key: 'notes', label: 'Notes', weight: 1.6 },
 ]
 
+// Fetch a stored photo and return it as a JPEG data URL with dimensions
+// (jsPDF needs both). Returns null on any failure — the PDF just skips it.
+async function loadPhotoForPdf(path) {
+  try {
+    const res = await fetch(laminatePhotoUrl(path))
+    if (!res.ok) return null
+    const blob = await res.blob()
+    const dataUrl = await new Promise((resolve, reject) => {
+      const fr = new FileReader()
+      fr.onload = () => resolve(fr.result)
+      fr.onerror = reject
+      fr.readAsDataURL(blob)
+    })
+    const dims = await new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })
+      img.onerror = () => resolve(null)
+      img.src = dataUrl
+    })
+    if (!dims) return null
+    return { dataUrl, ...dims }
+  } catch {
+    return null
+  }
+}
+
 export default function ShareSitePdfButton({ site, tenant }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState(() => new Set(COLUMNS.map(c => c.key)))
+  // Off by default — embedding photos downloads each one (egress)
+  const [includePhotos, setIncludePhotos] = useState(false)
   const [busy, setBusy] = useState(null) // 'download' | 'share' | null
+
+  const hasAnyPhoto = (site.laminate_entries || []).some(l => l.photo_path)
 
   function toggleColumn(key) {
     setSelected(prev => {
@@ -33,6 +65,8 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
   function cellValue(laminate, key) {
     if (key === 'date') return laminate.date ? formatDate(laminate.date) : '—'
+    // "Rs" instead of ₹ — jsPDF's built-in fonts have no rupee glyph
+    if (key === 'rate') return laminate.rate != null ? `Rs ${Number(laminate.rate).toLocaleString('en-IN')}` : '—'
     return laminate[key] ? String(laminate[key]) : '—'
   }
 
@@ -117,6 +151,19 @@ export default function ShareSitePdfButton({ site, tenant }) {
       y += 7
     }
 
+    // Prefetch photos in parallel when requested
+    const photoMap = new Map()
+    if (includePhotos) {
+      await Promise.all(
+        laminates
+          .filter(l => l.photo_path)
+          .map(async l => {
+            const photo = await loadPhotoForPdf(l.photo_path)
+            if (photo) photoMap.set(l.id, photo)
+          })
+      )
+    }
+
     laminates.forEach(laminate => {
       const cellLines = layout.map(col =>
         pdf.splitTextToSize(cellValue(laminate, col.key), col.width - 3)
@@ -131,6 +178,23 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
       layout.forEach((col, i) => pdf.text(cellLines[i], col.x + 1, y))
       y += rowHeight
+
+      // Photo below the row (kept small: ~40mm wide, capped height)
+      const photo = photoMap.get(laminate.id)
+      if (photo) {
+        let imgW = 40
+        let imgH = (photo.h * imgW) / photo.w
+        if (imgH > 50) {
+          imgH = 50
+          imgW = (photo.w * imgH) / photo.h
+        }
+        if (y + imgH > pageHeight - margin) {
+          pdf.addPage()
+          y = margin
+        }
+        pdf.addImage(photo.dataUrl, 'JPEG', margin + 1, y - 2, imgW, imgH)
+        y += imgH + 4
+      }
 
       pdf.setDrawColor(235)
       pdf.line(margin, y - 3, pageWidth - margin, y - 3)
@@ -231,6 +295,21 @@ export default function ShareSitePdfButton({ site, tenant }) {
                   <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{col.label}</span>
                 </label>
               ))}
+
+              {hasAnyPhoto && (
+                <label className="flex items-center gap-3 px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-xl cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={includePhotos}
+                    onChange={() => setIncludePhotos(v => !v)}
+                    className="w-4 h-4 accent-[var(--color-brand)]"
+                  />
+                  <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+                    Photos
+                    <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">Embeds each entry&rsquo;s photo in the PDF (larger file)</span>
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="flex gap-3">

@@ -26,6 +26,24 @@ export default function PaymentHistory({ payments, customerId }) {
     }
   }
 
+  // "Against Challans #12, #15" / "Against Site: ..." / null for on-account
+  function referenceLabel(payment) {
+    const refNumbers = (payment.challans_ref || []).map(c => c.challan_number)
+    if (refNumbers.length === 0 && payment.challan_id && payment.challan?.challan_number) {
+      refNumbers.push(payment.challan.challan_number)
+    }
+    if (refNumbers.length > 0) {
+      return `Against Challan${refNumbers.length > 1 ? 's' : ''} ${refNumbers.map(n => `#${n}`).join(', ')}`
+    }
+    if (payment.challan_id) return 'Against Challan'
+    if (payment.site_id) {
+      const site = payment.site
+      const name = site ? `${site.flat_number ? `${site.flat_number}, ` : ''}${site.address}` : ''
+      return `Against Site${name ? `: ${name}` : ''}`
+    }
+    return null
+  }
+
   if (payments.length === 0) {
     return (
       <div className="text-center py-12">
@@ -49,6 +67,9 @@ export default function PaymentHistory({ payments, customerId }) {
               <span className="ml-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">{payment.payment_method}</span>
             </p>
             <p className="text-sm text-neutral-700 dark:text-neutral-300">{formatDate(payment.payment_date)}</p>
+            {referenceLabel(payment) && (
+              <p className="text-xs font-medium text-brand mt-0.5">{referenceLabel(payment)}</p>
+            )}
             {payment.notes && (
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{payment.notes}</p>
             )}
@@ -73,6 +94,7 @@ export default function PaymentHistory({ payments, customerId }) {
             <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Date</th>
             <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Amount</th>
             <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Method</th>
+            <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Reference</th>
             <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Notes</th>
             <th className="text-center py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
           </tr>
@@ -88,6 +110,11 @@ export default function PaymentHistory({ payments, customerId }) {
               </td>
               <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">
                 {payment.payment_method}
+              </td>
+              <td className="py-3 px-4 text-sm">
+                {referenceLabel(payment)
+                  ? <span className="text-brand font-medium">{referenceLabel(payment)}</span>
+                  : <span className="text-neutral-500 dark:text-neutral-400">On Account</span>}
               </td>
               <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm">
                 {payment.notes || '—'}

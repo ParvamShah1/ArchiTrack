@@ -2,14 +2,17 @@
 
 import { deleteLaminate } from '@/app/actions/laminates'
 import { formatDate } from '@/lib/utils'
-import { Trash2, Edit, ChevronDown, Plus } from 'lucide-react'
+import { Trash2, Edit, ChevronDown, Plus, Camera } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import EditLaminateModal from './edit-laminate-modal'
+import { PhotoViewer } from './laminate-photo'
 
 export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   const router = useRouter()
   const [editingLaminate, setEditingLaminate] = useState(null)
+  // Photo being viewed — image bytes download only when this opens
+  const [viewingPhoto, setViewingPhoto] = useState(null)
 
   // Group entries by room (in order of first appearance)
   const roomGroups = []
@@ -122,10 +125,22 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                         {laminate.notes && (
                           <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes}</p>
                         )}
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                          {formatDate(laminate.date)}
-                          {laminate.rate != null && <span> · Rate ₹{Number(laminate.rate).toLocaleString('en-IN')}</span>}
-                        </p>
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                            {formatDate(laminate.date)}
+                            {laminate.rate != null && <span> · Rate ₹{Number(laminate.rate).toLocaleString('en-IN')}</span>}
+                          </p>
+                          {laminate.photo_path && (
+                            <button
+                              type="button"
+                              onClick={() => setViewingPhoto(laminate)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-600 rounded-lg hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors"
+                            >
+                              <Camera size={14} />
+                              Photo
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -169,6 +184,16 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex justify-end gap-2">
+                                {laminate.photo_path && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingPhoto(laminate)}
+                                    title="View photo"
+                                    className="p-2.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                                  >
+                                    <Camera size={16} />
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => setEditingLaminate(laminate)}
                                   className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -215,6 +240,15 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
           laminate={editingLaminate}
           siteId={siteId}
           onClose={() => setEditingLaminate(null)}
+        />
+      )}
+
+      {/* Photo Viewer — lazy: downloads the image only on open */}
+      {viewingPhoto && (
+        <PhotoViewer
+          path={viewingPhoto.photo_path}
+          title={`${viewingPhoto.room} — ${viewingPhoto.model_name}`}
+          onClose={() => setViewingPhoto(null)}
         />
       )}
     </>
