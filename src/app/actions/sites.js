@@ -88,6 +88,9 @@ export async function createSite(customerId, formData) {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
     salesperson: formData.get('salesperson')?.trim() || null,
+    owner_name: formData.get('owner_name')?.trim() || null,
+    owner_phone: formData.get('owner_phone')?.trim() || null,
+    additional_details: formData.get('additional_details')?.trim() || null,
   }
 
   const { data, error } = await supabase
@@ -118,6 +121,9 @@ export async function updateSite(id, formData) {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
     salesperson: formData.get('salesperson')?.trim() || null,
+    owner_name: formData.get('owner_name')?.trim() || null,
+    owner_phone: formData.get('owner_phone')?.trim() || null,
+    additional_details: formData.get('additional_details')?.trim() || null,
   }
 
   const { error } = await supabase

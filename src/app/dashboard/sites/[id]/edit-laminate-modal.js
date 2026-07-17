@@ -5,12 +5,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import Modal from '@/components/modal'
-import { PhotoInput, laminatePhotoUrl } from './laminate-photo'
+import { PhotoInput, laminatePhotoPaths } from './laminate-photo'
 
 export default function EditLaminateModal({ laminate, siteId, onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [photoFile, setPhotoFile] = useState(null)
-  const [removePhoto, setRemovePhoto] = useState(false)
+  const [photoFiles, setPhotoFiles] = useState([])
+  const [existingPaths, setExistingPaths] = useState(() => laminatePhotoPaths(laminate))
   const router = useRouter()
 
   async function handleSubmit(e) {
@@ -18,8 +18,8 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
     setIsSubmitting(true)
 
     const formData = new FormData(e.target)
-    if (photoFile) formData.set('photo', photoFile)
-    if (removePhoto && !photoFile) formData.set('remove_photo', 'true')
+    formData.set('keep_photo_paths', JSON.stringify(existingPaths))
+    photoFiles.forEach(f => formData.append('photos', f))
     const result = await updateLaminate(laminate.id, siteId, formData)
 
     if (result.error) {
@@ -129,19 +129,14 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
           {/* Photo */}
           <div>
             <label className="block text-sm font-medium mb-2">
-              Photo <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              Photos <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
             <PhotoInput
-              photoFile={photoFile}
-              onChange={setPhotoFile}
-              existingUrl={!removePhoto ? laminatePhotoUrl(laminate.photo_path) : null}
-              onRemoveExisting={() => setRemovePhoto(true)}
+              newFiles={photoFiles}
+              onNewFiles={setPhotoFiles}
+              existingPaths={existingPaths}
+              onExistingPaths={setExistingPaths}
             />
-            {removePhoto && !photoFile && (
-              <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                Photo will be removed when you update. <button type="button" className="underline" onClick={() => setRemovePhoto(false)}>Undo</button>
-              </p>
-            )}
           </div>
 
           {/* Notes */}

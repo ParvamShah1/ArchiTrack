@@ -63,6 +63,14 @@ export default async function SiteDetailsPage({ params }) {
                 Salesperson: <span className="font-medium text-neutral-900 dark:text-neutral-100">{site.salesperson}</span>
               </p>
             )}
+            {(site.owner_name || site.owner_phone) && (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+                Site Owner: <span className="font-medium text-neutral-900 dark:text-neutral-100">{[site.owner_name, site.owner_phone].filter(Boolean).join(' · ')}</span>
+              </p>
+            )}
+            {site.additional_details && (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1 whitespace-pre-line">{site.additional_details}</p>
+            )}
           </div>
         </div>
       </div>
