@@ -39,7 +39,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
   const [panels, setPanels] = useState(null)
   const [modelName, setModelName] = useState('')
   const [description, setDescription] = useState('')
-  const [photoFile, setPhotoFile] = useState(null)
+  const [photoFiles, setPhotoFiles] = useState([])
 
   useEffect(() => {
     if (isOpen && panels === null) {
@@ -67,7 +67,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
   function resetFields() {
     setModelName('')
     setDescription('')
-    setPhotoFile(null)
+    setPhotoFiles([])
     setRoomChoice(existingRooms.length === 0 ? NEW_ROOM : '')
     setCustomRoom('')
   }
@@ -82,7 +82,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
 
     const formData = new FormData(e.target)
     formData.set('room', resolvedRoom)
-    if (photoFile) formData.set('photo', photoFile)
+    photoFiles.forEach(f => formData.append('photos', f))
     const result = await createLaminate(siteId, formData)
 
     if (result.error) {

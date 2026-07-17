@@ -9,17 +9,30 @@ import { randomUUID } from 'crypto'
 
 const PHOTO_BUCKET = 'laminate-photos'
 
-// Upload a laminate photo (already compressed client-side) and return its
-// storage path. Uses the service client — tenant scoping is enforced by the
+// Upload laminate photos (already compressed client-side) and return their
+// storage paths. Uses the service client — tenant scoping is enforced by the
 // {tenantId}/{siteId}/ path prefix set here, never by the caller.
-async function uploadPhoto(tenantId, siteId, photoFile) {
+// On any failure the already-uploaded files are removed (all-or-nothing).
+async function uploadPhotos(tenantId, siteId, photoFiles) {
   const service = createServiceClient()
-  const path = `${tenantId}/${siteId}/${randomUUID()}.jpg`
-  const { error } = await service.storage
-    .from(PHOTO_BUCKET)
-    .upload(path, photoFile, { contentType: photoFile.type || 'image/jpeg' })
-  if (error) return { error: error.message }
-  return { path }
+  const paths = []
+  for (const photoFile of photoFiles) {
+    const path = `${tenantId}/${siteId}/${randomUUID()}.jpg`
+    const { error } = await service.storage
+      .from(PHOTO_BUCKET)
+      .upload(path, photoFile, { contentType: photoFile.type || 'image/jpeg' })
+    if (error) {
+      await removePhotos(paths)
+      return { error: error.message }
+    }
+    paths.push(path)
+  }
+  return { paths }
+}
+
+// Photo files present in a form submission (skips empty placeholders)
+function photoFilesFrom(formData) {
+  return formData.getAll('photos').filter(f => f && typeof f === 'object' && f.size > 0)
 }
 
 async function removePhotos(paths) {
@@ -57,13 +70,13 @@ export async function createLaminate(siteId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  // Optional photo (compressed client-side to ~150-300KB)
-  let photoPath = null
-  const photo = formData.get('photo')
-  if (photo && typeof photo === 'object' && photo.size > 0) {
-    const upload = await uploadPhoto(tenantId, siteId, photo)
+  // Optional photos (each compressed client-side to ~150-300KB)
+  let photoPaths = []
+  const photos = photoFilesFrom(formData)
+  if (photos.length > 0) {
+    const upload = await uploadPhotos(tenantId, siteId, photos)
     if (upload.error) return { error: `Photo upload failed: ${upload.error}` }
-    photoPath = upload.path
+    photoPaths = upload.paths
   }
 
   const laminateData = {
@@ -75,7 +88,8 @@ export async function createLaminate(siteId, formData) {
     notes: formData.get('notes') || null,
     date: formData.get('date'),
     rate: parseFloat(formData.get('rate')) || null,
-    photo_path: photoPath,
+    photo_paths: photoPaths.length > 0 ? photoPaths : null,
+    photo_path: photoPaths[0] || null,
   }
 
   const { error } = await supabase
@@ -83,8 +97,8 @@ export async function createLaminate(siteId, formData) {
     .insert([laminateData])
 
   if (error) {
-    // Don't leave an orphaned file behind if the row failed to insert
-    await removePhotos([photoPath])
+    // Don't leave orphaned files behind if the row failed to insert
+    await removePhotos(photoPaths)
     return { error: error.message }
   }
 
@@ -102,14 +116,14 @@ export async function updateLaminate(id, siteId, formData) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
-  // Current photo (to clean up when replaced or removed)
+  // Current photos (to clean up removed ones)
   const { data: existing } = await supabase
     .from('laminate_entries')
-    .select('photo_path')
+    .select('photo_path, photo_paths')
     .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
-  const oldPath = existing?.photo_path || null
+  const oldPaths = existing?.photo_paths || (existing?.photo_path ? [existing.photo_path] : [])
 
   const laminateData = {
     room: formData.get('room'),
@@ -120,16 +134,28 @@ export async function updateLaminate(id, siteId, formData) {
     rate: parseFloat(formData.get('rate')) || null,
   }
 
-  const removePhoto = formData.get('remove_photo') === 'true'
-  const photo = formData.get('photo')
-  let newPath = null
-  if (photo && typeof photo === 'object' && photo.size > 0) {
-    const upload = await uploadPhoto(tenantId, siteId, photo)
-    if (upload.error) return { error: `Photo upload failed: ${upload.error}` }
-    newPath = upload.path
-    laminateData.photo_path = newPath
-  } else if (removePhoto) {
-    laminateData.photo_path = null
+  // keep_photo_paths: existing photos the user kept (JSON array). Absent →
+  // photos untouched (older clients / callers without photo UI).
+  const keepRaw = formData.get('keep_photo_paths')
+  let toDelete = []
+  let newPaths = []
+  if (keepRaw !== null) {
+    let keep = []
+    try { keep = JSON.parse(keepRaw) || [] } catch { keep = [] }
+    // Only paths that actually belong to this entry can be kept
+    keep = keep.filter(p => oldPaths.includes(p))
+    toDelete = oldPaths.filter(p => !keep.includes(p))
+
+    const photos = photoFilesFrom(formData)
+    if (photos.length > 0) {
+      const upload = await uploadPhotos(tenantId, siteId, photos)
+      if (upload.error) return { error: `Photo upload failed: ${upload.error}` }
+      newPaths = upload.paths
+    }
+
+    const finalPaths = [...keep, ...newPaths]
+    laminateData.photo_paths = finalPaths.length > 0 ? finalPaths : null
+    laminateData.photo_path = finalPaths[0] || null
   }
 
   const { error } = await supabase
@@ -139,14 +165,12 @@ export async function updateLaminate(id, siteId, formData) {
     .eq('id', id)
 
   if (error) {
-    await removePhotos([newPath])
+    await removePhotos(newPaths)
     return { error: error.message }
   }
 
-  // Reclaim storage for the replaced/removed photo
-  if (oldPath && (newPath || removePhoto)) {
-    await removePhotos([oldPath])
-  }
+  // Reclaim storage for photos the user removed
+  await removePhotos(toDelete)
 
   revalidatePath(`/dashboard/sites/${siteId}`)
   return { success: true }
@@ -164,7 +188,7 @@ export async function deleteLaminate(id, siteId) {
 
   const { data: existing } = await supabase
     .from('laminate_entries')
-    .select('photo_path')
+    .select('photo_path, photo_paths')
     .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
@@ -179,8 +203,8 @@ export async function deleteLaminate(id, siteId) {
     return { error: error.message }
   }
 
-  // Reclaim storage
-  await removePhotos([existing?.photo_path])
+  // Reclaim storage (all photos)
+  await removePhotos(existing?.photo_paths || [existing?.photo_path])
 
   revalidatePath(`/dashboard/sites/${siteId}`)
   return { success: true }

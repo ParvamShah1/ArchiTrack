@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Download, Share2, FileText, X } from 'lucide-react'
 import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
-import { laminatePhotoUrl } from './laminate-photo'
+import { laminatePhotoUrl, laminatePhotoPaths } from './laminate-photo'
 
 const COLUMNS = [
   { key: 'room', label: 'Room', weight: 1 },
@@ -48,7 +48,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
   const [includePhotos, setIncludePhotos] = useState(false)
   const [busy, setBusy] = useState(null) // 'download' | 'share' | null
 
-  const hasAnyPhoto = (site.laminate_entries || []).some(l => l.photo_path)
+  const hasAnyPhoto = (site.laminate_entries || []).some(l => laminatePhotoPaths(l).length > 0)
 
   function toggleColumn(key) {
     setSelected(prev => {
@@ -110,6 +110,10 @@ export default function ShareSitePdfButton({ site, tenant }) {
       pdf.text(`Customer: ${site.customer.name}${site.customer.phone ? ` (${site.customer.phone})` : ''}`, margin, y)
       y += 6
     }
+    if (site.owner_name || site.owner_phone) {
+      pdf.text(`Site Owner: ${[site.owner_name, site.owner_phone].filter(Boolean).join(' - ')}`, margin, y)
+      y += 6
+    }
     const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     pdf.text(`Date: ${today}`, margin, y)
     y += 8
@@ -156,10 +160,10 @@ export default function ShareSitePdfButton({ site, tenant }) {
     if (includePhotos) {
       await Promise.all(
         laminates
-          .filter(l => l.photo_path)
+          .filter(l => laminatePhotoPaths(l).length > 0)
           .map(async l => {
-            const photo = await loadPhotoForPdf(l.photo_path)
-            if (photo) photoMap.set(l.id, photo)
+            const photos = (await Promise.all(laminatePhotoPaths(l).map(loadPhotoForPdf))).filter(Boolean)
+            if (photos.length) photoMap.set(l.id, photos)
           })
       )
     }
@@ -179,21 +183,35 @@ export default function ShareSitePdfButton({ site, tenant }) {
       layout.forEach((col, i) => pdf.text(cellLines[i], col.x + 1, y))
       y += rowHeight
 
-      // Photo below the row (kept small: ~40mm wide, capped height)
-      const photo = photoMap.get(laminate.id)
-      if (photo) {
-        let imgW = 40
-        let imgH = (photo.h * imgW) / photo.w
-        if (imgH > 50) {
-          imgH = 50
-          imgW = (photo.w * imgH) / photo.h
+      // Photos below the row — side by side (~40mm wide each), wrapping into
+      // multiple rows when an entry has more than fit across the page
+      const entryPhotos = photoMap.get(laminate.id) || []
+      if (entryPhotos.length > 0) {
+        const slotW = 40
+        const gap = 4
+        const perRow = Math.max(1, Math.floor((contentWidth + gap) / (slotW + gap)))
+        for (let i = 0; i < entryPhotos.length; i += perRow) {
+          const row = entryPhotos.slice(i, i + perRow).map(photo => {
+            let imgW = slotW
+            let imgH = (photo.h * imgW) / photo.w
+            if (imgH > 50) {
+              imgH = 50
+              imgW = (photo.w * imgH) / photo.h
+            }
+            return { photo, imgW, imgH }
+          })
+          const rowH = Math.max(...row.map(r => r.imgH))
+          if (y + rowH > pageHeight - margin) {
+            pdf.addPage()
+            y = margin
+          }
+          let px = margin + 1
+          for (const r of row) {
+            pdf.addImage(r.photo.dataUrl, 'JPEG', px, y - 2, r.imgW, r.imgH)
+            px += slotW + gap
+          }
+          y += rowH + 4
         }
-        if (y + imgH > pageHeight - margin) {
-          pdf.addPage()
-          y = margin
-        }
-        pdf.addImage(photo.dataUrl, 'JPEG', margin + 1, y - 2, imgW, imgH)
-        y += imgH + 4
       }
 
       pdf.setDrawColor(235)

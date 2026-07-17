@@ -57,6 +57,33 @@ export default async function NewSitePage({ searchParams }) {
               placeholder="e.g., A-101, Flat 5B, Villa 3"
             />
           </div>
+          {/* Site Owner */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="owner_name" className="block text-sm font-medium mb-2">
+                Site Owner Name
+              </label>
+              <input
+                type="text"
+                id="owner_name"
+                name="owner_name"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+                placeholder="e.g., Mr. Sharma"
+              />
+            </div>
+            <div>
+              <label htmlFor="owner_phone" className="block text-sm font-medium mb-2">
+                Owner Contact
+              </label>
+              <input
+                type="tel"
+                id="owner_phone"
+                name="owner_phone"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+                placeholder="Phone number"
+              />
+            </div>
+          </div>
 
           {/* Address */}
           <div>
@@ -86,6 +113,21 @@ export default async function NewSitePage({ searchParams }) {
               placeholder="Name of the salesperson for this site"
             />
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site. Leave blank to skip.</p>
+          </div>
+
+
+          {/* Additional Details */}
+          <div>
+            <label htmlFor="additional_details" className="block text-sm font-medium mb-2">
+              Additional Site Details <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <textarea
+              id="additional_details"
+              name="additional_details"
+              rows={2}
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
+              placeholder="Any other details about this site"
+            />
           </div>
 
           {/* Actions */}
