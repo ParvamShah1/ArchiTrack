@@ -628,10 +628,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
                         type="number"
-                        min="1"
+                        min={item.inventory_id ? '1' : '0.001'}
+                        step={item.inventory_id ? '1' : '0.001'}
                         max={item.maxQuantity || undefined}
                         value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', parseInt(e.target.value) || 0)}
+                        onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
@@ -888,10 +889,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       <td className="px-4 py-3">
                         <input
                           type="number"
-                          min="1"
+                          min={item.inventory_id ? '1' : '0.001'}
+                          step={item.inventory_id ? '1' : '0.001'}
                           max={item.maxQuantity || undefined}
                           value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', parseInt(e.target.value) || 0)}
+                          onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                           required
                         />
