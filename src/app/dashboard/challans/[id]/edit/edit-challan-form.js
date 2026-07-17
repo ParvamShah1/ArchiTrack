@@ -2,13 +2,15 @@
 
 import { useState, useEffect } from 'react'
 import { updateChallan } from '@/app/actions/challans'
+import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { getLaminatesBySite } from '@/app/actions/laminates'
-import { todayLocal, autoGrowTextarea } from '@/lib/utils'
+import { todayLocal, autoGrowTextarea, formatDate } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import DescriptionSuggest from '@/components/description-suggest'
 
 export default function EditChallanForm({ challan, inventory, customers, initialSites }) {
   const router = useRouter()
@@ -83,6 +85,33 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   // Laminate entries of the selected site, offered as quick-add challan items
   const [siteProducts, setSiteProducts] = useState([])
 
+  // Self-recalling rates: last rate per item, per customer + global.
+  // Applies to newly added items only — saved rates are never touched.
+  const [rateHistory, setRateHistory] = useState(null)
+  useEffect(() => {
+    getRateHistory(challan.customer_id || null).then(setRateHistory)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function normalizeDesc(text) {
+    return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  }
+
+  function recallRate(inventoryId, descText) {
+    if (!rateHistory) return null
+    const keys = []
+    if (inventoryId) keys.push(`inv:${inventoryId}`)
+    const d = normalizeDesc(descText)
+    if (d) keys.push(`desc:${d}`)
+    for (const scope of ['customer', 'global']) {
+      for (const key of keys) {
+        const hit = rateHistory[scope]?.[key]
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+
   // Load laminates for the challan's pre-selected site on mount
   useEffect(() => {
     if (!challan.site_id) return
@@ -101,6 +130,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     setSiteAddress('')
     setSalesperson('')
     setSiteProducts([])
+    getRateHistory(customerId || null).then(setRateHistory)
 
     if (customerId) {
       const customer = customers.find(c => c.id === customerId)
@@ -170,6 +200,14 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       maxQuantity: inventoryItem.quantity
     }
 
+    const hit = recallRate(inventoryItem.id, description)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = hit.rate_unit === 'sqft' && newItem.area ? 'sqft' : 'piece'
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem)
+    }
+
     setItems([...items, newItem])
   }
 
@@ -204,7 +242,30 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       maxQuantity: null
     }
 
+    const hit = recallRate(null, `${opt.model} (${opt.room})`) || recallRate(null, opt.model)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = hit.rate_unit === 'sqft' && newItem.area ? 'sqft' : 'piece'
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem)
+    }
+
     setItems([...items, newItem])
+  }
+
+  // Apply a history suggestion to a custom item: fills the description and
+  // recalls its rate (customer-specific first, else the suggestion's own)
+  function applySuggestion(id, s) {
+    setItems(items.map(item => {
+      if (item.id !== id) return item
+      const hit = recallRate(null, s.description) || s
+      const updated = { ...item, description: s.description, area: parseAreaSqft(s.description) }
+      updated.rate = hit.rate
+      updated.rate_unit = hit.rate_unit === 'sqft' && updated.area ? 'sqft' : 'piece'
+      updated.recalled = hit
+      updated.amount = computeAmount(updated)
+      return updated
+    }))
   }
 
   // Add custom item
@@ -609,16 +670,14 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                         </div>
                       </div>
                     ) : (
-                      <textarea
-                        ref={(el) => focusNewItem(el, item.id)}
-                        rows={1}
-                        data-enter-nav
+                      <DescriptionSuggest
+                        inputRef={(el) => focusNewItem(el, item.id)}
                         value={item.description}
-                        onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                        onChange={(v) => updateItem(item.id, 'description', v)}
+                        onPick={(sug) => applySuggestion(item.id, sug)}
+                        suggestions={rateHistory?.suggestions || []}
                         onInput={autoGrowTextarea}
-                        placeholder="Enter description"
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 resize-none overflow-hidden"
-                        required
                       />
                     )}
                   </div>
@@ -665,6 +724,9 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
                         </p>
                       ) : null}
+                      {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                      )}
                     </div>
                   </div>
 
@@ -864,7 +926,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map((item) => (
                     <tr key={item.id}>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         {item.inventory_id ? (
                           <div>
                             <div className="font-medium">{item.description}</div>
@@ -873,20 +935,18 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                             </div>
                           </div>
                         ) : (
-                          <textarea
-                            ref={(el) => focusNewItem(el, item.id)}
-                            rows={1}
-                            data-enter-nav
+                          <DescriptionSuggest
+                            inputRef={(el) => focusNewItem(el, item.id)}
                             value={item.description}
-                            onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                            onChange={(v) => updateItem(item.id, 'description', v)}
+                            onPick={(sug) => applySuggestion(item.id, sug)}
+                            suggestions={rateHistory?.suggestions || []}
                             onInput={autoGrowTextarea}
-                            placeholder="Enter description"
                             className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden"
-                            required
                           />
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <input
                           type="number"
                           min={item.inventory_id ? '1' : '0.001'}
@@ -898,7 +958,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           required
                         />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <div className="flex gap-1 items-center">
                           <input
                             type="number"
@@ -925,8 +985,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                             {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
                           </p>
                         ) : null}
+                        {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                        )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <div className="flex gap-1">
                           <select
                             value={item.discount_type}
@@ -948,10 +1011,10 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           />
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold">
+                      <td className="px-4 py-3 align-top pt-[21px] text-right font-semibold">
                         ₹{item.amount.toFixed(2)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}

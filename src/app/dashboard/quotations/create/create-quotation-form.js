@@ -1,13 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createQuotation } from '@/app/actions/quotations'
+import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import { todayLocal, autoGrowTextarea } from '@/lib/utils'
+import { todayLocal, autoGrowTextarea, formatDate } from '@/lib/utils'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import DescriptionSuggest from '@/components/description-suggest'
 
 // Parse "8×4" / "7x2.5" style sizes (in feet) into square feet, or null if absent.
 function parseAreaSqft(text) {
@@ -58,11 +60,37 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
   const [notes, setNotes] = useState('')
 
+  // Self-recalling rates: last rate per item, per customer + global, mined
+  // from past challans/quotations. Reloaded when the customer changes.
+  const [rateHistory, setRateHistory] = useState(null)
+  useEffect(() => { getRateHistory(null).then(setRateHistory) }, [])
+
+  function normalizeDesc(text) {
+    return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  }
+
+  // Most recent rate for an item: this customer's first, then anyone's.
+  function recallRate(inventoryId, descText) {
+    if (!rateHistory) return null
+    const keys = []
+    if (inventoryId) keys.push(`inv:${inventoryId}`)
+    const d = normalizeDesc(descText)
+    if (d) keys.push(`desc:${d}`)
+    for (const scope of ['customer', 'global']) {
+      for (const key of keys) {
+        const hit = rateHistory[scope]?.[key]
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+
   async function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId)
     setSites([])
     setSelectedSiteId('')
     setSiteAddress('')
+    getRateHistory(customerId || null).then(setRateHistory)
     if (customerId) {
       const customer = customers.find(c => c.id === customerId)
       if (customer) {
@@ -88,7 +116,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
     const invItem = inventory.find(i => i.id === inventoryId)
     if (!invItem) return
     const description = [invItem.company?.name, invItem.product_type, invItem.grade, invItem.measurement, invItem.thickness].filter(Boolean).join(' ')
-    setItems(prev => [...prev, {
+    const newItem = {
       id: Date.now() + Math.random(),
       inventory_id: invItem.id,
       description,
@@ -100,7 +128,30 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       discount_value: 0,
       amount: 0,
       maxQuantity: invItem.quantity,
-    }])
+    }
+    const hit = recallRate(invItem.id, description)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = hit.rate_unit === 'sqft' && newItem.area ? 'sqft' : 'piece'
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area)
+    }
+    setItems(prev => [...prev, newItem])
+  }
+
+  // Apply a history suggestion to a custom item: fills the description and
+  // recalls its rate (customer-specific first, else the suggestion's own)
+  function applySuggestion(id, sug) {
+    setItems(prev => prev.map(item => {
+      if (item.id !== id) return item
+      const hit = recallRate(null, sug.description) || sug
+      const updated = { ...item, description: sug.description, area: parseAreaSqft(sug.description) }
+      updated.rate = hit.rate
+      updated.rate_unit = hit.rate_unit === 'sqft' && updated.area ? 'sqft' : 'piece'
+      updated.recalled = hit
+      updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area)
+      return updated
+    }))
   }
 
   function addCustomItem() {
@@ -400,15 +451,13 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                     {item.inventory_id ? (
                       <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</div>
                     ) : (
-                      <textarea
-                        rows={1}
-                        data-enter-nav
+                      <DescriptionSuggest
                         value={item.description}
-                        onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                        onChange={(v) => updateItem(item.id, 'description', v)}
+                        onPick={(sug) => applySuggestion(item.id, sug)}
+                        suggestions={rateHistory?.suggestions || []}
                         onInput={autoGrowTextarea}
-                        placeholder="Enter description"
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
-                        required
                       />
                     )}
                   </div>
@@ -453,6 +502,9 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                           {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
                         </p>
                       ) : null}
+                      {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                      )}
                     </div>
                   </div>
                   <div>
@@ -520,7 +572,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map(item => (
                     <tr key={item.id}>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         {item.inventory_id ? (
                           <div>
                             <div className="font-medium">{item.description}</div>
@@ -529,19 +581,17 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                             )}
                           </div>
                         ) : (
-                          <textarea
-                            rows={1}
-                            data-enter-nav
+                          <DescriptionSuggest
                             value={item.description}
-                            onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                            onChange={(v) => updateItem(item.id, 'description', v)}
+                            onPick={(sug) => applySuggestion(item.id, sug)}
+                            suggestions={rateHistory?.suggestions || []}
                             onInput={autoGrowTextarea}
-                            placeholder="Enter description"
                             className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
-                            required
                           />
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <input
                           type="number"
                           min="0.001"
@@ -552,7 +602,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                           required
                         />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <div className="flex gap-1 items-center">
                           <input
                             type="number"
@@ -579,8 +629,11 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                             {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
                           </p>
                         ) : null}
+                        {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                        )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <div className="flex gap-1">
                           <select
                             value={item.discount_type}
@@ -602,8 +655,8 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                           />
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">₹{(item.amount || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top pt-[21px] text-right font-semibold tabular-nums">₹{(item.amount || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 align-top">
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}
