@@ -239,12 +239,12 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
           />
         </div>
 
-        {/* Photo */}
+        {/* Photos */}
         <div>
           <label className="block text-sm font-medium mb-2">
-            Photo <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            Photos <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
           </label>
-          <PhotoInput photoFile={photoFile} onChange={setPhotoFile} />
+          <PhotoInput newFiles={photoFiles} onNewFiles={setPhotoFiles} />
         </div>
 
         {/* Notes */}
