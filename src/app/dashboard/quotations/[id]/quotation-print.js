@@ -1,6 +1,7 @@
 'use client'
 
-import { Printer } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Printer, Share2 } from 'lucide-react'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -11,9 +12,21 @@ async function loadCanvasLibs() {
 }
 
 export default function QuotationPrint({ quotation, tenant }) {
-  async function generatePDF() {
+  const [isMobile, setIsMobile] = useState(false)
+  const [isSharing, setIsSharing] = useState(false)
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+
+  // Builds the A5 PDF from the on-page template (clone → canvas → paginate).
+  // Shared by Download and Share.
+  async function buildPdf() {
     const original = document.querySelector('.print-quotation')
-    if (!original) return
+    if (!original) return null
 
     const clone = original.cloneNode(true)
     clone.classList.add('pdf-clone')
@@ -107,26 +120,58 @@ export default function QuotationPrint({ quotation, tenant }) {
         }
       }
 
-      const num = quotation.quotation_number || 'quote'
-      const filename = `Quotation-${num}.pdf`
-      const originalTitle = document.title
-      document.title = `Quotation-${num}`
-
-      try {
-        const blob = pdf.output('blob')
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = filename
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        setTimeout(() => URL.revokeObjectURL(url), 5_000)
-      } finally {
-        setTimeout(() => { document.title = originalTitle }, 2_000)
-      }
+      return pdf
     } finally {
       if (clone.parentNode) clone.parentNode.removeChild(clone)
+    }
+  }
+
+  async function generatePDF() {
+    const pdf = await buildPdf()
+    if (!pdf) return
+
+    const num = quotation.quotation_number || 'quote'
+    const filename = `Quotation-${num}.pdf`
+    const originalTitle = document.title
+    document.title = `Quotation-${num}`
+
+    try {
+      const blob = pdf.output('blob')
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 5_000)
+    } finally {
+      setTimeout(() => { document.title = originalTitle }, 2_000)
+    }
+  }
+
+  async function handleShareWhatsApp() {
+    setIsSharing(true)
+    try {
+      const pdf = await buildPdf()
+      if (!pdf) return
+
+      const num = quotation.quotation_number || 'quote'
+      const filename = `Quotation-${num}.pdf`
+      const blob = pdf.output('blob')
+      const file = new File([blob], filename, { type: 'application/pdf' })
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename })
+        } catch (err) {
+          if (err?.name !== 'AbortError') alert('Sharing failed. Use Download PDF instead.')
+        }
+      } else {
+        alert("Sharing isn't available in this browser. Use Download PDF instead.")
+      }
+    } finally {
+      setIsSharing(false)
     }
   }
 
@@ -152,6 +197,16 @@ export default function QuotationPrint({ quotation, tenant }) {
             <Printer size={20} />
             Print
           </button>
+          {isMobile && (
+            <button
+              onClick={handleShareWhatsApp}
+              disabled={isSharing}
+              className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Share2 size={20} />
+              {isSharing ? 'Sharing...' : 'Share'}
+            </button>
+          )}
         </div>
       </div>
 
