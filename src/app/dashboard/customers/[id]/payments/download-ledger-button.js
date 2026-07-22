@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 
-export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site }) {
+export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site, tenant }) {
   const [loading, setLoading] = useState(false)
 
   const handleDownload = async () => {
@@ -27,7 +27,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       // Header
       pdf.setFontSize(18)
       pdf.setFont('helvetica', 'bold')
-      pdf.text('Swastika Ply & Laminates', margin, y)
+      pdf.text(tenant?.business_name || tenant?.name || 'Business', margin, y)
       y += 8
 
       const siteLabel = site
@@ -118,8 +118,17 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         checkPageBreak(20)
         pdf.setFontSize(13)
         pdf.setFont('helvetica', 'bold')
-        pdf.text(siteLabel ? 'Payment History (All Sites)' : 'Payment History', margin, y)
-        y += 8
+        pdf.text(siteLabel ? 'Payments (This Site)' : 'Payment History', margin, y)
+        y += 6
+        if (siteLabel) {
+          pdf.setFontSize(9)
+          pdf.setFont('helvetica', 'italic')
+          pdf.setTextColor(120)
+          pdf.text('Payments recorded against this site or its challans', margin, y)
+          pdf.setTextColor(0)
+          y += 5
+        }
+        y += 2
 
         const payCols = [
           { label: 'Date', x: margin, width: 35 },
@@ -161,8 +170,15 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
 
       pdf.setFontSize(13)
       pdf.setFont('helvetica', 'bold')
-      pdf.text('Account Summary', rightX, y, { align: 'right' })
+      pdf.text(siteLabel ? 'Site Summary' : 'Account Summary', rightX, y, { align: 'right' })
       y += 8
+
+      // Site-wise ledger: all three figures scoped to this site — paid is the
+      // sum of the (already site-filtered) payments shown above.
+      const paidShown = siteLabel
+        ? payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+        : totalPaid
+      const pendingShown = siteLabel ? totalBilled - paidShown : totalPending
 
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'normal')
@@ -170,16 +186,16 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.text(formatAmt(totalBilled), rightX, y, { align: 'right' })
       y += 7
 
-      pdf.text(siteLabel ? 'Total Paid (All Sites):' : 'Total Paid:', labelX, y)
+      pdf.text(siteLabel ? 'Paid (This Site):' : 'Total Paid:', labelX, y)
       pdf.setTextColor(34, 139, 34)
-      pdf.text(formatAmt(totalPaid), rightX, y, { align: 'right' })
+      pdf.text(formatAmt(paidShown), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
       y += 7
 
       pdf.setFont('helvetica', 'bold')
-      pdf.text(siteLabel ? 'Total Pending (Account):' : 'Total Pending:', labelX, y)
-      if (totalPending > 0) pdf.setTextColor(220, 120, 0)
-      pdf.text(formatAmt(totalPending), rightX, y, { align: 'right' })
+      pdf.text(siteLabel ? 'Balance (This Site):' : 'Total Pending:', labelX, y)
+      if (pendingShown > 0) pdf.setTextColor(220, 120, 0)
+      pdf.text(formatAmt(pendingShown), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
 
       const fileSuffix = siteLabel ? `_${siteLabel.replace(/[^\w]+/g, '_').slice(0, 40)}` : ''
