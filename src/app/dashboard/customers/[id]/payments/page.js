@@ -80,6 +80,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPaid={total_paid}
               totalPending={total_pending}
               site={selectedSite}
+              tenant={tenant}
             />
             <RecordPaymentButton
               customerId={id}
