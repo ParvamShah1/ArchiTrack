@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
+import { rateUnitSuffix } from '@/lib/units'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -320,7 +321,7 @@ function QuotationTemplate({ quotation, tenant }) {
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
-                    {item.rate ? `₹${Number(item.rate).toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : ''}
+                    {item.rate ? `₹${Number(item.rate).toFixed(2)}${rateUnitSuffix(item.rate_unit)}` : ''}
                   </td>
                   {hasAnyDiscount && (
                     <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discLabel}</td>

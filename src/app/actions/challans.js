@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { transliterateToHindi } from '@/lib/transliterate'
@@ -262,7 +263,7 @@ export async function createChallan(formData) {
         description: item.description,
         quantity: item.quantity,
         rate: item.rate,
-        rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
+        rate_unit: normalizeRateUnit(item.rate_unit),
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
         discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,
@@ -498,7 +499,7 @@ export async function updateChallan(challanId, formData) {
         description: item.description,
         quantity: item.quantity,
         rate: item.rate,
-        rate_unit: item.rate_unit === 'sqft' ? 'sqft' : 'piece',
+        rate_unit: normalizeRateUnit(item.rate_unit),
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
         discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,

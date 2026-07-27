@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -112,7 +113,7 @@ export async function createQuotation(formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const rateUnit = normalizeRateUnit(item.rate_unit)
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
@@ -199,7 +200,7 @@ export async function updateQuotation(quotationId, formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const rateUnit = normalizeRateUnit(item.rate_unit)
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
@@ -303,7 +304,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     description: it.description,
     quantity: Number(it.quantity) || 0,
     rate: Number(it.rate) || 0,
-    rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
+    rate_unit: normalizeRateUnit(it.rate_unit),
     discount_type: it.discount_type === 'percentage' ? 'percentage' : 'amount',
     discount_value: Number(it.discount_value) || 0,
     amount: Number(it.amount) || 0,

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
+import { rateUnitSuffix } from '@/lib/units'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -480,7 +481,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
-                  {money(item.rate ? `₹${item.rate.toFixed(2)}${item.rate_unit === 'sqft' ? '/sqft' : ''}` : '')}
+                  {money(item.rate ? `₹${item.rate.toFixed(2)}${rateUnitSuffix(item.rate_unit)}` : '')}
                 </td>
                 {hasAnyDiscount && (
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{money(discLabel)}</td>
