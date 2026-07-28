@@ -8,6 +8,7 @@ import { getSitesByCustomer } from '@/app/actions/sites'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 import { autoGrowTextarea, formatDate } from '@/lib/utils'
 
@@ -24,14 +25,14 @@ function parseAreaSqft(text) {
 }
 
 // When rateUnit is 'sqft', the rate is per square foot and gets scaled by area.
-function computeAmount(qty, rate, discType, discValue, rateUnit, area) {
+function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
   const q = parseFloat(qty) || 0
   const r = parseFloat(rate) || 0
   const d = parseFloat(discValue) || 0
   const effRate = discType === 'percentage'
     ? Math.max(0, r * (1 - d / 100))
     : Math.max(0, r - d)
-  const perUnit = (rateUnit === 'sqft' && area) ? effRate * area : effRate
+  const perUnit = effRate * perPieceFactor({ rate_unit: rateUnit, area, wood })
   return q * perUnit
 }
 
@@ -52,19 +53,24 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
 
   const [date, setDate] = useState(quotation.date)
   const [items, setItems] = useState(
-    (quotation.quotation_items || []).map(it => ({
-      id: it.id,
-      inventory_id: it.inventory_id,
-      description: it.description,
-      quantity: Number(it.quantity),
-      rate: Number(it.rate),
-      rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
-      area: parseAreaSqft(it.description),
-      discount_type: it.discount_type || 'amount',
-      discount_value: Number(it.discount_value) || 0,
-      amount: Number(it.amount),
-      maxQuantity: null,
-    }))
+    (quotation.quotation_items || []).map(it => {
+      const area = parseAreaSqft(it.description)
+      const wood = parseWood(it.description)
+      return {
+        id: it.id,
+        inventory_id: it.inventory_id,
+        description: it.description,
+        quantity: Number(it.quantity),
+        rate: Number(it.rate),
+        rate_unit: resolveRateUnit(it.rate_unit, { area, wood }),
+        area,
+        wood,
+        discount_type: it.discount_type || 'amount',
+        discount_value: Number(it.discount_value) || 0,
+        amount: Number(it.amount),
+        maxQuantity: null,
+      }
+    })
   )
   const [cgstPercentage, setCgstPercentage] = useState(Number(quotation.cgst_percentage) || 0)
   const [sgstPercentage, setSgstPercentage] = useState(Number(quotation.sgst_percentage) || 0)
@@ -139,6 +145,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       rate: 0,
       rate_unit: 'piece',
       area: parseAreaSqft(invItem.measurement),
+      wood: parseWood(description),
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
@@ -147,9 +154,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     const hit = recallRate(invItem.id, description)
     if (hit) {
       newItem.rate = hit.rate
-      newItem.rate_unit = hit.rate_unit === 'sqft' && newItem.area ? 'sqft' : 'piece'
+      newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
       newItem.recalled = hit
-      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area)
+      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area, newItem.wood)
     }
     setItems(prev => [...prev, newItem])
   }
@@ -160,11 +167,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const hit = recallRate(null, sug.description) || sug
-      const updated = { ...item, description: sug.description, area: parseAreaSqft(sug.description) }
+      const updated = { ...item, description: sug.description, area: parseAreaSqft(sug.description), wood: parseWood(sug.description) }
       updated.rate = hit.rate
-      updated.rate_unit = hit.rate_unit === 'sqft' && updated.area ? 'sqft' : 'piece'
+      updated.rate_unit = resolveRateUnit(hit.rate_unit, updated)
       updated.recalled = hit
-      updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area)
+      updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area, updated.wood)
       return updated
     }))
   }
@@ -178,6 +185,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       rate: 0,
       rate_unit: 'piece',
       area: null,
+      wood: null,
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
@@ -192,10 +200,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       // Custom items: re-derive area from whatever size appears in the description
       if (field === 'description' && !updated.inventory_id) {
         updated.area = parseAreaSqft(value)
-        if (!updated.area && updated.rate_unit === 'sqft') updated.rate_unit = 'piece'
+        updated.wood = parseWood(value)
+        updated.rate_unit = resolveRateUnit(updated.rate_unit, updated)
       }
       if (['quantity', 'rate', 'discount_type', 'discount_value', 'rate_unit', 'description'].includes(field)) {
-        updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area)
+        updated.amount = computeAmount(updated.quantity, updated.rate, updated.discount_type, updated.discount_value, updated.rate_unit, updated.area, updated.wood)
       }
       return updated
     }))
@@ -242,7 +251,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       description: it.description,
       quantity: it.quantity,
       rate: it.rate,
-      rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
+      rate_unit: normalizeRateUnit(it.rate_unit),
       discount_type: it.discount_type,
       discount_value: it.discount_value,
     }))))
@@ -468,7 +477,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                           className="w-full min-w-[64px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                         />
-                        {item.area ? (
+                        {(item.area || item.wood) ? (
                           <select
                             value={item.rate_unit}
                             onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
@@ -476,7 +485,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                             title="Rate unit"
                           >
                             <option value="piece">/pc</option>
-                            <option value="sqft">/sqft</option>
+                            {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                            {item.wood ? <option value="rft">/rft</option> : null}
+                            {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                           </select>
                         ) : null}
                       </div>
@@ -485,8 +496,18 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
                         </p>
                       ) : null}
+                      {item.rate_unit === 'rft' && item.wood ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {item.wood.lengthFt} ft/pc → ₹{((parseFloat(item.rate) || 0) * item.wood.lengthFt).toFixed(2)}/pc
+                        </p>
+                      ) : null}
+                      {item.rate_unit === 'cft' && item.wood?.cftPerPiece ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {item.wood.cftPerPiece.toFixed(3)} cft/pc → ₹{((parseFloat(item.rate) || 0) * item.wood.cftPerPiece).toFixed(2)}/pc
+                        </p>
+                      ) : null}
                       {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
-                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">Last: ₹{item.recalled.rate}{rateUnitSuffix(item.recalled.rate_unit)}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
                       )}
                     </div>
                   </div>
@@ -579,7 +600,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                             onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                             className="w-full min-w-[64px] px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
                           />
-                          {item.area ? (
+                          {(item.area || item.wood) ? (
                             <select
                               value={item.rate_unit}
                               onChange={(e) => updateItem(item.id, 'rate_unit', e.target.value)}
@@ -587,7 +608,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                               title="Rate unit"
                             >
                               <option value="piece">/pc</option>
-                              <option value="sqft">/sqft</option>
+                              {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                              {item.wood ? <option value="rft">/rft</option> : null}
+                              {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                             </select>
                           ) : null}
                         </div>
@@ -596,8 +619,18 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                             {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
                           </p>
                         ) : null}
+                        {item.rate_unit === 'rft' && item.wood ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {item.wood.lengthFt} ft/pc → ₹{((parseFloat(item.rate) || 0) * item.wood.lengthFt).toFixed(2)}/pc
+                          </p>
+                        ) : null}
+                        {item.rate_unit === 'cft' && item.wood?.cftPerPiece ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {item.wood.cftPerPiece.toFixed(3)} cft/pc → ₹{((parseFloat(item.rate) || 0) * item.wood.cftPerPiece).toFixed(2)}/pc
+                          </p>
+                        ) : null}
                         {item.recalled && Number(item.rate) === Number(item.recalled.rate) && (
-                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">Last: ₹{item.recalled.rate}{item.recalled.rate_unit === 'sqft' ? '/sqft' : ''}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">Last: ₹{item.recalled.rate}{rateUnitSuffix(item.recalled.rate_unit)}{item.recalled.date ? ` · ${formatDate(item.recalled.date)}` : ''}</p>
                         )}
                       </td>
                       <td className="px-4 py-3 align-top">

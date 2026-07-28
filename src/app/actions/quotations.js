@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { normalizeRateUnit, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -23,8 +24,9 @@ function parseAreaSqft(text) {
 // Discount is applied per unit. For 'amount' the value is rupees off each unit;
 // for 'percentage' the value is a per-unit percent off the rate (same math as
 // applying it to the line total since percentage is scale-invariant).
-// When rateUnit is 'sqft', the rate (and discount) are per square foot, and the
-// per-piece amount is scaled by the item's area (derived from its description).
+// The per-piece amount is scaled by the rate unit's factor derived from the
+// description: sqft → area (8×4), rft → length (8ft), cft → W×T×L÷144
+// (2×0.5 ... 8ft). Mirrors the form-side math exactly (perPieceFactor).
 function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit, description) {
   const q = parseFloat(quantity) || 0
   const r = parseFloat(rate) || 0
@@ -32,8 +34,9 @@ function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit
   const effRate = discountType === 'percentage'
     ? Math.max(0, r * (1 - d / 100))
     : Math.max(0, r - d)
-  const area = rateUnit === 'sqft' ? parseAreaSqft(description) : null
-  const perUnit = area ? effRate * area : effRate
+  const area = parseAreaSqft(description)
+  const wood = parseWood(description)
+  const perUnit = effRate * perPieceFactor({ rate_unit: rateUnit, area, wood })
   return q * perUnit
 }
 
@@ -112,7 +115,7 @@ export async function createQuotation(formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const rateUnit = normalizeRateUnit(item.rate_unit)
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
@@ -199,7 +202,7 @@ export async function updateQuotation(quotationId, formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const itemRows = items.map((item) => {
-      const rateUnit = item.rate_unit === 'sqft' ? 'sqft' : 'piece'
+      const rateUnit = normalizeRateUnit(item.rate_unit)
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
@@ -303,7 +306,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     description: it.description,
     quantity: Number(it.quantity) || 0,
     rate: Number(it.rate) || 0,
-    rate_unit: it.rate_unit === 'sqft' ? 'sqft' : 'piece',
+    rate_unit: normalizeRateUnit(it.rate_unit),
     discount_type: it.discount_type === 'percentage' ? 'percentage' : 'amount',
     discount_value: Number(it.discount_value) || 0,
     amount: Number(it.amount) || 0,

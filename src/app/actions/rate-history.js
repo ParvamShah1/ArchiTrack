@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { normalizeRateUnit } from '@/lib/units'
 
 // Normalize a description for matching: trim, lowercase, collapse spaces.
 // Keeps hand-typed variations of the same item ("Merino 5401 " vs "merino 5401")
@@ -58,7 +59,7 @@ export async function getRateHistory(customerId = null) {
   const seenSuggestions = new Set()
 
   for (const row of rows) {
-    const entry = { rate: Number(row.rate), rate_unit: row.rate_unit === 'sqft' ? 'sqft' : 'piece', date: row.date }
+    const entry = { rate: Number(row.rate), rate_unit: normalizeRateUnit(row.rate_unit), date: row.date }
     const keys = []
     if (row.inventory_id) keys.push(`inv:${row.inventory_id}`)
     const desc = normalize(row.description)
