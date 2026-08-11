@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Package, FileText, FileSpreadsheet, Users, Building2,
   Code2, Settings, ChevronsLeft, ChevronsRight,
-  Menu, X, Wallet, ShoppingBag, LogOut
+  Menu, X, Wallet, ShoppingBag, LogOut, Calculator
 } from 'lucide-react'
 import ThemeToggle from '@/components/theme-toggle'
 import TenantSwitcher from './tenant-switcher'
@@ -22,13 +22,18 @@ const LINKS = [
   { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet },
   { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag },
   { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
+  { href: '/dashboard/accounting', label: 'Accounting', icon: Calculator, module: 'accounting' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId }) {
-  const visibleLinks = LINKS.filter(l => !l.ownerOnly || role === 'owner')
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, modules = [] }) {
+  // Paid modules are hidden unless granted. This is presentation only —
+  // every gated route/action enforces access server-side via requireModule().
+  const visibleLinks = LINKS.filter(l =>
+    (!l.ownerOnly || role === 'owner') && (!l.module || modules.includes(l.module))
+  )
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)

@@ -1,4 +1,5 @@
 import { getDashboardContext, logout } from '@/app/actions/auth'
+import { getTenantModules } from '@/app/actions/modules'
 import { redirect } from 'next/navigation'
 import Sidebar from './sidebar'
 import TenantSwitcher from './tenant-switcher'
@@ -17,6 +18,7 @@ function adjustColor(hex, amount) {
 
 export default async function DashboardLayout({ children }) {
   const ctx = await getDashboardContext()
+  const modules = [...(await getTenantModules())]
 
   if (!ctx?.user) {
     redirect('/login')
@@ -46,6 +48,7 @@ export default async function DashboardLayout({ children }) {
           userEmail={user.email}
           userTenants={userTenants}
           currentTenantId={tenant?.id}
+          modules={modules}
         />
 
         <div className="flex-1 min-w-0 flex flex-col">

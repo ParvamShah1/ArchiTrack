@@ -1,11 +1,18 @@
-import { getCustomer, updateCustomer } from '@/app/actions/customers'
+import { getCustomer, updateCustomer, getAccountingOpeningBalance } from '@/app/actions/customers'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
+import CustomerAccountingFields from '../../accounting-fields'
+import CustomerForm from '../../customer-form'
 
 export default async function EditCustomerPage({ params }) {
   const { id } = await params
   const customer = await getCustomer(id)
+  const accountingEnabled = await hasModule(MODULES.ACCOUNTING)
+  const accountingOpeningBalance = accountingEnabled ? await getAccountingOpeningBalance(id) : null
+  const todayStr = new Date().toISOString().split('T')[0]
 
   if (!customer) {
     notFound()
@@ -33,7 +40,7 @@ export default async function EditCustomerPage({ params }) {
 
       {/* Form */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
-        <form action={handleUpdate} className="space-y-6">
+        <CustomerForm action={handleUpdate} submitLabel="Update Customer" cancelHref="/dashboard/customers">
           {/* Name */}
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-2">
@@ -83,22 +90,15 @@ export default async function EditCustomerPage({ params }) {
             />
           </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button
-              type="submit"
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-            >
-              Update Customer
-            </button>
-            <Link
-              href="/dashboard/customers"
-              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
-            >
-              Cancel
-            </Link>
-          </div>
-        </form>
+          {/* Accounting (GST) details — only for tenants with the module */}
+          {accountingEnabled && (
+            <CustomerAccountingFields
+              customer={customer}
+              openingBalance={accountingOpeningBalance}
+              todayStr={todayStr}
+            />
+          )}
+        </CustomerForm>
       </div>
     </div>
   )

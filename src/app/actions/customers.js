@@ -5,6 +5,87 @@ import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
+import { hasModule } from './modules'
+import { MODULES } from '@/lib/modules'
+import { validateAccountingParty, stateNameFromCode } from '@/lib/gst'
+
+/**
+ * Saves (or clears) the ACCOUNTING-ledger opening balance for a customer.
+ * Separate from the operational opening balance, which is still recorded as a
+ * challan/payment inside the operational ledger.
+ */
+async function saveAccountingOpeningBalance(supabase, tenantId, customerId, formData, isAccounting) {
+  const type = formData.get('accounting_ob_type')
+  const amount = parseFloat(formData.get('accounting_ob_amount')) || 0
+  const date = formData.get('accounting_ob_date') || new Date().toISOString().split('T')[0]
+
+  const wanted = isAccounting && (type === 'debit' || type === 'credit') && amount > 0
+
+  if (!wanted) {
+    // Clear any previous accounting opening balance
+    await supabase
+      .from('party_opening_balances')
+      .delete()
+      .eq('tenant_id', tenantId)
+      .eq('customer_id', customerId)
+      .eq('ledger', 'accounting')
+    return null
+  }
+
+  const { error } = await supabase
+    .from('party_opening_balances')
+    .upsert({
+      tenant_id: tenantId,
+      customer_id: customerId,
+      ledger: 'accounting',
+      balance_type: type,
+      amount,
+      as_on_date: date,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'tenant_id,customer_id,ledger' })
+
+  return error ? error.message : null
+}
+
+/**
+ * Builds the accounting (GST party) fields from a submitted form.
+ * Returns { error } when the customer is marked for accounting but the details
+ * are incomplete/invalid, or when the tenant doesn't have the module.
+ * Tenants without the module always get is_accounting = false.
+ */
+async function accountingFieldsFrom(formData) {
+  const wantsAccounting = formData.get('is_accounting') === 'true'
+  if (!wantsAccounting) {
+    // Explicitly cleared so un-ticking the box on edit takes effect
+    return { fields: { is_accounting: false } }
+  }
+
+  if (!(await hasModule(MODULES.ACCOUNTING))) {
+    return { error: 'The accounting module is not enabled for your business' }
+  }
+
+  // One identifier per party: GSTIN (registered) or PAN (unregistered)
+  const idType = formData.get('tax_id_type') === 'pan' ? 'pan' : 'gstin'
+  const idValue = formData.get('tax_id_value')?.toUpperCase().trim() || null
+
+  const fields = {
+    is_accounting: true,
+    firm_name: formData.get('firm_name')?.trim() || null,
+    gstin: idType === 'gstin' ? idValue : null,
+    pan: idType === 'pan' ? idValue : null,
+    address_line1: formData.get('address_line1')?.trim() || null,
+    address_line2: formData.get('address_line2')?.trim() || null,
+    city: formData.get('city')?.trim() || null,
+    state_code: formData.get('state_code') || null,
+    pincode: formData.get('pincode')?.trim() || null,
+  }
+  fields.state = stateNameFromCode(fields.state_code)
+
+  const invalid = validateAccountingParty(fields)
+  if (invalid) return { error: invalid }
+
+  return { fields }
+}
 
 // Lightweight list of all customers — used by challan-create / challan-edit dropdowns.
 export async function getCustomers() {
@@ -95,11 +176,15 @@ export async function createCustomer(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  const accounting = await accountingFieldsFrom(formData)
+  if (accounting.error) return { error: accounting.error }
+
   const customerData = {
     tenant_id: tenantId,
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
+    ...accounting.fields,
   }
 
   const { data: customer, error } = await supabase
@@ -110,6 +195,14 @@ export async function createCustomer(formData) {
 
   if (error) {
     return { error: error.message }
+  }
+
+  // Accounting-ledger opening balance (separate from the operational one below)
+  const accObError = await saveAccountingOpeningBalance(
+    supabase, tenantId, customer.id, formData, !!accounting.fields.is_accounting
+  )
+  if (accObError) {
+    return { error: `Customer created, but accounting opening balance failed: ${accObError}` }
   }
 
   // Optional opening balance — a previous debt or advance carried forward.
@@ -185,10 +278,14 @@ export async function updateCustomer(id, formData) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
+  const accounting = await accountingFieldsFrom(formData)
+  if (accounting.error) return { error: accounting.error }
+
   const customerData = {
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
+    ...accounting.fields,
   }
 
   const { error } = await supabase
@@ -201,8 +298,32 @@ export async function updateCustomer(id, formData) {
     return { error: error.message }
   }
 
+  const accObError = await saveAccountingOpeningBalance(
+    supabase, tenantId, id, formData, !!accounting.fields.is_accounting
+  )
+  if (accObError) {
+    return { error: `Customer updated, but accounting opening balance failed: ${accObError}` }
+  }
+
   revalidatePath('/dashboard/customers')
   redirect('/dashboard/customers')
+}
+
+// Accounting-ledger opening balance for a customer (null when none set)
+export async function getAccountingOpeningBalance(customerId) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return null
+
+  const { data } = await supabase
+    .from('party_opening_balances')
+    .select('balance_type, amount, as_on_date')
+    .eq('tenant_id', tenantId)
+    .eq('customer_id', customerId)
+    .eq('ledger', 'accounting')
+    .maybeSingle()
+
+  return data || null
 }
 
 // Delete customer - Manager only

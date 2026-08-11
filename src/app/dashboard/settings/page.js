@@ -2,6 +2,10 @@ import { getProductConfigs } from '@/app/actions/product-config'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
+import { getBankAccounts } from '@/app/actions/bank-accounts'
+import { getAccountingProducts } from '@/app/actions/accounting-products'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
@@ -10,6 +14,8 @@ import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
 import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
+import BankAccountsEditor from './bank-accounts-editor'
+import AccountingProductsEditor from './accounting-products-editor'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -18,11 +24,16 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant, productTypes] = await Promise.all([
+  const [configs, tenant, productTypes, accountingEnabled] = await Promise.all([
     getProductConfigs(),
     getTenant(),
     getProductTypes(),
+    hasModule(MODULES.ACCOUNTING),
   ])
+  // Bank accounts are part of the paid accounting module
+  const [bankAccounts, accountingProducts] = accountingEnabled
+    ? await Promise.all([getBankAccounts(), getAccountingProducts()])
+    : [[], []]
 
   return (
     <div>
@@ -48,6 +59,18 @@ export default async function SettingsPage() {
       <div className="mt-8">
         <ReceiptNotes tenant={tenant} />
       </div>
+
+      {/* Accounting module only */}
+      {accountingEnabled && (
+        <>
+          <div className="mt-8">
+            <AccountingProductsEditor products={accountingProducts} />
+          </div>
+          <div className="mt-8">
+            <BankAccountsEditor accounts={bankAccounts} />
+          </div>
+        </>
+      )}
 
       {/* Optional Features */}
       <div className="mt-8">

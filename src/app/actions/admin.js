@@ -318,5 +318,40 @@ export async function getTenantAdmin(tenantId) {
     .order('created_at', { ascending: true })
   if (mErr) return { error: mErr.message }
 
-  return { tenant, members: members || [] }
+  const { data: modules } = await service
+    .from('tenant_modules')
+    .select('module, enabled, expires_at, notes, updated_at')
+    .eq('tenant_id', tenantId)
+
+  return { tenant, members: members || [], modules: modules || [] }
+}
+
+/**
+ * Grant or revoke a paid module for a tenant. Super-admin only — this is the
+ * ONLY write path to tenant_modules (the table has no tenant-writable RLS
+ * policy), so tenants can never enable a paid module for themselves.
+ */
+export async function setTenantModule(tenantId, module, { enabled, expiresAt = null, notes = null } = {}) {
+  await requireSuperAdmin()
+  const service = createServiceClient()
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  const { error } = await service
+    .from('tenant_modules')
+    .upsert({
+      tenant_id: tenantId,
+      module,
+      enabled: !!enabled,
+      expires_at: expiresAt || null,
+      notes: notes || null,
+      granted_by: user?.email || null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'tenant_id,module' })
+
+  if (error) return { error: error.message }
+
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  return { success: true }
 }

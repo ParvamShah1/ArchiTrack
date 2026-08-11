@@ -3,12 +3,13 @@ import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { getTenantAdmin } from '@/app/actions/admin'
 import MembersManager from './members-manager'
+import ModulesManager from './modules-manager'
 
 export default async function AdminTenantDetailPage({ params }) {
   const { id } = await params
   const result = await getTenantAdmin(id)
   if (result.error) notFound()
-  const { tenant, members } = result
+  const { tenant, members, modules } = result
 
   return (
     <div>
@@ -34,6 +35,8 @@ export default async function AdminTenantDetailPage({ params }) {
           </div>
         </div>
       </div>
+
+      <ModulesManager tenantId={tenant.id} initialModules={modules} />
 
       <MembersManager tenantId={tenant.id} initialMembers={members} />
     </div>

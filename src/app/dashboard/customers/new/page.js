@@ -1,10 +1,15 @@
 import { createCustomer } from '@/app/actions/customers'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import OpeningBalanceFields from './opening-balance-fields'
+import CustomerForm from '../customer-form'
+import CustomerAccountingFields from '../accounting-fields'
 
-export default function NewCustomerPage() {
+export default async function NewCustomerPage() {
   const todayStr = new Date().toISOString().split('T')[0]
+  const accountingEnabled = await hasModule(MODULES.ACCOUNTING)
 
   return (
     <div>
@@ -23,7 +28,7 @@ export default function NewCustomerPage() {
 
       {/* Form */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
-        <form action={createCustomer} className="space-y-6">
+        <CustomerForm action={createCustomer} submitLabel="Add Customer" cancelHref="/dashboard/customers">
           {/* Name */}
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-2">
@@ -70,25 +75,12 @@ export default function NewCustomerPage() {
             />
           </div>
 
-          {/* Opening Balance */}
+          {/* Opening Balance (operational ledger) */}
           <OpeningBalanceFields todayStr={todayStr} />
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button
-              type="submit"
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-            >
-              Add Customer
-            </button>
-            <Link
-              href="/dashboard/customers"
-              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
-            >
-              Cancel
-            </Link>
-          </div>
-        </form>
+          {/* Accounting (GST) details — only for tenants with the module */}
+          {accountingEnabled && <CustomerAccountingFields todayStr={todayStr} />}
+        </CustomerForm>
       </div>
     </div>
   )
