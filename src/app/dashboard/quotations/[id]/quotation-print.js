@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
 import { rateUnitSuffix } from '@/lib/units'
+import { resolveLetterhead } from '@/lib/utils'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -219,11 +220,9 @@ export default function QuotationPrint({ quotation, tenant }) {
 }
 
 function QuotationTemplate({ quotation, tenant }) {
-  const businessName = tenant?.business_name || tenant?.name || 'Business Name'
-  const address = tenant?.address || ''
-  const phone = tenant?.phone || ''
-  const gstin = tenant?.gstin || ''
-  const logoUrl = tenant?.logo_url || ''
+  // May print under an alternate shop name (letterhead); blank fields inherit
+  // the tenant's, and show_logo=false prints no logo at all.
+  const { businessName, address, phone, gstin, logoUrl } = resolveLetterhead(tenant, quotation.letterhead)
 
   const items = quotation.quotation_items || []
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)

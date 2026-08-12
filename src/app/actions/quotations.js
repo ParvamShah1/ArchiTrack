@@ -69,7 +69,7 @@ export async function getQuotation(id) {
 
   const { data, error } = await supabase
     .from('quotations')
-    .select('*, quotation_items(*)')
+    .select('*, quotation_items(*), letterhead:tenant_letterheads(*)')
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .single()
@@ -160,6 +160,7 @@ export async function createQuotation(formData) {
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
+        letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
       }])
       .select()
@@ -246,6 +247,7 @@ export async function updateQuotation(quotationId, formData) {
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
+        letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
         updated_at: new Date().toISOString(),
       })
@@ -336,6 +338,8 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       notes: quotation.notes,
       is_walkin: !!isWalkin,
       tax_includes_charges: !!quotation.tax_includes_charges,
+      // keep the same shop identity when a quotation becomes a challan
+      letterhead_id: quotation.letterhead_id || null,
     }])
     .select()
     .single()

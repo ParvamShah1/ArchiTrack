@@ -36,10 +36,11 @@ function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
   return q * perUnit
 }
 
-export default function EditQuotationForm({ quotation, inventory, customers, initialSites }) {
+export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [] }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [letterheadId, setLetterheadId] = useState(quotation.letterhead_id || '')
 
   const [isWalkin, setIsWalkin] = useState(!!quotation.is_walkin)
 
@@ -239,6 +240,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
+    formData.append('letterhead_id', letterheadId)
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
@@ -300,6 +302,27 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             className="w-full px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl font-mono font-bold text-lg"
           />
         </div>
+
+        {letterheads.length > 0 && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Print Header
+            </label>
+            <select
+              value={letterheadId}
+              onChange={(e) => setLetterheadId(e.target.value)}
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              <option value="">Main (default)</option>
+              {letterheads.map(lh => (
+                <option key={lh.id} value={lh.id}>{lh.business_name} ({lh.label})</option>
+              ))}
+            </select>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+              Shop name printed on this quotation
+            </p>
+          </div>
+        )}
 
         {isWalkin ? (
           <>
