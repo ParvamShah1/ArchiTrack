@@ -1,6 +1,7 @@
 import { getChallan } from '@/app/actions/challans'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
+import { getLetterheads } from '@/app/actions/letterheads'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -9,10 +10,11 @@ import { notFound } from 'next/navigation'
 
 export default async function EditChallanPage({ params }) {
   const { id } = await params
-  const [challan, inventory, customers] = await Promise.all([
+  const [challan, inventory, customers, letterheads] = await Promise.all([
     getChallan(id),
     getInventory(),
-    getCustomers()
+    getCustomers(),
+    getLetterheads(),
   ])
 
   if (!challan) {
@@ -53,6 +55,7 @@ export default async function EditChallanPage({ params }) {
       </div>
 
       <EditChallanForm
+        letterheads={letterheads}
         challan={challan}
         inventory={availableInventory}
         customers={customers}

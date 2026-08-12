@@ -86,7 +86,8 @@ export async function getChallan(id) {
     .from('challans')
     .select(`
       *,
-      challan_items(*)
+      challan_items(*),
+      letterhead:tenant_letterheads(*)
     `)
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -149,7 +150,10 @@ export async function createChallan(formData) {
 
   try {
     // Get next challan number
-    const challanNumber = await getNextChallanNumber()
+    // Manual override lets a shop match a pre-printed book; blank = auto.
+    // (tenant_id, challan_number) is uniquely indexed, so clashes are caught below.
+    const manualNumber = formData.get('challan_number')?.trim()
+    const challanNumber = manualNumber || await getNextChallanNumber()
 
     // Parse items from form data
     const itemsJson = formData.get('items')
@@ -219,11 +223,15 @@ export async function createChallan(formData) {
         tax_includes_charges: taxIncludesCharges,
         advance_paid: advancePaid,
         advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
+        letterhead_id: formData.get('letterhead_id') || null,
       }])
       .select()
       .single()
 
     if (challanError) {
+      if (challanError.code === '23505') {
+        return { error: `Challan number "${challanNumber}" is already used. Pick a different number.` }
+      }
       return { error: challanError.message }
     }
 
@@ -458,6 +466,9 @@ export async function updateChallan(challanId, formData) {
     const { error: updateError } = await supabase
       .from('challans')
       .update({
+        ...(formData.get('challan_number')?.trim()
+          ? { challan_number: formData.get('challan_number').trim() }
+          : {}),
         customer_name: formData.get('customer_name'),
         customer_id: customerId,
         site_id: formData.get('site_id') || null,
@@ -481,12 +492,16 @@ export async function updateChallan(challanId, formData) {
         tax_includes_charges: taxIncludesCharges,
         advance_paid: advancePaid,
         advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
+        letterhead_id: formData.get('letterhead_id') || null,
         linked_payment_id: newLinkedPaymentId,
       })
       .eq('id', challanId)
       .eq('tenant_id', tenantId)
 
     if (updateError) {
+      if (updateError.code === '23505') {
+        return { error: `Challan number "${formData.get('challan_number')?.trim()}" is already used. Pick a different number.` }
+      }
       return { error: updateError.message }
     }
 

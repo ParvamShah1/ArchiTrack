@@ -13,10 +13,12 @@ import SearchableSelect from '@/components/searchable-select'
 import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 
-export default function EditChallanForm({ challan, inventory, customers, initialSites }) {
+export default function EditChallanForm({ challan, inventory, customers, initialSites, letterheads = [] }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [challanNumber, setChallanNumber] = useState(challan.challan_number)
+  const [letterheadId, setLetterheadId] = useState(challan.letterhead_id || '')
 
   // Walk-in toggle — initialized from challan
   const [isWalkin, setIsWalkin] = useState(challan.is_walkin || false)
@@ -370,6 +372,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     formData.append('additional_phone', additionalPhone)
     formData.append('salesperson', salesperson)
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
+    formData.append('letterhead_id', letterheadId)
+    formData.append('challan_number', challanNumber)
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
@@ -447,11 +451,36 @@ export default function EditChallanForm({ challan, inventory, customers, initial
           </label>
           <input
             type="text"
-            value={challan.challan_number}
-            disabled
-            className="w-full px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl font-mono font-bold text-lg"
+            value={challanNumber}
+            onChange={(e) => setChallanNumber(e.target.value)}
+            required
+            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl font-mono font-bold text-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+            Auto-generated — edit only if you need a specific number
+          </p>
         </div>
+
+        {letterheads.length > 0 && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Print Header
+            </label>
+            <select
+              value={letterheadId}
+              onChange={(e) => setLetterheadId(e.target.value)}
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Main (default)</option>
+              {letterheads.map(lh => (
+                <option key={lh.id} value={lh.id}>{lh.business_name} ({lh.label})</option>
+              ))}
+            </select>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+              Shop name printed on this challan
+            </p>
+          </div>
+        )}
 
         {isWalkin ? (
           <>

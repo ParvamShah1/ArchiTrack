@@ -2,6 +2,7 @@ import { getProductConfigs } from '@/app/actions/product-config'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
+import { getLetterheads } from '@/app/actions/letterheads'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
@@ -10,6 +11,7 @@ import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
 import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
+import LetterheadsEditor from './letterheads-editor'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -18,10 +20,11 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant, productTypes] = await Promise.all([
+  const [configs, tenant, productTypes, letterheads] = await Promise.all([
     getProductConfigs(),
     getTenant(),
     getProductTypes(),
+    getLetterheads(),
   ])
 
   return (
@@ -52,6 +55,11 @@ export default async function SettingsPage() {
       {/* Optional Features */}
       <div className="mt-8">
         <FeatureToggles tenant={tenant} />
+      </div>
+
+      {/* Challan Headers */}
+      <div className="mt-8">
+        <LetterheadsEditor letterheads={letterheads} tenant={tenant} />
       </div>
 
       {/* Product Types */}
