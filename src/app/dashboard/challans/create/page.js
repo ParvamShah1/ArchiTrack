@@ -1,16 +1,18 @@
 import { getNextChallanNumber } from '@/app/actions/challans'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
+import { getLetterheads } from '@/app/actions/letterheads'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import CreateChallanForm from './create-challan-form'
 import { Suspense } from 'react'
 
 export default async function CreateChallanPage() {
-  const [nextChallanNumber, inventory, customers] = await Promise.all([
+  const [nextChallanNumber, inventory, customers, letterheads] = await Promise.all([
     getNextChallanNumber(),
     getInventory(),
-    getCustomers()
+    getCustomers(),
+    getLetterheads()
   ])
 
   // Filter only items with stock > 0
@@ -36,6 +38,7 @@ export default async function CreateChallanPage() {
           nextChallanNumber={nextChallanNumber}
           inventory={availableInventory}
           customers={customers}
+          letterheads={letterheads}
         />
       </Suspense>
     </div>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
 import { rateUnitSuffix } from '@/lib/units'
+import { resolveLetterhead } from '@/lib/utils'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -343,11 +344,9 @@ export default function ChallanPrint({ challan, tenant }) {
 // Separate component for challan template. Exported so the combined-PDF
 // feature on the customer payments page can render the exact same layout.
 export function ChallanTemplate({ challan, tenant, hideRates = false }) {
-  const businessName = tenant?.business_name || tenant?.name || 'Business Name'
-  const address = tenant?.address || ''
-  const phone = tenant?.phone || ''
-  const gstin = tenant?.gstin || ''
-  const logoUrl = tenant?.logo_url || ''
+  // A challan may print under an alternate shop name (letterhead); blank
+  // letterhead fields inherit the tenant's, and show_logo=false prints no logo.
+  const { businessName, address, phone, gstin, logoUrl } = resolveLetterhead(tenant, challan.letterhead)
 
   // Per-tenant flag: walkin receipts and regular challans share this template
   // but each has its own toggle.

@@ -1,16 +1,18 @@
 import { getNextQuotationNumber } from '@/app/actions/quotations'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
+import { getLetterheads } from '@/app/actions/letterheads'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { Suspense } from 'react'
 import CreateQuotationForm from './create-quotation-form'
 
 export default async function CreateQuotationPage() {
-  const [nextNumber, inventory, customers] = await Promise.all([
+  const [nextNumber, inventory, customers, letterheads] = await Promise.all([
     getNextQuotationNumber(),
     getInventory(),
     getCustomers(),
+    getLetterheads(),
   ])
 
   // Inventory dropdown shows items with stock > 0 (a quotation doesn't lock stock, but
@@ -34,6 +36,7 @@ export default async function CreateQuotationPage() {
 
       <Suspense>
         <CreateQuotationForm
+        letterheads={letterheads}
           nextQuotationNumber={nextNumber}
           inventory={availableInventory}
           customers={customers}

@@ -1,6 +1,7 @@
 import { getQuotation } from '@/app/actions/quotations'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
+import { getLetterheads } from '@/app/actions/letterheads'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -9,10 +10,11 @@ import EditQuotationForm from './edit-quotation-form'
 
 export default async function EditQuotationPage({ params }) {
   const { id } = await params
-  const [quotation, inventory, customers] = await Promise.all([
+  const [quotation, inventory, customers, letterheads] = await Promise.all([
     getQuotation(id),
     getInventory(),
     getCustomers(),
+    getLetterheads(),
   ])
 
   if (!quotation) notFound()
@@ -47,6 +49,7 @@ export default async function EditQuotationPage({ params }) {
       </div>
 
       <EditQuotationForm
+        letterheads={letterheads}
         quotation={quotation}
         inventory={availableInventory}
         customers={customers}
