@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, X, Search } from 'lucide-react'
 
 export default function SearchableSelect({
   options,
@@ -12,12 +12,16 @@ export default function SearchableSelect({
   required = false,
   clearable = false,
   className = '',
+  // Opt-in: render a button trigger with the search box INSIDE the panel.
+  // Avoids the mobile keyboard popping open just to browse a long list.
+  searchInPanel = false,
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlightIndex, setHighlightIndex] = useState(0)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
+  const panelSearchRef = useRef(null)
   const listRef = useRef(null)
 
   const selected = options.find(o => o.value === value) || null
@@ -46,6 +50,17 @@ export default function SearchableSelect({
   function openDropdown() {
     setOpen(true)
     setHighlightIndex(0)
+
+    // Desktop: focus the search so you can type immediately.
+    // Touch devices: do NOT focus — that would raise the keyboard when the
+    // user only wants to browse. They tap the search box when they want it.
+    if (searchInPanel) {
+      const finePointer = typeof window !== 'undefined'
+        && window.matchMedia?.('(pointer: fine)').matches
+      if (finePointer) {
+        requestAnimationFrame(() => panelSearchRef.current?.focus())
+      }
+    }
   }
 
   function pick(opt) {
@@ -88,8 +103,35 @@ export default function SearchableSelect({
     }
   }
 
+  const triggerLabel = selected?.label || placeholder
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
+      {searchInPanel ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => { if (!disabled) (open ? setOpen(false) : openDropdown()) }}
+          onKeyDown={handleKeyDown}
+          className={`w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 text-left border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          <span className={`flex-1 min-w-0 truncate ${selected ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
+            {triggerLabel}
+          </span>
+          {clearable && selected && !disabled && (
+            <span
+              role="button"
+              tabIndex={-1}
+              aria-label="Clear"
+              onClick={(e) => { e.stopPropagation(); pick(null) }}
+              className="p-2 -m-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+            >
+              <X size={16} />
+            </span>
+          )}
+          <ChevronDown size={18} className={`flex-shrink-0 text-neutral-400 dark:text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      ) : (
       <div
         className={`w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-brand flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
         onClick={() => {
@@ -125,6 +167,7 @@ export default function SearchableSelect({
         )}
         <ChevronDown size={18} className={`text-neutral-400 dark:text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </div>
+      )}
 
       {required && (
         <input
@@ -139,9 +182,42 @@ export default function SearchableSelect({
       )}
 
       {open && !disabled && (
+        <div className="absolute z-20 mt-1 w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg overflow-hidden">
+        {searchInPanel && (
+          <div className="p-2 border-b border-neutral-200 dark:border-neutral-700">
+            <div className="relative">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 pointer-events-none" />
+              <input
+                ref={panelSearchRef}
+                type="text"
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setHighlightIndex(0) }}
+                onKeyDown={handleKeyDown}
+                placeholder="Type to search..."
+                aria-label="Search options"
+                className="w-full pl-9 pr-8 py-2.5 text-base bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-brand"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => { setQuery(''); panelSearchRef.current?.focus() }}
+                  aria-label="Clear search"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 p-2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            {query.trim() && (
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 px-1">
+                {filtered.length} of {options.length} match
+              </p>
+            )}
+          </div>
+        )}
         <ul
           ref={listRef}
-          className="absolute z-20 mt-1 w-full max-h-60 overflow-auto bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1"
+          className="max-h-60 overflow-auto py-1"
         >
           {filtered.length === 0 ? (
             <li className="px-4 py-2 text-sm text-neutral-500 dark:text-neutral-400">No matches</li>
@@ -159,6 +235,7 @@ export default function SearchableSelect({
             ))
           )}
         </ul>
+        </div>
       )}
     </div>
   )

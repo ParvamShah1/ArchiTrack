@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import InventoryGrid from '../inventory-grid'
+import SearchableSelect from '@/components/searchable-select'
 
 export default function ProductInventoryView({ groupedData, measurements, thicknesses, grades, productType, slug, isViewer }) {
   const companies = Object.values(groupedData)
@@ -25,17 +26,15 @@ export default function ProductInventoryView({ groupedData, measurements, thickn
         <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
           Select Company
         </label>
-        <select
-          value={selectedCompanyId}
-          onChange={(e) => setSelectedCompanyId(e.target.value)}
-          className="w-full md:w-auto md:min-w-[300px] px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg font-medium"
-        >
-          {companies.map(company => (
-            <option key={company.id} value={company.id}>
-              {company.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-full md:w-auto md:min-w-[300px]">
+          <SearchableSelect
+            value={selectedCompanyId}
+            onChange={(id) => { if (id) setSelectedCompanyId(id) }}
+            options={companies.map(c => ({ value: c.id, label: c.name }))}
+            placeholder="Select company..."
+            searchInPanel
+          />
+        </div>
       </div>
 
       {selectedCompany && (

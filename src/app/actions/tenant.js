@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { setTenantCookie, clearTenantCookie, getTenantId } from '@/lib/tenant'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -72,6 +73,85 @@ export async function updateBrandColor(brandColor, brandTextColor) {
 
   revalidatePath('/dashboard', 'layout')
   return { success: true, brand_color: normalized, brand_text_color: update.brand_text_color }
+}
+
+/**
+ * Update the tenant's core business details (owner only).
+ * These print on challans, quotations and PDFs, so the GSTIN is format-checked
+ * — an invalid one would also break CGST/SGST vs IGST on tax invoices, which
+ * derives the seller's state from it.
+ */
+export async function updateBusinessInfo(formData) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change business information' }
+  }
+
+  const business_name = formData.get('business_name')?.trim()
+  const tagline = formData.get('tagline')?.trim() || null
+  const address = formData.get('address')?.trim() || null
+  const phone = formData.get('phone')?.trim() || null
+  const email = formData.get('email')?.trim() || null
+  const gstin = formData.get('gstin')?.toUpperCase().trim() || null
+
+  if (!business_name) return { error: 'Business name is required' }
+  if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(gstin)) {
+    return { error: 'Invalid GSTIN format (e.g. 27AAAAA0000A1Z5)' }
+  }
+
+  const update = { business_name, tagline, address, phone, email, gstin }
+
+  // Optional logo replacement. Uploaded through the service client so the
+  // storage path is set server-side; the old file is left in place (cheap, and
+  // keeps previously generated PDFs that embedded it from breaking).
+  const logoFile = formData.get('logo')
+  if (logoFile && typeof logoFile === 'object' && logoFile.size > 0) {
+    if (!String(logoFile.type || '').startsWith('image/')) {
+      return { error: 'Logo must be an image file' }
+    }
+    if (logoFile.size > 2 * 1024 * 1024) {
+      return { error: 'Logo must be under 2 MB' }
+    }
+
+    const service = createServiceClient()
+    const ext = (logoFile.name?.split('.').pop() || 'png').toLowerCase()
+    const filePath = `${tenantId}-${Date.now()}.${ext}`
+
+    const { data: uploadData, error: uploadError } = await service
+      .storage.from('logos')
+      .upload(filePath, logoFile, { cacheControl: '3600', upsert: false })
+
+    if (uploadError) return { error: `Logo upload failed: ${uploadError.message}` }
+
+    const { data: urlData } = service.storage.from('logos').getPublicUrl(uploadData.path)
+    update.logo_url = urlData.publicUrl
+  } else if (formData.get('remove_logo') === 'true') {
+    update.logo_url = null
+  }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update(update)
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  // Business details appear in the dashboard layout and on every printed doc
+  revalidatePath('/dashboard', 'layout')
+  return { success: true }
 }
 
 export async function updateReceiptDisplaySettings(flags) {
