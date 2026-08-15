@@ -1,20 +1,44 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 
 const interStyle = { fontFamily: 'var(--font-inter), "Helvetica Neue", Helvetica, Arial, sans-serif' }
 const headingStyle = { ...interStyle, letterSpacing: '-0.035em' }
 
-export default function LoginPage() {
+function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [mode, setMode] = useState('login')      // 'login' | 'forgot'
+  const [resetSent, setResetSent] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
   const router = useRouter()
+  const searchParams = useSearchParams()
   const supabase = createClient()
+
+  // The auth callback redirects back here with a message when a link fails
+  useEffect(() => {
+    const msg = searchParams.get('error')
+    if (msg) setError(msg)
+  }, [searchParams])
+
+  async function handleForgotPassword(e) {
+    e.preventDefault()
+    setLoading(true)
+    setError('')
+
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+    })
+    setLoading(false)
+
+    if (resetError) setError(resetError.message)
+    else setResetSent(true)
+  }
 
   async function handleLogin(e) {
     e.preventDefault()
@@ -68,6 +92,64 @@ export default function LoginPage() {
           </div>
 
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-7 sm:p-8">
+            {mode === 'forgot' ? (
+              resetSent ? (
+                <div className="space-y-5">
+                  <p className="text-sm text-[#C9C7C7]">
+                    If an account exists for <span className="text-[#FAFAFA] font-medium">{resetEmail}</span>,
+                    a password reset link is on its way. The link works once and expires in an hour.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setMode('login'); setResetSent(false); setError('') }}
+                    className="w-full bg-[#DFFC7F] hover:bg-[#cdee69] text-[#131315] py-3 rounded-full font-semibold transition-all"
+                  >
+                    Back to login
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgotPassword} className="space-y-5">
+                  <p className="text-sm text-[#C9C7C7]">
+                    Enter your email and we&rsquo;ll send you a link to set a new password.
+                  </p>
+                  <div>
+                    <label className="block text-xs font-semibold mb-2 text-[#C9C7C7] uppercase tracking-wider">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      required
+                      autoComplete="email"
+                      className="w-full px-4 py-3 bg-[#131315] border border-white/10 text-[#FAFAFA] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#DFFC7F] focus:border-transparent placeholder-[#6B6B6B] transition-all"
+                      placeholder="you@example.com"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl text-sm">
+                      {error}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-[#DFFC7F] hover:bg-[#cdee69] text-[#131315] py-3 rounded-full font-semibold transition-all active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {loading ? 'Sending...' : 'Send Reset Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setMode('login'); setError('') }}
+                    className="w-full text-center text-sm text-[#C9C7C7] hover:text-[#DFFC7F] transition-colors"
+                  >
+                    Back to login
+                  </button>
+                </form>
+              )
+            ) : (
             <form onSubmit={handleLogin} className="space-y-5">
               <div>
                 <label className="block text-xs font-semibold mb-2 text-[#C9C7C7] uppercase tracking-wider">
@@ -121,7 +203,16 @@ export default function LoginPage() {
               >
                 {loading ? 'Signing in...' : 'Sign In'}
               </button>
+
+              <button
+                type="button"
+                onClick={() => { setMode('forgot'); setError(''); setResetSent(false) }}
+                className="w-full text-center text-sm text-[#C9C7C7] hover:text-[#DFFC7F] transition-colors"
+              >
+                Forgot password?
+              </button>
             </form>
+            )}
           </div>
 
           <p className="text-center text-xs text-[#6B6B6B] mt-6">
@@ -130,5 +221,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   )
 }
