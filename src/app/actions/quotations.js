@@ -131,19 +131,19 @@ export async function createQuotation(formData) {
     })
 
     const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
-    // Whole-bill discount comes off the subtotal before tax, so it lowers the GST
-    // base too. Clamped so a discount larger than the bill can't go negative.
-    const lumpsumDiscount = Math.min(
-      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
-      subtotal
-    )
-    const netSubtotal = subtotal - lumpsumDiscount
-    const taxBase = taxIncludesCharges ? netSubtotal + transportCharges + labourCharges : netSubtotal
+    const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    // Whole-bill discount is the LAST line on the bill, so it comes off the grand
+    // total after charges and tax — it does not change the GST base.
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
     // the print derives the round-off adjustment from these stored components.
-    const totalAmount = Math.round(netSubtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     const { data: quotation, error: qErr } = await supabase
       .from('quotations')
@@ -228,19 +228,19 @@ export async function updateQuotation(quotationId, formData) {
     })
 
     const subtotal = itemRows.reduce((s, it) => s + it.amount, 0)
-    // Whole-bill discount comes off the subtotal before tax, so it lowers the GST
-    // base too. Clamped so a discount larger than the bill can't go negative.
-    const lumpsumDiscount = Math.min(
-      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
-      subtotal
-    )
-    const netSubtotal = subtotal - lumpsumDiscount
-    const taxBase = taxIncludesCharges ? netSubtotal + transportCharges + labourCharges : netSubtotal
+    const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    // Whole-bill discount is the LAST line on the bill, so it comes off the grand
+    // total after charges and tax — it does not change the GST base.
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
     // the print derives the round-off adjustment from these stored components.
-    const totalAmount = Math.round(netSubtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     const { error: uErr } = await supabase
       .from('quotations')

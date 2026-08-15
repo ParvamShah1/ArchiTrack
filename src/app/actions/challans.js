@@ -169,25 +169,25 @@ export async function createChallan(formData) {
     // Calculate subtotal (items only)
     const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
 
-    // Whole-bill discount comes off the subtotal before tax, so it lowers the GST
-    // base too. Clamped so a discount larger than the bill can't go negative.
-    const lumpsumDiscount = Math.min(
-      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
-      subtotal
-    )
-    const netSubtotal = subtotal - lumpsumDiscount
-
-    // Tax base: either the discounted subtotal alone, or plus transport + labour
+    // Tax base: either subtotal alone, or subtotal + transport + labour
     const taxBase = taxIncludesCharges
-      ? netSubtotal + transportCharges + labourCharges
-      : netSubtotal
+      ? subtotal + transportCharges + labourCharges
+      : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
 
-    // Total is the same either way: items − discount + charges + taxes.
+    // Whole-bill discount is the LAST line on the bill, so it comes off the grand
+    // total after charges and tax — it does not change the GST base. Clamped to the
+    // pre-discount total so the challan can never go negative.
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
+
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
     // the print derives the round-off adjustment from these stored components.
-    const totalAmount = Math.round(netSubtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     // Advance payment at challan creation
     const advancePaid = parseFloat(formData.get('advance_paid')) || 0
@@ -415,19 +415,19 @@ export async function updateChallan(challanId, formData) {
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
 
     const subtotal = newItems.reduce((sum, item) => sum + (item.amount || 0), 0)
-    // Whole-bill discount comes off the subtotal before tax (see createChallan).
-    const lumpsumDiscount = Math.min(
-      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
-      subtotal
-    )
-    const netSubtotal = subtotal - lumpsumDiscount
     const taxBase = taxIncludesCharges
-      ? netSubtotal + transportCharges + labourCharges
-      : netSubtotal
+      ? subtotal + transportCharges + labourCharges
+      : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    // Whole-bill discount comes off the grand total, after tax (see createChallan).
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact).
-    const totalAmount = Math.round(netSubtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     // 3a. Advance payment handling
     const advancePaid = parseFloat(formData.get('advance_paid')) || 0
