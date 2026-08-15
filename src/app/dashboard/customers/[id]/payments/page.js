@@ -50,7 +50,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
     )
   }
 
-  const { customer, challans, total_billed, total_paid, total_pending } = result
+  const { customer, challans, total_billed, total_paid, total_pending, opening_balance, period_start, period_end } = result
   const payments = paymentsResult.data || []
 
   return (
@@ -81,6 +81,9 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPending={total_pending}
               site={selectedSite}
               tenant={tenant}
+              openingBalance={opening_balance ?? null}
+              periodStart={period_start ?? null}
+              periodEnd={period_end ?? null}
             />
             <RecordPaymentButton
               customerId={id}
@@ -99,6 +102,17 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           <h2 className="text-xl font-bold text-brand">Account Summary</h2>
           <PaymentFilters customerId={id} sites={sites} />
         </div>
+
+        {opening_balance != null && (
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
+            Carried forward from before {formatDate(period_start)}:{' '}
+            <span className={`font-semibold ${opening_balance > 0 ? 'text-orange-600 dark:text-orange-400' : opening_balance < 0 ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-700 dark:text-neutral-300'}`}>
+              ₹{Math.abs(opening_balance).toLocaleString('en-IN')}
+              {opening_balance > 0 ? ' pending' : opening_balance < 0 ? ' credit' : ''}
+            </span>
+            . The downloaded ledger includes this as the opening balance.
+          </p>
+        )}
 
         {selectedSite && (
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">

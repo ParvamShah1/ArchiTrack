@@ -329,10 +329,36 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     if (allBilledQuery) allBilledQuery = allBilledQuery.lte('date', rangeEnd)
   }
 
-  const [challansResult, paymentsResult, allBilledResult] = await Promise.all([
+  // Carry-forward: everything billed/paid before the period start becomes the
+  // ledger's opening balance (positive = pending b/f, negative = credit b/f).
+  let openingChallanQuery = null
+  let openingPaymentQuery = null
+  if (rangeStart) {
+    openingChallanQuery = supabase
+      .from('challans')
+      .select('total_amount')
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .lt('date', rangeStart)
+    if (filters.siteId) {
+      openingChallanQuery = openingChallanQuery.eq('site_id', filters.siteId)
+    }
+    // Site ledgers need site linkage so pre-period payments are scoped the
+    // same way getPaymentsByCustomer scopes in-period ones.
+    openingPaymentQuery = supabase
+      .from('payments')
+      .select(filters.siteId ? 'amount, site_id, challan_ids, challan:challans(site_id)' : 'amount')
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .lt('payment_date', rangeStart)
+  }
+
+  const [challansResult, paymentsResult, allBilledResult, openingChallansResult, openingPaymentsResult] = await Promise.all([
     challanQuery,
     paymentQuery,
     allBilledQuery ?? Promise.resolve(null),
+    openingChallanQuery ?? Promise.resolve(null),
+    openingPaymentQuery ?? Promise.resolve(null),
   ])
   const { data: challans, error: challansError } = challansResult
   const { data: payments } = paymentsResult
@@ -353,11 +379,56 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     ? allBilledResult.data.reduce((sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
     : totalBilled
 
+  let openingBalance = null
+  if (rangeStart) {
+    const openingBilled = (openingChallansResult?.data || []).reduce(
+      (sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
+
+    let prePayments = openingPaymentsResult?.data || []
+    // The challan embed fails until the add_payment_reference.sql FKs are
+    // applied — retry without it (mirrors getPaymentsByCustomer's fallback).
+    if (openingPaymentsResult?.error) {
+      const { data } = await supabase
+        .from('payments')
+        .select(filters.siteId ? 'amount, site_id, challan_ids' : 'amount')
+        .eq('customer_id', customerId)
+        .eq('tenant_id', tenantId)
+        .lt('payment_date', rangeStart)
+      prePayments = data || []
+    }
+
+    if (filters.siteId) {
+      // Same site-linkage rules as getPaymentsByCustomer: payment recorded
+      // against the site directly, or against any challan belonging to it.
+      const refIds = [...new Set(prePayments.flatMap(p => p.challan_ids || []))]
+      let siteByChallanId = new Map()
+      if (refIds.length > 0) {
+        const { data: refs } = await supabase
+          .from('challans')
+          .select('id, site_id')
+          .eq('tenant_id', tenantId)
+          .in('id', refIds)
+        siteByChallanId = new Map((refs || []).map(c => [c.id, c.site_id]))
+      }
+      prePayments = prePayments.filter(p =>
+        p.site_id === filters.siteId ||
+        p.challan?.site_id === filters.siteId ||
+        (p.challan_ids || []).some(cid => siteByChallanId.get(cid) === filters.siteId)
+      )
+    }
+
+    const openingPaid = prePayments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
+    openingBalance = openingBilled - openingPaid
+  }
+
   return {
     customer,
     challans: challans || [],
     total_billed: totalBilled,
     total_paid: totalPaid,
-    total_pending: accountBilled - totalPaid
+    total_pending: accountBilled - totalPaid,
+    opening_balance: openingBalance,
+    period_start: rangeStart,
+    period_end: rangeEnd,
   }
 }
