@@ -49,6 +49,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   const [transportCharges, setTransportCharges] = useState(0)
   const [labourCharges, setLabourCharges] = useState(0)
+  const [lumpsumDiscount, setLumpsumDiscount] = useState(0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
   const [advancePaid, setAdvancePaid] = useState(0)
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState('Cash')
@@ -310,7 +311,11 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const cgstAmount = (taxBase * cgstPercentage) / 100
   const sgstAmount = (taxBase * sgstPercentage) / 100
   // Grand total is rounded to the nearest rupee; roundOff is the shown adjustment.
-  const rawTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  // Lumpsum discount is the last line on the bill, so it comes off the grand
+  // total after charges and tax. Clamped so the bill can't go negative.
+  const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  const appliedDiscount = Math.min(Math.max(lumpsumDiscount, 0), grossTotal)
+  const rawTotal = grossTotal - appliedDiscount
   const total = Math.round(rawTotal)
   const roundOff = total - rawTotal
 
@@ -350,6 +355,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('sgst_percentage', sgstPercentage)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
+    formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('advance_paid', advancePaid)
     formData.append('advance_payment_method', advancePaymentMethod)
@@ -885,6 +891,21 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   />
                 </div>
               </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <span className="text-neutral-600 dark:text-neutral-400">Lumpsum Discount</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-400 dark:text-neutral-500">− ₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={lumpsumDiscount}
+                    onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
 
               {Math.abs(roundOff) >= 0.01 && (
                 <div className="flex justify-between items-center text-sm gap-4">
@@ -1176,6 +1197,25 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td className="px-4 py-2 text-right">
                     ₹{labourCharges.toFixed(2)}
                   </td>
+                <tr>
+                  <td colSpan="3" className="px-4 py-2">
+                    <div className="flex items-center gap-2">
+                      <label className="text-sm text-neutral-600 dark:text-neutral-400">Lumpsum Discount</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={lumpsumDiscount}
+                        onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                        className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 text-right text-sm">Lumpsum Discount</td>
+                  <td className="px-4 py-2 text-right">− ₹{lumpsumDiscount.toFixed(2)}</td>
+                  <td></td>
+                </tr>
                   <td></td>
                 </tr>
                 {Math.abs(roundOff) >= 0.01 && (

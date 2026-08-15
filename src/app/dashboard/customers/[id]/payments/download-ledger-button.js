@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 
-export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site, tenant }) {
+export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
   const [loading, setLoading] = useState(false)
 
   const handleDownload = async () => {
@@ -54,9 +54,17 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         y += 6
       }
 
-      const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      const fmtDate = (s) => new Date(s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+
+      const today = fmtDate(new Date())
       pdf.text(`Date: ${today}`, margin, y)
-      y += 10
+      y += 6
+
+      if (periodStart || periodEnd) {
+        pdf.text(`Period: ${periodStart ? fmtDate(periodStart) : 'Beginning'} to ${periodEnd ? fmtDate(periodEnd) : today}`, margin, y)
+        y += 6
+      }
+      y += 4
 
       // Divider
       pdf.setDrawColor(200)
@@ -64,11 +72,23 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       y += 8
 
       const formatAmt = (amt) => `Rs. ${Number(amt).toLocaleString('en-IN')}`
+      const formatBalance = (amt) => amt < 0 ? `${formatAmt(Math.abs(amt))} (Credit)` : formatAmt(amt)
+      const hasOpening = openingBalance !== null && openingBalance !== undefined
 
-      // Divider
-      pdf.setDrawColor(200)
-      pdf.line(margin, y, pageWidth - margin, y)
-      y += 8
+      // Balance carried forward from before the selected period
+      if (hasOpening) {
+        pdf.setFillColor(245, 245, 245)
+        pdf.rect(margin, y - 5, contentWidth, 9, 'F')
+        pdf.setFontSize(11)
+        pdf.setFont('helvetica', 'bold')
+        pdf.text('Opening Balance (Carried Forward)', margin + 2, y)
+        if (openingBalance > 0) pdf.setTextColor(220, 120, 0)
+        else if (openingBalance < 0) pdf.setTextColor(34, 139, 34)
+        pdf.text(formatBalance(openingBalance), pageWidth - margin - 2, y, { align: 'right' })
+        pdf.setTextColor(0)
+        pdf.setFont('helvetica', 'normal')
+        y += 10
+      }
 
       // Challans Table
       if (challans.length > 0) {
@@ -160,7 +180,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
 
       // Account Summary — right-aligned at bottom
       y += 5
-      checkPageBreak(35)
+      checkPageBreak(hasOpening ? 45 : 35)
       pdf.setDrawColor(200)
       pdf.line(margin, y, pageWidth - margin, y)
       y += 8
@@ -173,29 +193,43 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.text(siteLabel ? 'Site Summary' : 'Account Summary', rightX, y, { align: 'right' })
       y += 8
 
-      // Site-wise ledger: all three figures scoped to this site — paid is the
+      // Site-wise ledger: all figures scoped to this site — paid is the
       // sum of the (already site-filtered) payments shown above.
       const paidShown = siteLabel
         ? payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
         : totalPaid
-      const pendingShown = siteLabel ? totalBilled - paidShown : totalPending
+      // With a period filter the opening balance rolls into the closing figure;
+      // otherwise the balance is just the period figures as before.
+      const periodPending = siteLabel ? totalBilled - paidShown : totalPending
+      const pendingShown = hasOpening ? openingBalance + totalBilled - paidShown : periodPending
 
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'normal')
-      pdf.text(siteLabel ? 'Billed (This Site):' : 'Total Billed:', labelX, y)
+
+      if (hasOpening) {
+        pdf.text('Opening Balance (B/F):', labelX, y)
+        pdf.text(formatBalance(openingBalance), rightX, y, { align: 'right' })
+        y += 7
+      }
+
+      const billedLabel = siteLabel ? 'Billed (This Site):' : hasOpening ? 'Billed (This Period):' : 'Total Billed:'
+      pdf.text(billedLabel, labelX, y)
       pdf.text(formatAmt(totalBilled), rightX, y, { align: 'right' })
       y += 7
 
-      pdf.text(siteLabel ? 'Paid (This Site):' : 'Total Paid:', labelX, y)
+      const paidLabel = siteLabel ? 'Paid (This Site):' : hasOpening ? 'Paid (This Period):' : 'Total Paid:'
+      pdf.text(paidLabel, labelX, y)
       pdf.setTextColor(34, 139, 34)
       pdf.text(formatAmt(paidShown), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
       y += 7
 
       pdf.setFont('helvetica', 'bold')
-      pdf.text(siteLabel ? 'Balance (This Site):' : 'Total Pending:', labelX, y)
+      const balanceLabel = hasOpening ? 'Closing Balance:' : siteLabel ? 'Balance (This Site):' : 'Total Pending:'
+      pdf.text(balanceLabel, labelX, y)
       if (pendingShown > 0) pdf.setTextColor(220, 120, 0)
-      pdf.text(formatAmt(pendingShown), rightX, y, { align: 'right' })
+      else if (pendingShown < 0) pdf.setTextColor(34, 139, 34)
+      pdf.text(formatBalance(pendingShown), rightX, y, { align: 'right' })
       pdf.setTextColor(0)
 
       const fileSuffix = siteLabel ? `_${siteLabel.replace(/[^\w]+/g, '_').slice(0, 40)}` : ''

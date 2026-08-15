@@ -77,6 +77,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const [sgstPercentage, setSgstPercentage] = useState(Number(quotation.sgst_percentage) || 0)
   const [transportCharges, setTransportCharges] = useState(Number(quotation.transport_charges) || 0)
   const [labourCharges, setLabourCharges] = useState(Number(quotation.labour_charges) || 0)
+  const [lumpsumDiscount, setLumpsumDiscount] = useState(Number(quotation.lumpsum_discount) || 0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(!!quotation.tax_includes_charges)
   const [notes, setNotes] = useState(quotation.notes || '')
 
@@ -220,7 +221,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const cgstAmount = (taxBase * cgstPercentage) / 100
   const sgstAmount = (taxBase * sgstPercentage) / 100
   // Grand total is rounded to the nearest rupee; roundOff is the shown adjustment.
-  const rawTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  // Lumpsum discount is the last line on the bill, so it comes off the grand
+  // total after charges and tax. Clamped so the bill can't go negative.
+  const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  const appliedDiscount = Math.min(Math.max(lumpsumDiscount, 0), grossTotal)
+  const rawTotal = grossTotal - appliedDiscount
   const total = Math.round(rawTotal)
   const roundOff = total - rawTotal
 
@@ -246,6 +251,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     formData.append('sgst_percentage', sgstPercentage)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
+    formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
     formData.append('items', JSON.stringify(items.map(it => ({
@@ -770,6 +776,25 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     <td className="px-4 py-2 text-right tabular-nums">₹{labourCharges.toFixed(2)}</td>
                     <td></td>
                   </tr>
+                  <tr>
+                    <td colSpan="3" className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm text-neutral-600 dark:text-neutral-400">Lumpsum Discount</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={lumpsumDiscount}
+                          onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-right text-sm">Lumpsum Discount</td>
+                    <td className="px-4 py-2 text-right tabular-nums">− ₹{lumpsumDiscount.toFixed(2)}</td>
+                    <td></td>
+                  </tr>
                   {Math.abs(roundOff) >= 0.01 && (
                     <tr>
                       <td colSpan="4" className="px-4 py-2 text-right text-sm">Round Off</td>
@@ -854,6 +879,21 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     value={labourCharges}
                     onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
                     className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <span className="text-neutral-600 dark:text-neutral-400">Lumpsum Discount</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-400 dark:text-neutral-500">− ₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={lumpsumDiscount}
+                    onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    placeholder="0.00"
                   />
                 </div>
               </div>

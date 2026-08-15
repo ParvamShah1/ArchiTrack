@@ -134,9 +134,16 @@ export async function createQuotation(formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    // Whole-bill discount is the LAST line on the bill, so it comes off the grand
+    // total after charges and tax — it does not change the GST base.
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
     // the print derives the round-off adjustment from these stored components.
-    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     const { data: quotation, error: qErr } = await supabase
       .from('quotations')
@@ -157,6 +164,7 @@ export async function createQuotation(formData) {
         sgst_amount: sgstAmount,
         transport_charges: transportCharges,
         labour_charges: labourCharges,
+        lumpsum_discount: lumpsumDiscount,
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
@@ -223,9 +231,16 @@ export async function updateQuotation(quotationId, formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    // Whole-bill discount is the LAST line on the bill, so it comes off the grand
+    // total after charges and tax — it does not change the GST base.
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const lumpsumDiscount = Math.min(
+      Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
+      grossTotal
+    )
     // Round the grand total to the nearest rupee (subtotal/GST/charges stay exact);
     // the print derives the round-off adjustment from these stored components.
-    const totalAmount = Math.round(subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount)
+    const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
     const { error: uErr } = await supabase
       .from('quotations')
@@ -244,6 +259,7 @@ export async function updateQuotation(quotationId, formData) {
         sgst_amount: sgstAmount,
         transport_charges: transportCharges,
         labour_charges: labourCharges,
+        lumpsum_discount: lumpsumDiscount,
         total_amount: totalAmount,
         notes: formData.get('notes') || null,
         is_walkin: formData.get('is_walkin') === 'true',
@@ -334,6 +350,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       sgst_amount: quotation.sgst_amount,
       transport_charges: quotation.transport_charges,
       labour_charges: quotation.labour_charges,
+      lumpsum_discount: quotation.lumpsum_discount || 0,
       total_amount: quotation.total_amount,
       notes: quotation.notes,
       is_walkin: !!isWalkin,
