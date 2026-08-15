@@ -3,6 +3,7 @@ import { getCompanies } from '@/app/actions/companies'
 import { getProductTypeBySlug } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
 import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -14,11 +15,12 @@ export default async function ProductInventoryPage({ params }) {
 
   if (!productType) notFound()
 
-  const [initialInventory, companies, config, userRole] = await Promise.all([
+  const [initialInventory, companies, config, userRole, tenant] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
     getUserRole(),
+    getTenant(),
   ])
   const isViewer = userRole === 'viewer'
 
@@ -98,6 +100,7 @@ export default async function ProductInventoryPage({ params }) {
         productType={productType.name}
         slug={slug}
         isViewer={isViewer}
+        tenant={tenant}
       />
     </div>
   )
