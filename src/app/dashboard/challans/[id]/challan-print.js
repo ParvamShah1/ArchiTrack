@@ -366,7 +366,9 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
 
   // Round-off: stored total_amount is rounded to the nearest rupee; derive the
   // adjustment from the exact components so we can show a "Round Off" line.
+  const lumpsumDiscount = Number(challan.lumpsum_discount) || 0
   const rawTotal = (Number(challan.subtotal) || 0)
+    - lumpsumDiscount
     + (Number(challan.transport_charges) || 0)
     + (Number(challan.labour_charges) || 0)
     + (Number(challan.cgst_amount) || 0)
@@ -512,6 +514,18 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 {money(challan.subtotal ? `₹${challan.subtotal.toFixed(2)}` : '')}
               </td>
             </tr>
+            {/* Whole-bill discount reduces the subtotal before GST */}
+            {lumpsumDiscount > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Discount
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {money(`− ₹${lumpsumDiscount.toFixed(2)}`)}
+                </td>
+              </tr>
+            )}
+
             {/* Transport / Labour appear BEFORE GST when flag is on so the tax base reads correctly */}
             {challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>

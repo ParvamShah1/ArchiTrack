@@ -229,7 +229,9 @@ function QuotationTemplate({ quotation, tenant }) {
 
   // Round-off: stored total_amount is rounded to the nearest rupee; derive the
   // adjustment from the exact components so we can show a "Round Off" line.
+  const lumpsumDiscount = Number(quotation.lumpsum_discount) || 0
   const rawTotal = (Number(quotation.subtotal) || 0)
+    - lumpsumDiscount
     + (Number(quotation.transport_charges) || 0)
     + (Number(quotation.labour_charges) || 0)
     + (Number(quotation.cgst_amount) || 0)
@@ -346,6 +348,16 @@ function QuotationTemplate({ quotation, tenant }) {
                 {quotation.subtotal ? `₹${Number(quotation.subtotal).toFixed(2)}` : ''}
               </td>
             </tr>
+            {/* Whole-bill discount reduces the subtotal before GST */}
+            {lumpsumDiscount > 0 && (
+              <tr>
+                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Discount</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right tabular-nums">
+                  − ₹{lumpsumDiscount.toFixed(2)}
+                </td>
+              </tr>
+            )}
+
             {/* Transport / Labour come BEFORE GST when tax base includes them */}
             {quotation.tax_includes_charges && quotation.transport_charges > 0 && (
               <tr>
