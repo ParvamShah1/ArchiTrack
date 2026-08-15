@@ -1197,6 +1197,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td className="px-4 py-2 text-right">
                     ₹{labourCharges.toFixed(2)}
                   </td>
+                  <td></td>
+                </tr>
                 <tr>
                   <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">
@@ -1214,8 +1216,6 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </td>
                   <td className="px-4 py-2 text-right text-sm">Lumpsum Discount</td>
                   <td className="px-4 py-2 text-right">− ₹{lumpsumDiscount.toFixed(2)}</td>
-                  <td></td>
-                </tr>
                   <td></td>
                 </tr>
                 {Math.abs(roundOff) >= 0.01 && (
