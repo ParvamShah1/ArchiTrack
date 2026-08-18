@@ -305,6 +305,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     setItems(items.filter(item => item.id !== id))
   }
 
+  // Shared by the top add bar and the bottom add controls (mobile + desktop)
+  const inventoryOptions = inventory.map(item => ({
+    value: item.id,
+    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
+  }))
+
   // Calculate totals
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
@@ -626,10 +632,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             value=""
             onChange={(id) => { if (id) addInventoryItem(id) }}
             placeholder="Search inventory item..."
-            options={inventory.map(item => ({
-              value: item.id,
-              label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
-            }))}
+            options={inventoryOptions}
           />
         </div>
 
@@ -799,8 +802,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 </div>
               ))}
 
-              {/* Bottom add button — keeps "Add" reachable right under the last
-                  row on mobile so you don't scroll back up after each item */}
+              {/* Bottom add controls — keep "Add" reachable right under the
+                  last row on mobile so you don't scroll back up after each item */}
+              <SearchableSelect
+                value=""
+                onChange={(id) => { if (id) addInventoryItem(id) }}
+                placeholder="Add from inventory..."
+                options={inventoryOptions}
+              />
               <button
                 type="button"
                 onClick={addCustomItem}
@@ -1085,6 +1094,30 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 ))}
               </tbody>
               <tfoot className="bg-neutral-50 dark:bg-neutral-900">
+                {/* Bottom add controls — same as mobile: add the next item
+                    right under the last row without scrolling back up */}
+                <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                  <td colSpan="6" className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <SearchableSelect
+                          value=""
+                          onChange={(id) => { if (id) addInventoryItem(id) }}
+                          placeholder="Add from inventory..."
+                          options={inventoryOptions}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={addCustomItem}
+                        className="flex items-center justify-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
+                      >
+                        <Plus size={20} />
+                        Add Custom Item
+                      </button>
+                    </div>
+                  </td>
+                </tr>
                 <tr className="border-t border-neutral-200 dark:border-neutral-800">
                   <td colSpan="6" className="px-4 py-2">
                     <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
