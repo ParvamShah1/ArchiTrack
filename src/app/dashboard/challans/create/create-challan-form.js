@@ -356,6 +356,11 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
     formData.append('letterhead_id', letterheadId)
     formData.append('challan_number', challanNumber)
+    // Send the untouched suggestion too, so the server can tell a number the
+    // user actually typed from the one it suggested at page load. Only an
+    // edited number is honoured as-is; otherwise the server allocates a fresh
+    // one at save time, which is what keeps the series free of skipped numbers.
+    formData.append('prefilled_challan_number', nextChallanNumber || '')
     formData.append('date', date)
     formData.append('cgst_percentage', cgstPercentage)
     formData.append('sgst_percentage', sgstPercentage)
