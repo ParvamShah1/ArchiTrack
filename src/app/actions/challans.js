@@ -149,11 +149,22 @@ export async function createChallan(formData) {
   const tenantId = await getTenantId()
 
   try {
-    // Get next challan number
-    // Manual override lets a shop match a pre-printed book; blank = auto.
-    // (tenant_id, challan_number) is uniquely indexed, so clashes are caught below.
-    const manualNumber = formData.get('challan_number')?.trim()
-    const challanNumber = manualNumber || await getNextChallanNumber()
+    // Challan number.
+    // The create form pre-fills this field with the number that was free when
+    // the page loaded and always submits it, so a submitted value is NOT proof
+    // the user typed one. Compare it against that prefill: only a genuinely
+    // edited value counts as a manual override (lets a shop match a pre-printed
+    // book). Everything else is allocated HERE, at save time, by the
+    // advisory-locked next_challan_number() RPC.
+    //
+    // Trusting the submitted value unconditionally is what let several devices
+    // with the create page open all claim the same number; whoever saved second
+    // was told to "pick a different number", typed one ahead of the sequence,
+    // and every number in between was skipped for good.
+    const typedNumber = formData.get('challan_number')?.trim()
+    const prefilledNumber = formData.get('prefilled_challan_number')?.trim()
+    const isManualNumber = Boolean(typedNumber) && typedNumber !== prefilledNumber
+    let challanNumber = isManualNumber ? typedNumber : await getNextChallanNumber()
 
     // Parse items from form data
     const itemsJson = formData.get('items')
@@ -203,39 +214,57 @@ export async function createChallan(formData) {
     const siteAddressHi = siteAddressInHindi ? await transliterateToHindi(siteAddress) : null
 
     // Create challan
-    const { data: challan, error: challanError } = await supabase
-      .from('challans')
-      .insert([{
-        tenant_id: tenantId,
-        challan_number: challanNumber,
-        customer_name: formData.get('customer_name'),
-        customer_id: customerId,
-        site_id: formData.get('site_id') || null,
-        site_address: siteAddress,
-        site_address_hi: siteAddressHi,
-        site_address_in_hindi: siteAddressInHindi,
-        phone: formData.get('phone'),
-        additional_phone: formData.get('additional_phone'),
-        salesperson: formData.get('salesperson')?.trim() || null,
-        date: formData.get('date'),
-        subtotal: subtotal,
-        cgst_percentage: cgstPercentage,
-        sgst_percentage: sgstPercentage,
-        cgst_amount: cgstAmount,
-        sgst_amount: sgstAmount,
-        transport_charges: transportCharges,
-        labour_charges: labourCharges,
-        lumpsum_discount: lumpsumDiscount,
-        total_amount: totalAmount,
-        notes: formData.get('notes') || null,
-        is_walkin: isWalkin,
-        tax_includes_charges: taxIncludesCharges,
-        advance_paid: advancePaid,
-        advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
-        letterhead_id: formData.get('letterhead_id') || null,
-      }])
-      .select()
-      .single()
+    const challanRow = {
+      tenant_id: tenantId,
+      customer_name: formData.get('customer_name'),
+      customer_id: customerId,
+      site_id: formData.get('site_id') || null,
+      site_address: siteAddress,
+      site_address_hi: siteAddressHi,
+      site_address_in_hindi: siteAddressInHindi,
+      phone: formData.get('phone'),
+      additional_phone: formData.get('additional_phone'),
+      salesperson: formData.get('salesperson')?.trim() || null,
+      date: formData.get('date'),
+      subtotal: subtotal,
+      cgst_percentage: cgstPercentage,
+      sgst_percentage: sgstPercentage,
+      cgst_amount: cgstAmount,
+      sgst_amount: sgstAmount,
+      transport_charges: transportCharges,
+      labour_charges: labourCharges,
+      lumpsum_discount: lumpsumDiscount,
+      total_amount: totalAmount,
+      notes: formData.get('notes') || null,
+      is_walkin: isWalkin,
+      tax_includes_charges: taxIncludesCharges,
+      advance_paid: advancePaid,
+      advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
+      letterhead_id: formData.get('letterhead_id') || null,
+    }
+
+    // Insert, re-allocating the number if we lose a duplicate-number race
+    // (two devices saving in the same instant). Retrying keeps the series
+    // gap-free instead of pushing the user to hand-pick a number, which is
+    // what dragged the sequence forward and skipped blocks of numbers.
+    let challan = null
+    let challanError = null
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const result = await supabase
+        .from('challans')
+        .insert([{ ...challanRow, challan_number: challanNumber }])
+        .select()
+        .single()
+
+      challan = result.data
+      challanError = result.error
+
+      if (!challanError || challanError.code !== '23505') break
+      // A number the user typed themselves is never silently replaced.
+      if (isManualNumber) break
+      challanNumber = await getNextChallanNumber()
+    }
 
     if (challanError) {
       if (challanError.code === '23505') {
