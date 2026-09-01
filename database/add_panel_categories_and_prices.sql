@@ -42,15 +42,19 @@ ALTER TABLE panels ADD COLUMN IF NOT EXISTS purchase_price NUMERIC(12,2);
 
 CREATE INDEX IF NOT EXISTS idx_panels_category ON panels(tenant_id, category_id);
 
--- Seed the five defaults for every existing tenant (skips any already present).
+-- Seed the defaults for every existing tenant (skips any already present).
+-- Keep this list in sync with DEFAULT_PANEL_CATEGORIES in src/lib/constants.js,
+-- which seeds newly onboarded tenants.
 INSERT INTO panel_categories (tenant_id, name, sort_order)
 SELECT t.id, d.name, d.sort_order
 FROM tenants t
 CROSS JOIN (VALUES
-  ('Laminate', 0),
-  ('Acrylic', 1),
-  ('Veneer', 2),
-  ('PVC', 3),
-  ('Louvers', 4)
+  ('Wooden Laminate', 0),
+  ('Marble Laminate', 1),
+  ('Solid Colour Laminate', 2),
+  ('Floral Laminate', 3),
+  ('Abstract Laminate', 4),
+  ('Rustik Laminate', 5),
+  ('Digital Laminate', 6)
 ) AS d(name, sort_order)
 ON CONFLICT DO NOTHING;

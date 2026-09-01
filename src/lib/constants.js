@@ -77,4 +77,12 @@ export const PRODUCT_TYPES = [
 
 // Code to Code panel categories seeded for every new tenant. Ordinary rows once
 // created — the owner can add or delete any of them from Settings.
-export const DEFAULT_PANEL_CATEGORIES = ['Laminate', 'Acrylic', 'Veneer', 'PVC', 'Louvers']
+export const DEFAULT_PANEL_CATEGORIES = [
+  'Wooden Laminate',
+  'Marble Laminate',
+  'Solid Colour Laminate',
+  'Floral Laminate',
+  'Abstract Laminate',
+  'Rustik Laminate',
+  'Digital Laminate',
+]
