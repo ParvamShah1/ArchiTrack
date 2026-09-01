@@ -10,6 +10,7 @@ function isExemptRoute(pathname) {
     pathname.startsWith('/auth') ||
     pathname.startsWith('/onboard') ||
     pathname.startsWith('/select-tenant') ||
+    pathname.startsWith('/account-inactive') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/dev')
 }
@@ -98,18 +99,28 @@ export async function middleware(request) {
     // window. Switching tenants changes the id, so the marker no longer matches.
     const validatedMarker = request.cookies.get('x-tenant-validated')?.value
     if (validatedMarker === tenantId) {
+      // No DB round-trip here by design — this is the hot path, hit by every
+      // navigation, RSC fetch and link prefetch. Deactivation is therefore
+      // bounded by TENANT_REVALIDATE_TTL on in-app navigation; a full page load
+      // still catches it immediately via the dashboard layout's fresh read.
       return response
     }
 
-    // Validate this tenant actually belongs to this user
+    // Validate this tenant actually belongs to this user, and pull its active
+    // flag in the same round-trip so deactivation costs no extra query.
     const { data: membership } = await supabase
       .from('tenant_members')
-      .select('tenant_id')
+      .select('tenant_id, tenants(is_active)')
       .eq('user_id', userId)
       .eq('tenant_id', tenantId)
       .maybeSingle()
 
     if (membership) {
+      // Deactivated by a super admin — bounce, and don't stamp the marker, so
+      // the flag is re-read on every request rather than cached for the TTL.
+      if (membership.tenants?.is_active === false) {
+        return NextResponse.redirect(new URL('/account-inactive', request.url))
+      }
       // Valid — stamp the short-lived marker so subsequent requests skip the query
       response.cookies.set('x-tenant-validated', tenantId, {
         path: '/',
@@ -129,7 +140,7 @@ export async function middleware(request) {
   // No valid tenant cookie — resolve from memberships
   const { data: memberships, error: membershipError } = await supabase
     .from('tenant_members')
-    .select('tenant_id')
+    .select('tenant_id, tenants(is_active)')
     .eq('user_id', userId)
 
   if (membershipError) {
@@ -157,6 +168,10 @@ export async function middleware(request) {
   }
 
   if (count === 1) {
+    // Sole business is deactivated — there is nothing to auto-select into.
+    if (memberships[0].tenants?.is_active === false) {
+      return NextResponse.redirect(new URL('/account-inactive', request.url))
+    }
     // Set the cookie on the OUTGOING response and also seed the incoming
     // request's cookies, so the page rendered for THIS request already sees the
     // tenant id (server actions calling getTenantId() return the new value).

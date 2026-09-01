@@ -108,9 +108,13 @@ export default function OrderSection({ showroomName }) {
     const result = await createCodeOrder({
       creditorId: lockedCreditorId,
       creditorName: lockedCreditorName,
+      // Category is snapshotted alongside the codes so dashboard insights stay
+      // correct even if the panel is later recategorised or deleted.
       items: cart.map(item => ({
         panel_no: item.panel.panel_no,
         design_code: item.panel.design_code,
+        category_id: item.panel.category?.id || null,
+        category_name: item.panel.category?.name || null,
         quantity: item.quantity
       }))
     })

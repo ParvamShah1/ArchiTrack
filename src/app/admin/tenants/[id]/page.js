@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { getTenantAdmin } from '@/app/actions/admin'
 import MembersManager from './members-manager'
+import ActivationToggle from './activation-toggle'
 
 export default async function AdminTenantDetailPage({ params }) {
   const { id } = await params
@@ -23,7 +24,14 @@ export default async function AdminTenantDetailPage({ params }) {
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-white">{tenant.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-white">
+              {tenant.name}
+              {tenant.is_active === false && (
+                <span className="ml-3 align-middle text-xs px-2.5 py-1 rounded-full font-medium bg-red-500/15 text-red-400">
+                  Inactive
+                </span>
+              )}
+            </h1>
             <p className="text-[#C9C7C7] mt-1">
               {tenant.business_name || '—'}
               {tenant.gstin ? <span className="ml-3 font-mono text-sm">GSTIN: {tenant.gstin}</span> : null}
@@ -34,6 +42,12 @@ export default async function AdminTenantDetailPage({ params }) {
           </div>
         </div>
       </div>
+
+      <ActivationToggle
+        tenantId={tenant.id}
+        tenantName={tenant.name}
+        initialActive={tenant.is_active !== false}
+      />
 
       <MembersManager tenantId={tenant.id} initialMembers={members} />
     </div>

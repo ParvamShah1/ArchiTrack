@@ -14,6 +14,7 @@ const TABS = [
 
 export default function CodeToCodeTabs({
   allCreditors,
+  panelCategories,
   panelsPage,
   panelQ,
   showroomName,
@@ -52,6 +53,7 @@ export default function CodeToCodeTabs({
           pageSize={panelsPage.pageSize}
           hasSearch={!!panelQ}
           creditors={allCreditors}
+          categories={panelCategories}
         />
       )}
       {activeTab === 'order' && <OrderSection showroomName={showroomName} />}

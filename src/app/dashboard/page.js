@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getDashboardStats } from '@/app/actions/dashboard'
 import { getUserRole } from '@/app/actions/auth'
 import DashboardReports, { DashboardReportsSkeleton } from './dashboard-reports'
+import CodeToCodeInsights, { CodeToCodeInsightsSkeleton } from './code-to-code-insights'
 
 const inr = (n) => {
   if (n == null) return '—'
@@ -142,6 +143,11 @@ export default async function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Code to Code demand insights — streamed so the tiles above paint first */}
+      <Suspense fallback={<CodeToCodeInsightsSkeleton />}>
+        <CodeToCodeInsights />
+      </Suspense>
 
       {/* Drill-down sales reports — manager-only, streamed via Suspense */}
       {is_manager && (

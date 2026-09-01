@@ -9,12 +9,27 @@ import Modal from '@/components/modal'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function PanelsSection({ panels, creditors, currentPage, totalCount, pageSize, hasSearch }) {
+// Prices are optional, so a panel saved before the field existed shows a dash.
+function formatPrice(value) {
+  if (value === null || value === undefined || value === '') return '—'
+  return `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+export default function PanelsSection({ panels, creditors, categories, currentPage, totalCount, pageSize, hasSearch }) {
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [editingPanel, setEditingPanel] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
+
+  // A panel needs both a creditor and a category, so block adding until each exists.
+  const missingCreditors = creditors.length === 0
+  const missingCategories = categories.length === 0
+  const blockedReason = missingCreditors
+    ? 'Add a creditor first'
+    : missingCategories
+      ? 'Add a panel category in Settings first'
+      : ''
 
 
   function openAddModal() {
@@ -73,18 +88,20 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
         />
         <button
           onClick={openAddModal}
-          disabled={creditors.length === 0}
+          disabled={!!blockedReason}
           className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title={creditors.length === 0 ? 'Add a creditor first' : ''}
+          title={blockedReason}
         >
           <Plus size={18} />
           Add Panel
         </button>
       </div>
 
-      {creditors.length === 0 && (
+      {(missingCreditors || missingCategories) && (
         <div className="text-center py-8 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl mb-6">
-          Add at least one creditor before creating panels.
+          {missingCreditors
+            ? 'Add at least one creditor before creating panels.'
+            : 'Add at least one panel category in Settings before creating panels.'}
         </div>
       )}
 
@@ -101,6 +118,9 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
                   <tr>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Panel No</th>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Design Code</th>
+                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Category</th>
+                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Sales Price</th>
+                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Purchase Price</th>
                     <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
                     <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
                   </tr>
@@ -110,6 +130,9 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
                     <tr key={panel.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                       <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{panel.panel_no}</td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300">{panel.design_code}</td>
+                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.category?.name || '—'}</td>
+                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">{formatPrice(panel.sales_price)}</td>
+                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">{formatPrice(panel.purchase_price)}</td>
                       <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.creditor?.name || '—'}</td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-2">
@@ -177,6 +200,60 @@ export default function PanelsSection({ panels, creditors, currentPage, totalCou
                   className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
                   placeholder="Company design code"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="category_id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                  Category <span className="text-red-500">*</span>
+                </label>
+                <select
+                  id="category_id"
+                  name="category_id"
+                  required
+                  defaultValue={editingPanel?.category_id || ''}
+                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                >
+                  <option value="">Select a category</option>
+                  {categories.map(category => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="sales_price" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    Sales Price
+                  </label>
+                  <input
+                    type="number"
+                    id="sales_price"
+                    name="sales_price"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    defaultValue={editingPanel?.sales_price ?? ''}
+                    className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                    placeholder="0.00"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="purchase_price" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    Purchase Price
+                  </label>
+                  <input
+                    type="number"
+                    id="purchase_price"
+                    name="purchase_price"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    defaultValue={editingPanel?.purchase_price ?? ''}
+                    className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+                    placeholder="0.00"
+                  />
+                </div>
               </div>
 
               <div>

@@ -22,6 +22,14 @@ export default async function DashboardLayout({ children }) {
     redirect('/login')
   }
 
+  // Deactivated by a super admin. Checked here as well as in middleware because
+  // middleware trusts its x-tenant-validated marker for up to 10 minutes, while
+  // this layout re-reads the tenant on every dashboard render — so a
+  // deactivation takes effect on the very next page load.
+  if (ctx.tenant && ctx.tenant.is_active === false) {
+    redirect('/account-inactive')
+  }
+
   const { user, role, tenant, userTenants } = ctx
   const tenantName = tenant?.name || 'ArchiTrack'
   const brandColor = tenant?.brand_color || '#DFFC7F'
