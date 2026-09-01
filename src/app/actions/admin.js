@@ -277,7 +277,7 @@ export async function listTenantsAdmin() {
 
   const { data, error } = await service
     .from('tenants')
-    .select('id, name, business_name, slug, gstin, phone, created_at')
+    .select('id, name, business_name, slug, gstin, phone, is_active, created_at')
     .order('created_at', { ascending: false })
 
   if (error) return { error: error.message, data: [] }
@@ -319,4 +319,27 @@ export async function getTenantAdmin(tenantId) {
   if (mErr) return { error: mErr.message }
 
   return { tenant, members: members || [] }
+}
+
+/**
+ * Activate or deactivate a tenant. A deactivated tenant's members are bounced
+ * to /account-inactive on their next request — see middleware.js and the
+ * dashboard layout. Their data is left completely untouched, so reactivating
+ * restores everything exactly as it was.
+ */
+export async function setTenantActive(tenantId, isActive) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+
+  const service = createServiceClient()
+  const { error } = await service
+    .from('tenants')
+    .update({ is_active: !!isActive })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/admin/tenants')
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  return { success: true }
 }

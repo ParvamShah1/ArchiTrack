@@ -75,5 +75,6 @@ export const PRODUCT_TYPES = [
   'Flexi'
 ]
 
-
-
+// Code to Code panel categories seeded for every new tenant. Ordinary rows once
+// created — the owner can add or delete any of them from Settings.
+export const DEFAULT_PANEL_CATEGORIES = ['Laminate', 'Acrylic', 'Veneer', 'PVC', 'Louvers']

@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
-import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix } from '@/lib/units'
+import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, sqftToSqm } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 
 export default function EditChallanForm({ challan, inventory, customers, initialSites, letterheads = [] }) {
@@ -761,6 +761,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           >
                             <option value="piece">/pc</option>
                             {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                            {!item.wood && item.area ? <option value="sqmtr">/sqmtr</option> : null}
                             {item.wood ? <option value="rft">/rft</option> : null}
                             {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                           </select>
@@ -769,6 +770,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       {item.rate_unit === 'sqft' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
                           {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                        </p>
+                      ) : null}
+                      {item.rate_unit === 'sqmtr' && item.area ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'rft' && item.wood ? (
@@ -1055,6 +1061,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                             >
                               <option value="piece">/pc</option>
                               {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                              {!item.wood && item.area ? <option value="sqmtr">/sqmtr</option> : null}
                               {item.wood ? <option value="rft">/rft</option> : null}
                               {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                             </select>
@@ -1063,6 +1070,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                         {item.rate_unit === 'sqft' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
                             {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                          </p>
+                        ) : null}
+                        {item.rate_unit === 'sqmtr' && item.area ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'rft' && item.wood ? (

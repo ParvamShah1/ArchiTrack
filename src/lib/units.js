@@ -1,10 +1,19 @@
 // Rate-unit helpers shared by challan/quotation forms, actions and templates.
 //
-// Units: piece (default), sqft (plywood area), rft (running foot),
-// cft (cubic / ghan foot) — Indian timber convention:
+// Units: piece (default), sqft (plywood area), sqmtr (same area priced per
+// square metre), rft (running foot), cft (cubic / ghan foot) — Indian timber
+// convention:
 //   CFT per piece = width(in) × thickness(in) × length(ft) ÷ 144
 
-export const RATE_UNITS = ['piece', 'sqft', 'rft', 'cft']
+export const RATE_UNITS = ['piece', 'sqft', 'sqmtr', 'rft', 'cft']
+
+// Measurements are written in feet ("8×4"), so a per-square-metre rate needs the
+// area converted. 1 ft = 0.3048 m exactly, hence 1 sqft = 0.3048² sqm.
+export const SQFT_TO_SQM = 0.09290304
+
+export function sqftToSqm(areaSqft) {
+  return areaSqft * SQFT_TO_SQM
+}
 
 export function normalizeRateUnit(unit) {
   return RATE_UNITS.includes(unit) ? unit : 'piece'
@@ -37,10 +46,10 @@ export function parseWood(text) {
 }
 
 // Units a given item can be priced in. Wood (a "…ft" length present)
-// replaces the sqft option — a 2×0.5 section must not be read as plywood area.
+// replaces the area options — a 2×0.5 section must not be read as plywood area.
 export function availableRateUnits({ area, wood }) {
   if (wood) return wood.cftPerPiece ? ['piece', 'rft', 'cft'] : ['piece', 'rft']
-  if (area) return ['piece', 'sqft']
+  if (area) return ['piece', 'sqft', 'sqmtr']
   return ['piece']
 }
 
@@ -53,6 +62,7 @@ export function resolveRateUnit(unit, { area, wood }) {
 // ₹ per piece multiplier for a unit (rate × factor = per-piece price).
 export function perPieceFactor(item) {
   if (item.rate_unit === 'sqft' && item.area) return item.area
+  if (item.rate_unit === 'sqmtr' && item.area) return sqftToSqm(item.area)
   if (item.rate_unit === 'rft' && item.wood) return item.wood.lengthFt
   if (item.rate_unit === 'cft' && item.wood?.cftPerPiece) return item.wood.cftPerPiece
   return 1

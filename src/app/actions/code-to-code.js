@@ -6,6 +6,14 @@ import { revalidatePath } from 'next/cache'
 
 const REVALIDATE_PATH = '/dashboard/code-to-code'
 
+// Prices are optional — an empty input stays NULL rather than becoming 0.
+function parsePrice(value) {
+  const trimmed = value?.toString().trim()
+  if (!trimmed) return null
+  const num = Number(trimmed)
+  return Number.isFinite(num) && num >= 0 ? num : null
+}
+
 // ── Panels ──
 
 export async function getPanels() {
@@ -14,7 +22,7 @@ export async function getPanels() {
 
   const { data, error } = await supabase
     .from('panels')
-    .select('*, creditor:creditors(id, name)')
+    .select('*, creditor:creditors(id, name), category:panel_categories(id, name)')
     .eq('tenant_id', tenantId)
     .order('panel_no')
 
@@ -38,7 +46,7 @@ export async function getPanelsPage({ page = 1, search = '', pageSize = PANELS_P
 
   let query = supabase
     .from('panels')
-    .select('*, creditor:creditors(id, name)', { count: 'estimated' })
+    .select('*, creditor:creditors(id, name), category:panel_categories(id, name)', { count: 'estimated' })
     .eq('tenant_id', tenantId)
 
   if (search) {
@@ -64,7 +72,10 @@ export async function createPanel(formData) {
       tenant_id: tenantId,
       panel_no: formData.get('panel_no'),
       design_code: formData.get('design_code'),
-      creditor_id: formData.get('creditor_id')
+      creditor_id: formData.get('creditor_id'),
+      category_id: formData.get('category_id') || null,
+      sales_price: parsePrice(formData.get('sales_price')),
+      purchase_price: parsePrice(formData.get('purchase_price'))
     }])
 
   if (error) {
@@ -90,6 +101,9 @@ export async function updatePanel(id, formData) {
       panel_no: formData.get('panel_no'),
       design_code: formData.get('design_code'),
       creditor_id: formData.get('creditor_id'),
+      category_id: formData.get('category_id') || null,
+      sales_price: parsePrice(formData.get('sales_price')),
+      purchase_price: parsePrice(formData.get('purchase_price')),
       updated_at: new Date().toISOString()
     })
     .eq('id', id)
@@ -191,7 +205,7 @@ export async function searchPanels(query) {
 
   const { data, error } = await supabase
     .from('panels')
-    .select('*, creditor:creditors(id, name)')
+    .select('*, creditor:creditors(id, name), category:panel_categories(id, name)')
     .eq('tenant_id', tenantId)
     .or(`panel_no.ilike.%${query}%,design_code.ilike.%${query}%`)
     .order('panel_no')

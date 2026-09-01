@@ -3,6 +3,7 @@ import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
 import { getLetterheads } from '@/app/actions/letterheads'
+import { getPanelCategories } from '@/app/actions/panel-categories'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
@@ -12,6 +13,7 @@ import ReceiptHeaderToggles from './receipt-header-toggles'
 import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
 import LetterheadsEditor from './letterheads-editor'
+import PanelCategoriesEditor from './panel-categories-editor'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -20,11 +22,12 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant, productTypes, letterheads] = await Promise.all([
+  const [configs, tenant, productTypes, letterheads, panelCategories] = await Promise.all([
     getProductConfigs(),
     getTenant(),
     getProductTypes(),
     getLetterheads(),
+    getPanelCategories(),
   ])
 
   return (
@@ -60,6 +63,11 @@ export default async function SettingsPage() {
       {/* Challan Headers */}
       <div className="mt-8">
         <LetterheadsEditor letterheads={letterheads} tenant={tenant} />
+      </div>
+
+      {/* Panel Categories (Code to Code) */}
+      <div className="mt-8">
+        <PanelCategoriesEditor categories={panelCategories} />
       </div>
 
       {/* Product Types */}
