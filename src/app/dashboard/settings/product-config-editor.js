@@ -28,10 +28,10 @@ export default function ProductConfigEditor({ config }) {
     return activeFields.length >= 2 && !activeFields.includes(field)
   }
 
-  function onValueAdded(field, value) {
+  function onValueAdded(field, value, orderedValues) {
     setLocalConfig(prev => ({
       ...prev,
-      [field]: [...prev[field], value]
+      [field]: orderedValues || [...prev[field], value]
     }))
   }
 
@@ -68,7 +68,7 @@ export default function ProductConfigEditor({ config }) {
             field={field}
             values={localConfig[field]}
             locked={isFieldLocked(field)}
-            onValueAdded={(value) => onValueAdded(field, value)}
+            onValueAdded={(value, ordered) => onValueAdded(field, value, ordered)}
             onValueRemoved={(value) => onValueRemoved(field, value)}
             {...FIELD_LABELS[field]}
           />
@@ -83,6 +83,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
   const [loading, setLoading] = useState(false)
   const [removing, setRemoving] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   async function handleAdd(e) {
     e.preventDefault()
@@ -90,14 +91,20 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
 
     setLoading(true)
     setError('')
+    setNotice('')
 
     const result = await addConfigValue(productType, field, newValue.trim())
 
     if (result.error) {
       setError(result.error)
     } else {
-      onValueAdded(newValue.trim())
+      onValueAdded(newValue.trim(), result.values)
       setNewValue('')
+      if (result.warning) {
+        setError(result.warning)
+      } else if (result.added > 0) {
+        setNotice(`Added to ${result.companies} ${result.companies === 1 ? 'company' : 'companies'} in inventory (${result.added} new rows).`)
+      }
     }
     setLoading(false)
   }
@@ -105,6 +112,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
   async function handleRemove(value) {
     setRemoving(value)
     setError('')
+    setNotice('')
 
     const result = await removeConfigValue(productType, field, value)
 
@@ -112,6 +120,13 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
       setError(result.error)
     } else {
       onValueRemoved(value)
+      if (result.warning) {
+        setError(result.warning)
+      } else if (result.retained > 0) {
+        setNotice(`Removed from settings. ${result.retained} inventory ${result.retained === 1 ? 'row' : 'rows'} across ${result.retainedCompanies} ${result.retainedCompanies === 1 ? 'company' : 'companies'} still hold stock or are on a challan and were kept.`)
+      } else if (result.deleted > 0) {
+        setNotice(`Removed from inventory (${result.deleted} empty rows deleted).`)
+      }
     }
     setRemoving(null)
   }
@@ -171,6 +186,9 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
 
       {error && (
         <p className="text-red-600 dark:text-red-400 text-xs mt-1">{error}</p>
+      )}
+      {notice && (
+        <p className="text-emerald-700 dark:text-emerald-400 text-xs mt-1">{notice}</p>
       )}
     </div>
   )
