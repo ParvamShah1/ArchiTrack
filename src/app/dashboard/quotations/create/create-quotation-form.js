@@ -6,6 +6,8 @@ import { createQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { getLaminatesBySite } from '@/app/actions/laminates'
+import { ItemPhoto } from '../item-photo'
+import { laminatePhotoPaths } from '@/app/dashboard/sites/[id]/laminate-photo'
 import { todayLocal, autoGrowTextarea, formatDate } from '@/lib/utils'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
@@ -44,6 +46,7 @@ function buildSiteProductOptions(siteProducts) {
     String(l.model_name || '').split(',').map(x => x.trim()).filter(Boolean).map((model, idx) => ({
       value: `${l.id}:${idx}`,
       label: `${model} — ${l.room}`,
+      laminateId: l.id,
       model,
       room: l.room,
       laminateDescription: l.description,
@@ -67,6 +70,8 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
   const [siteAddress, setSiteAddress] = useState('')
   // Laminate entries of the selected site, offered as quick-add items
   const [siteProducts, setSiteProducts] = useState([])
+  // Optional per-line photo column (saved with the quotation, printed when on)
+  const [includePhotos, setIncludePhotos] = useState(false)
   const [phone, setPhone] = useState('')
   const [additionalPhone, setAdditionalPhone] = useState('')
 
@@ -170,11 +175,16 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
 
   const siteProductOptions = buildSiteProductOptions(siteProducts)
 
+  function updateItemPhoto(id, patch) {
+    setItems(prev => prev.map(item => item.id === id ? { ...item, ...patch } : item))
+  }
+
   // Add item from the selected site's laminate entries
   function addSiteProduct(value) {
     const opt = buildSiteProductOptions(siteProducts).find(o => o.value === value)
     if (!opt) return
     const description = `${opt.model} (${opt.room})`
+    const sitePhotos = laminatePhotoPaths(siteProducts.find(l => l.id === opt.laminateId))
     const newItem = {
       id: Date.now() + Math.random(),
       inventory_id: null,
@@ -188,6 +198,8 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       discount_value: 0,
       amount: 0,
       maxQuantity: null,
+      photo_path: sitePhotos[0] || null,
+      photoOptions: sitePhotos,
     }
     const hit = recallRate(null, description) || recallRate(null, opt.model)
     if (hit) {
@@ -298,6 +310,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
     formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
+    formData.append('include_photos', includePhotos ? 'true' : 'false')
     formData.append('items', JSON.stringify(items.map(it => ({
       inventory_id: it.inventory_id,
       description: it.description,
@@ -306,7 +319,11 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       rate_unit: normalizeRateUnit(it.rate_unit),
       discount_type: it.discount_type,
       discount_value: it.discount_value,
+      photo_path: includePhotos ? (it.photo_path || null) : null,
     }))))
+    if (includePhotos) {
+      items.forEach((it, i) => { if (it.photoFile) formData.append(`photo_${i}`, it.photoFile) })
+    }
 
     const result = await createQuotation(formData)
     if (result.error) {
@@ -503,6 +520,17 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       </div>
 
       {/* Add item */}
+      <label className="inline-flex items-center gap-3 mb-4 cursor-pointer select-none min-h-[44px]">
+        <input
+          type="checkbox"
+          checked={includePhotos}
+          onChange={(e) => setIncludePhotos(e.target.checked)}
+          className="w-5 h-5 accent-brand"
+        />
+        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Include photos</span>
+        <span className="text-xs text-neutral-500 dark:text-neutral-400">adds a photo column to each line and to the printed quotation</span>
+      </label>
+
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
@@ -552,6 +580,12 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
             <div className="md:hidden space-y-4">
               {items.map(item => (
                 <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
+                  {includePhotos && (
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Photo</label>
+                      <ItemPhoto item={item} onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
                     {item.inventory_id ? (
@@ -691,6 +725,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
               <table className="w-full">
                 <thead className="bg-neutral-100 dark:bg-neutral-800">
                   <tr>
+                    {includePhotos && <th className="px-4 py-3 text-left text-sm font-semibold w-28">Photo</th>}
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-24">Qty</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-40">Rate</th>
@@ -702,6 +737,11 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map(item => (
                     <tr key={item.id}>
+                      {includePhotos && (
+                        <td className="px-4 py-3 align-top">
+                          <ItemPhoto item={item} size="sm" onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                        </td>
+                      )}
                       <td className="px-4 py-3 align-top">
                         {item.inventory_id ? (
                           <div>
