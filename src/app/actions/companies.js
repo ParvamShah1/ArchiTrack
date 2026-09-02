@@ -120,6 +120,21 @@ export async function deleteCompany(id) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
+  // Refuse while any warehouse still holds stock for this company.
+  const { data: stocked } = await supabase
+    .from('inventory')
+    .select('id, warehouse:warehouses(name)')
+    .eq('tenant_id', tenantId)
+    .eq('company_id', id)
+    .gt('quantity', 0)
+    .limit(50)
+  if (stocked && stocked.length > 0) {
+    const names = [...new Set(stocked.map(r => r.warehouse?.name).filter(Boolean))]
+    return {
+      error: `This company still has stock${names.length ? ` in ${names.join(', ')}` : ''}. Move or clear it before deleting.`,
+    }
+  }
+
   const { error } = await supabase
     .from('companies')
     .delete()

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { updateQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { getLaminatesBySite } from '@/app/actions/laminates'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
@@ -36,6 +37,20 @@ function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
   return q * perUnit
 }
 
+// Site laminate entries expanded into one option per model
+// ("Merino 123, Century 456" in one room → two options)
+function buildSiteProductOptions(siteProducts) {
+  return siteProducts.flatMap(l =>
+    String(l.model_name || '').split(',').map(x => x.trim()).filter(Boolean).map((model, idx) => ({
+      value: `${l.id}:${idx}`,
+      label: `${model} — ${l.room}`,
+      model,
+      room: l.room,
+      laminateDescription: l.description,
+    }))
+  )
+}
+
 export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [] }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
@@ -49,6 +64,14 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const [sites, setSites] = useState(initialSites || [])
   const [selectedSiteId, setSelectedSiteId] = useState(quotation.site_id || '')
   const [siteAddress, setSiteAddress] = useState(quotation.site_address || '')
+  // Laminate entries of the selected site, offered as quick-add items
+  const [siteProducts, setSiteProducts] = useState([])
+  useEffect(() => {
+    let cancelled = false
+    if (!quotation.site_id) return
+    getLaminatesBySite(quotation.site_id).then(l => { if (!cancelled && Array.isArray(l)) setSiteProducts(l) })
+    return () => { cancelled = true }
+  }, [quotation.site_id])
   const [phone, setPhone] = useState(quotation.phone || '')
   const [additionalPhone, setAdditionalPhone] = useState(quotation.additional_phone || '')
 
@@ -112,6 +135,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setSelectedCustomerId(customerId)
     setSites([])
     setSelectedSiteId('')
+    setSiteProducts([])
     setSiteAddress('')
     getRateHistory(customerId || null).then(setRateHistory)
     if (customerId) {
@@ -128,11 +152,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     }
   }
 
-  function handleSiteChange(siteId) {
+  async function handleSiteChange(siteId) {
     setSelectedSiteId(siteId)
+    setSiteProducts([])
     const site = sites.find(s => s.id === siteId)
-    if (site) setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
-    else setSiteAddress('')
+    if (site) {
+      setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
+      const laminates = await getLaminatesBySite(siteId)
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
+    } else {
+      setSiteAddress('')
+    }
   }
 
   function addInventoryItem(inventoryId) {
@@ -152,8 +182,40 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       discount_value: 0,
       amount: 0,
       maxQuantity: invItem.quantity,
+      warehouseName: invItem.warehouse?.name || null,
     }
     const hit = recallRate(invItem.id, description)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area, newItem.wood)
+    }
+    setItems(prev => [...prev, newItem])
+  }
+
+  const siteProductOptions = buildSiteProductOptions(siteProducts)
+
+  // Add item from the selected site's laminate entries
+  function addSiteProduct(value) {
+    const opt = buildSiteProductOptions(siteProducts).find(o => o.value === value)
+    if (!opt) return
+    const description = `${opt.model} (${opt.room})`
+    const newItem = {
+      id: Date.now() + Math.random(),
+      inventory_id: null,
+      description,
+      quantity: 1,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      wood: parseWood(`${opt.model} ${opt.laminateDescription || ''}`),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: null,
+    }
+    const hit = recallRate(null, description) || recallRate(null, opt.model)
     if (hit) {
       newItem.rate = hit.rate
       newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
@@ -217,9 +279,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
+  // Show the warehouse on each pick only when the business runs more than one
+  const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
   const inventoryOptions = inventory.map(item => ({
     value: item.id,
-    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`,
+    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`,
   }))
 
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
@@ -453,6 +517,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             options={inventoryOptions}
           />
         </div>
+        {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Site Details</label>
+            <SearchableSelect
+              value=""
+              onChange={(v) => { if (v) addSiteProduct(v) }}
+              placeholder="Search site laminates..."
+              options={siteProductOptions.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        )}
         <div className="flex items-end">
           <button
             type="button"

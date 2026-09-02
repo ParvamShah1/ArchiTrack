@@ -14,6 +14,20 @@ import {
   FLEXI_THICKNESS
 } from '@/lib/constants'
 
+// Treat "8x4", "8×4", "8 X 4" as the same value. Imported data and
+// hand-typed config often disagree on the multiplication sign, spacing and
+// case; those must never be seen as different products.
+export async function normalizeDimValue(v) {
+  return normalizeDim(v)
+}
+function normalizeDim(v) {
+  if (v == null) return ''
+  return String(v)
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[×✕✖xX\*]/g, 'x')
+}
+
 const DIM_FIELDS = [
   { field: 'measurement', configKey: 'measurements' },
   { field: 'grade', configKey: 'grades' },
@@ -33,6 +47,30 @@ async function referencedInventoryIds(supabase, tenantId, ids) {
   for (const r of c.data || []) out.add(r.inventory_id)
   for (const r of q.data || []) out.add(r.inventory_id)
   return out
+}
+
+// Warehouses a tenant's inventory is spread across. Every tenant has at least
+// one (the migration seeded "Main"); if one somehow has none, create it.
+async function getWarehousesForSync(supabase, tenantId) {
+  const { data } = await supabase
+    .from('warehouses')
+    .select('id, name, is_default, sort_order, created_at')
+    .eq('tenant_id', tenantId)
+    .order('is_default', { ascending: false })
+    .order('sort_order')
+    .order('created_at')
+  if (data && data.length > 0) return data
+
+  const { data: created, error } = await supabase
+    .from('warehouses')
+    .insert([{ tenant_id: tenantId, name: 'Main', is_default: true }])
+    .select('id, name, is_default, sort_order, created_at')
+    .single()
+  if (error) {
+    console.error('Error creating default warehouse:', error)
+    return []
+  }
+  return [created]
 }
 
 // Get product config for a tenant, falling back to hardcoded constants
@@ -84,12 +122,14 @@ export async function syncInventoryForCompany(companyId, productType, tenantId =
   if (!tenantId) tenantId = await getTenantId()
 
   const config = opts.config || await getProductConfigForType(supabase, tenantId, productType)
+  const warehouses = opts.warehouses || await getWarehousesForSync(supabase, tenantId)
+  if (warehouses.length === 0) return { error: 'No warehouse found for this business' }
 
   let existing = opts.existingRows
   if (!existing) {
     const { data, error } = await supabase
       .from('inventory')
-      .select('id, measurement, grade, thickness, quantity')
+      .select('id, warehouse_id, measurement, grade, thickness, quantity')
       .eq('tenant_id', tenantId)
       .eq('product_type', productType)
       .eq('company_id', companyId)
@@ -100,6 +140,23 @@ export async function syncInventoryForCompany(companyId, productType, tenantId =
     existing = data || []
   }
 
+  // Each warehouse carries its own full grid for the company. Rows with no
+  // warehouse (pre-migration inserts) count as the default warehouse's.
+  const defaultWarehouse = warehouses.find(w => w.is_default) || warehouses[0]
+  const totals = { added: 0, migrated: 0, removed: 0 }
+  for (const wh of warehouses) {
+    const rows = existing.filter(r => (r.warehouse_id || defaultWarehouse.id) === wh.id)
+    const result = await syncWarehouseRows(supabase, tenantId, companyId, productType, wh.id, config, rows)
+    if (result.error) return result
+    totals.added += result.added
+    totals.migrated += result.migrated
+    totals.removed += result.removed
+  }
+  return { success: true, ...totals }
+}
+
+// One warehouse × one company: fill the config cross product.
+async function syncWarehouseRows(supabase, tenantId, companyId, productType, warehouseId, config, existing) {
   const configured = DIM_FIELDS
     .map(d => ({ ...d, values: (config[d.configKey] || []).filter(Boolean) }))
     .filter(d => d.values.length > 0)
@@ -147,8 +204,8 @@ export async function syncInventoryForCompany(companyId, productType, tenantId =
       // rather than tripping the unique index.
       const clash = existing.find(r =>
         r.id !== row.id &&
-        r[dim.field] === target &&
-        DIM_FIELDS.every(d => d.field === dim.field || (r[d.field] || null) === (row[d.field] || null))
+        normalizeDim(r[dim.field]) === normalizeDim(target) &&
+        DIM_FIELDS.every(d => d.field === dim.field || normalizeDim(r[d.field]) === normalizeDim(row[d.field]))
       )
       if (clash) {
         const merged = (clash.quantity || 0) + (row.quantity || 0)
@@ -181,9 +238,22 @@ export async function syncInventoryForCompany(companyId, productType, tenantId =
     }
   }
 
-  // 2. Work out which configured combos have no row yet
-  const keyOf = row => configured.map(d => row[d.field]).join('|')
+  // 2. Work out which configured combos have no row yet. Compare on
+  // normalized values so "8x4" in config matches an existing "8×4" row.
+  const keyOf = row => configured.map(d => normalizeDim(row[d.field])).join('|')
   const present = new Set(existing.map(keyOf))
+
+  // When a row must be created, spell each value the way this company's
+  // existing rows already spell it, so a grid never mixes "8x4" and "8×4".
+  const spelling = {}
+  for (const d of configured) {
+    spelling[d.field] = new Map()
+    for (const r of existing) {
+      const raw = r[d.field]
+      if (raw && !spelling[d.field].has(normalizeDim(raw))) spelling[d.field].set(normalizeDim(raw), raw)
+    }
+  }
+  const spell = (field, value) => spelling[field]?.get(normalizeDim(value)) || value
 
   // For unconfigured dims, carry over the value the company's rows already
   // share (if they all agree), so hidden per-row metadata stays consistent.
@@ -208,18 +278,26 @@ export async function syncInventoryForCompany(companyId, productType, tenantId =
   }
   walk(0, {})
 
-  const missing = combos
-    .filter(c => !present.has(configured.map(d => c[d.field]).join('|')))
-    .map(c => ({
+  // Config values that are the same after normalization (e.g. "8x4" and
+  // "8×4" both in config) must not fan out into two rows.
+  const seenCombo = new Set()
+  const missing = []
+  for (const c of combos) {
+    const key = configured.map(d => normalizeDim(c[d.field])).join('|')
+    if (present.has(key) || seenCombo.has(key)) continue
+    seenCombo.add(key)
+    missing.push({
       tenant_id: tenantId,
       product_type: productType,
       company_id: companyId,
-      measurement: c.measurement ?? carryOver.measurement ?? null,
-      grade: c.grade ?? carryOver.grade ?? null,
-      thickness: c.thickness ?? carryOver.thickness ?? null,
+      warehouse_id: warehouseId,
+      measurement: c.measurement != null ? spell('measurement', c.measurement) : (carryOver.measurement ?? null),
+      grade: c.grade != null ? spell('grade', c.grade) : (carryOver.grade ?? null),
+      thickness: c.thickness != null ? spell('thickness', c.thickness) : (carryOver.thickness ?? null),
       quantity: 0,
       notes: null,
-    }))
+    })
+  }
 
   if (missing.length === 0) return { success: true, added: 0, migrated, removed }
 
@@ -247,13 +325,14 @@ export async function syncInventoryForProductType(productType, tenantId = null) 
   const supabase = await createClient()
   if (!tenantId) tenantId = await getTenantId()
 
-  const [{ data: companies, error: companiesError }, config] = await Promise.all([
+  const [{ data: companies, error: companiesError }, config, warehouses] = await Promise.all([
     supabase
       .from('companies')
       .select('id, name')
       .eq('tenant_id', tenantId)
       .eq('product_type', productType),
     getProductConfigForType(supabase, tenantId, productType),
+    getWarehousesForSync(supabase, tenantId),
   ])
 
   if (companiesError) return { error: companiesError.message }
@@ -263,7 +342,7 @@ export async function syncInventoryForProductType(productType, tenantId = null) 
 
   const { data: rows, error: rowsError } = await supabase
     .from('inventory')
-    .select('id, company_id, measurement, grade, thickness, quantity')
+    .select('id, company_id, warehouse_id, measurement, grade, thickness, quantity')
     .eq('tenant_id', tenantId)
     .eq('product_type', productType)
   if (rowsError) return { error: rowsError.message }
@@ -279,6 +358,7 @@ export async function syncInventoryForProductType(productType, tenantId = null) 
   for (const company of companies) {
     const result = await syncInventoryForCompany(company.id, productType, tenantId, {
       config,
+      warehouses,
       existingRows: byCompany.get(company.id) || [],
     })
     if (result.error) return { error: `Failed for company ${company.name}: ${result.error}` }
@@ -303,13 +383,13 @@ export async function pruneInventoryValue(productType, field, value, tenantId = 
   const column = DIM_FIELDS.find(d => d.configKey === field)?.field
   if (!column) return { error: `Unknown config field "${field}"` }
 
-  const { data: rows, error } = await supabase
+  const { data: allRows, error } = await supabase
     .from('inventory')
-    .select('id, company_id, quantity')
+    .select(`id, company_id, quantity, ${column}`)
     .eq('tenant_id', tenantId)
     .eq('product_type', productType)
-    .eq(column, value)
   if (error) return { error: error.message }
+  const rows = (allRows || []).filter(r => normalizeDim(r[column]) === normalizeDim(value))
 
   const zeroIds = (rows || []).filter(r => !(r.quantity > 0)).map(r => r.id)
   const referenced = await referencedInventoryIds(supabase, tenantId, zeroIds)
@@ -331,6 +411,33 @@ export async function pruneInventoryValue(productType, field, value, tenantId = 
     retained: retainedRows.length,
     retainedCompanies: new Set(retainedRows.map(r => r.company_id)).size,
   }
+}
+
+// Sync every company of every product type (e.g. after a warehouse is added).
+export async function syncAllInventory(tenantId = null) {
+  const supabase = await createClient()
+  if (!tenantId) tenantId = await getTenantId()
+
+  const [{ data: companies, error }, warehouses] = await Promise.all([
+    supabase.from('companies').select('id, name, product_type').eq('tenant_id', tenantId),
+    getWarehousesForSync(supabase, tenantId),
+  ])
+  if (error) return { error: error.message }
+
+  const configCache = new Map()
+  let added = 0
+  for (const company of companies || []) {
+    if (!configCache.has(company.product_type)) {
+      configCache.set(company.product_type, await getProductConfigForType(supabase, tenantId, company.product_type))
+    }
+    const result = await syncInventoryForCompany(company.id, company.product_type, tenantId, {
+      config: configCache.get(company.product_type),
+      warehouses,
+    })
+    if (result.error) return { error: `Failed for company ${company.name}: ${result.error}` }
+    added += result.added
+  }
+  return { success: true, added }
 }
 
 // Generate all inventory combinations for a newly created company.
@@ -359,8 +466,9 @@ export async function initializeInventory(tenantId = null) {
   let totalCreated = 0
 
   if (companies && companies.length > 0) {
+    const warehouses = await getWarehousesForSync(supabase, tenantId)
     for (const company of companies) {
-      const result = await syncInventoryForCompany(company.id, company.product_type, tenantId)
+      const result = await syncInventoryForCompany(company.id, company.product_type, tenantId, { warehouses })
       if (result.error) {
         return { error: `Failed for company ${company.name}: ${result.error}` }
       }

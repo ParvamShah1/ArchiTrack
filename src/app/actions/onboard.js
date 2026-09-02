@@ -160,6 +160,15 @@ export async function createTenantAndOnboard(formData) {
     console.error('Error creating panel categories:', categoriesError)
   }
 
+  // Every business starts with one warehouse. More can be added in Settings.
+  const { error: warehouseError } = await serviceClient
+    .from('warehouses')
+    .insert([{ tenant_id: tenant.id, name: 'Main', is_default: true }])
+
+  if (warehouseError) {
+    console.error('Error creating default warehouse:', warehouseError)
+  }
+
   // Inventory is no longer pre-seeded. All four product types use companies now,
   // so rows get generated per-company by `generateInventoryForCompany` when the
   // user creates their first company for that product type. Pre-creating

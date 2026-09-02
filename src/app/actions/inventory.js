@@ -21,7 +21,8 @@ export async function getInventory() {
     .from('inventory')
     .select(`
       *,
-      company:companies(name)
+      company:companies(name),
+      warehouse:warehouses(name, is_default)
     `)
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })

@@ -71,7 +71,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
         amount: item.amount || 0,
         maxQuantity: item.inventory_id
           ? (inv ? inv.quantity + item.quantity : item.quantity)
-          : null
+          : null,
+        warehouseName: inv?.warehouse?.name || null
       }
     })
   )
@@ -204,7 +205,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
-      maxQuantity: inventoryItem.quantity
+      maxQuantity: inventoryItem.quantity,
+      warehouseName: inventoryItem.warehouse?.name || null
     }
 
     const hit = recallRate(inventoryItem.id, description)
@@ -335,9 +337,11 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   }
 
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
+  // Show the warehouse on each pick only when the business runs more than one
+  const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
   const inventoryOptions = inventory.map(item => ({
     value: item.id,
-    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`
+    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
   }))
 
   // Calculate totals
@@ -711,7 +715,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       <div>
                         <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</div>
                         <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-                          Available: {item.maxQuantity}
+                          {multiWarehouse && item.warehouseName ? `${item.warehouseName} · ` : ''}Available: {item.maxQuantity}
                         </div>
                       </div>
                     ) : (
@@ -1015,7 +1019,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           <div>
                             <div className="font-medium">{item.description}</div>
                             <div className="text-sm text-neutral-500 dark:text-neutral-400">
-                              From inventory (Available: {item.maxQuantity})
+                              From {multiWarehouse && item.warehouseName ? item.warehouseName : 'inventory'} (Available: {item.maxQuantity})
                             </div>
                           </div>
                         ) : (
