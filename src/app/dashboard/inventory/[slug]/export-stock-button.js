@@ -11,7 +11,7 @@ import { getInventoryDims } from '@/lib/inventory-dims'
  * selected company, laid out with the same axes as the on-screen grid
  * (via getInventoryDims).
  */
-export default function ExportStockButton({ companies, measurements, thicknesses, grades, productType, tenant }) {
+export default function ExportStockButton({ companies, measurements, thicknesses, grades, productType, tenant, warehouseName = null }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState(new Set())
   const [generating, setGenerating] = useState(false)
@@ -71,7 +71,7 @@ export default function ExportStockButton({ companies, measurements, thicknesses
 
       pdf.setFontSize(12)
       pdf.setFont('helvetica', 'normal')
-      pdf.text(`${productType} Stock Report`, margin, y)
+      pdf.text(`${productType} Stock Report${warehouseName ? ` (${warehouseName})` : ''}`, margin, y)
       y += 6
 
       const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -227,7 +227,7 @@ export default function ExportStockButton({ companies, measurements, thicknesses
       pdf.text(`Grand Total: ${grandTotal} pcs`, pageWidth - margin, y, { align: 'right' })
 
       const dateStamp = new Date().toISOString().slice(0, 10)
-      pdf.save(`${productType.replace(/\s+/g, '_')}_Stock_${dateStamp}.pdf`)
+      pdf.save(`${productType.replace(/\s+/g, '_')}${warehouseName ? '_' + warehouseName.replace(/\s+/g, '_') : ''}_Stock_${dateStamp}.pdf`)
       setOpen(false)
     } catch (err) {
       console.error('Stock PDF generation failed:', err)
@@ -253,7 +253,7 @@ export default function ExportStockButton({ companies, measurements, thicknesses
             Export Stock PDF
           </h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            Choose the companies to include in the {productType.toLowerCase()} stock report
+            Choose the companies to include in the {productType.toLowerCase()} stock report{warehouseName ? ` for ${warehouseName}` : ''}
           </p>
 
           <label className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-800 cursor-pointer mb-2 min-h-[44px]">

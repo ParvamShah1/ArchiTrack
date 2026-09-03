@@ -1,6 +1,8 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
+import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
 import { normalizeRateUnit, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
@@ -38,6 +40,60 @@ function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit
   const wood = parseWood(description)
   const perUnit = effRate * perPieceFactor({ rate_unit: rateUnit, area, wood })
   return q * perUnit
+}
+
+// ---- Per-line photos -------------------------------------------------------
+// Stored in the laminate-photos bucket. A line's photo is either a site
+// laminate photo (shared reference, never deleted here) or one taken on the
+// quotation, which lives under {tenant}/quotations/{quotation}/ and is
+// removed with the quotation.
+const PHOTO_BUCKET = 'laminate-photos'
+function quotationPhotoFolder(tenantId, quotationId) {
+  return `${tenantId}/quotations/${quotationId}`
+}
+function isQuotationOwnedPhoto(tenantId, quotationId, path) {
+  return typeof path === 'string' && path.startsWith(quotationPhotoFolder(tenantId, quotationId) + '/')
+}
+function photoFileAt(formData, index) {
+  const f = formData.get(`photo_${index}`)
+  return f && typeof f === 'object' && f.size > 0 ? f : null
+}
+async function removeStoragePaths(paths) {
+  const valid = (paths || []).filter(Boolean)
+  if (valid.length === 0) return
+  const service = createServiceClient()
+  const { error } = await service.storage.from(PHOTO_BUCKET).remove(valid)
+  if (error) console.error('Error removing quotation photos:', error)
+}
+async function removeQuotationPhotoFolder(tenantId, quotationId) {
+  const service = createServiceClient()
+  const folder = quotationPhotoFolder(tenantId, quotationId)
+  const { data: files } = await service.storage.from(PHOTO_BUCKET).list(folder, { limit: 1000 })
+  if (files && files.length > 0) {
+    await removeStoragePaths(files.map(f => `${folder}/${f.name}`))
+  }
+}
+// Upload the photo files attached to items (photo_<index>) and return
+// { byIndex: Map(index → path) }. All-or-nothing.
+async function uploadItemPhotos(tenantId, quotationId, formData, count) {
+  const service = createServiceClient()
+  const uploaded = []
+  const byIndex = new Map()
+  for (let i = 0; i < count; i++) {
+    const file = photoFileAt(formData, i)
+    if (!file) continue
+    const path = `${quotationPhotoFolder(tenantId, quotationId)}/${randomUUID()}.jpg`
+    const { error } = await service.storage
+      .from(PHOTO_BUCKET)
+      .upload(path, file, { contentType: file.type || 'image/jpeg' })
+    if (error) {
+      await removeStoragePaths(uploaded)
+      return { error: error.message }
+    }
+    uploaded.push(path)
+    byIndex.set(i, path)
+  }
+  return { byIndex }
 }
 
 export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE } = {}) {
@@ -113,12 +169,14 @@ export async function createQuotation(formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const includePhotos = formData.get('include_photos') === 'true'
 
     const itemRows = items.map((item) => {
       const rateUnit = normalizeRateUnit(item.rate_unit)
       const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
       return {
         tenant_id: tenantId,
+        photo_path: includePhotos && item.photo_path ? item.photo_path : null,
         description: item.description,
         quantity: parseFloat(item.quantity) || 0,
         rate: parseFloat(item.rate) || 0,
@@ -170,17 +228,28 @@ export async function createQuotation(formData) {
         is_walkin: formData.get('is_walkin') === 'true',
         letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
+        include_photos: includePhotos,
       }])
       .select()
       .single()
 
     if (qErr) return { error: qErr.message }
 
+    if (includePhotos) {
+      const up = await uploadItemPhotos(tenantId, quotation.id, formData, itemRows.length)
+      if (up.error) {
+        await supabase.from('quotations').delete().eq('id', quotation.id).eq('tenant_id', tenantId)
+        return { error: 'Photo upload failed: ' + up.error }
+      }
+      for (const [i, path] of up.byIndex) itemRows[i].photo_path = path
+    }
+
     const { error: iErr } = await supabase
       .from('quotation_items')
       .insert(itemRows.map(r => ({ ...r, quotation_id: quotation.id })))
 
     if (iErr) {
+      await removeQuotationPhotoFolder(tenantId, quotation.id)
       await supabase.from('quotations').delete().eq('id', quotation.id).eq('tenant_id', tenantId)
       return { error: iErr.message }
     }
@@ -209,6 +278,7 @@ export async function updateQuotation(quotationId, formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const includePhotos = formData.get('include_photos') === 'true'
 
     const itemRows = items.map((item) => {
       const rateUnit = normalizeRateUnit(item.rate_unit)
@@ -216,6 +286,7 @@ export async function updateQuotation(quotationId, formData) {
       return {
         tenant_id: tenantId,
         quotation_id: quotationId,
+        photo_path: includePhotos && item.photo_path ? item.photo_path : null,
         description: item.description,
         quantity: parseFloat(item.quantity) || 0,
         rate: parseFloat(item.rate) || 0,
@@ -265,6 +336,7 @@ export async function updateQuotation(quotationId, formData) {
         is_walkin: formData.get('is_walkin') === 'true',
         letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
+        include_photos: includePhotos,
         updated_at: new Date().toISOString(),
       })
       .eq('id', quotationId)
@@ -272,9 +344,28 @@ export async function updateQuotation(quotationId, formData) {
 
     if (uErr) return { error: uErr.message }
 
+    // Photos this quotation itself owns before the edit, to drop the ones no longer used
+    const { data: oldItems } = await supabase
+      .from('quotation_items')
+      .select('photo_path')
+      .eq('quotation_id', quotationId)
+      .eq('tenant_id', tenantId)
+    const oldOwned = (oldItems || [])
+      .map(r => r.photo_path)
+      .filter(p => isQuotationOwnedPhoto(tenantId, quotationId, p))
+
+    if (includePhotos) {
+      const up = await uploadItemPhotos(tenantId, quotationId, formData, itemRows.length)
+      if (up.error) return { error: 'Photo upload failed: ' + up.error }
+      for (const [i, path] of up.byIndex) itemRows[i].photo_path = path
+    }
+
     await supabase.from('quotation_items').delete().eq('quotation_id', quotationId).eq('tenant_id', tenantId)
     const { error: iErr } = await supabase.from('quotation_items').insert(itemRows)
     if (iErr) return { error: iErr.message }
+
+    const stillUsed = new Set(itemRows.map(r => r.photo_path).filter(Boolean))
+    await removeStoragePaths(oldOwned.filter(p => !stillUsed.has(p)))
 
     revalidatePath('/dashboard/quotations')
     revalidatePath(`/dashboard/quotations/${quotationId}`)
@@ -298,6 +389,8 @@ export async function deleteQuotation(id) {
     .eq('tenant_id', tenantId)
 
   if (error) return { error: error.message }
+  // Photos taken on this quotation go with it; site laminate photos are untouched
+  await removeQuotationPhotoFolder(tenantId, id)
   revalidatePath('/dashboard/quotations')
   return { success: true }
 }

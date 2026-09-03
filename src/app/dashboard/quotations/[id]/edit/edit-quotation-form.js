@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation'
 import { updateQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { getLaminatesBySite } from '@/app/actions/laminates'
+import { ItemPhoto } from '../../item-photo'
+import { laminatePhotoPaths } from '@/app/dashboard/sites/[id]/laminate-photo'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
@@ -36,6 +39,21 @@ function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
   return q * perUnit
 }
 
+// Site laminate entries expanded into one option per model
+// ("Merino 123, Century 456" in one room → two options)
+function buildSiteProductOptions(siteProducts) {
+  return siteProducts.flatMap(l =>
+    String(l.model_name || '').split(',').map(x => x.trim()).filter(Boolean).map((model, idx) => ({
+      value: `${l.id}:${idx}`,
+      label: `${model} — ${l.room}`,
+      laminateId: l.id,
+      model,
+      room: l.room,
+      laminateDescription: l.description,
+    }))
+  )
+}
+
 export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [] }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
@@ -49,6 +67,16 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const [sites, setSites] = useState(initialSites || [])
   const [selectedSiteId, setSelectedSiteId] = useState(quotation.site_id || '')
   const [siteAddress, setSiteAddress] = useState(quotation.site_address || '')
+  // Laminate entries of the selected site, offered as quick-add items
+  const [siteProducts, setSiteProducts] = useState([])
+  // Optional per-line photo column (saved with the quotation, printed when on)
+  const [includePhotos, setIncludePhotos] = useState(!!quotation.include_photos)
+  useEffect(() => {
+    let cancelled = false
+    if (!quotation.site_id) return
+    getLaminatesBySite(quotation.site_id).then(l => { if (!cancelled && Array.isArray(l)) setSiteProducts(l) })
+    return () => { cancelled = true }
+  }, [quotation.site_id])
   const [phone, setPhone] = useState(quotation.phone || '')
   const [additionalPhone, setAdditionalPhone] = useState(quotation.additional_phone || '')
 
@@ -70,9 +98,21 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         discount_value: Number(it.discount_value) || 0,
         amount: Number(it.amount),
         maxQuantity: null,
+        photo_path: it.photo_path || null,
+        photoOptions: [],
       }
     })
   )
+  // Once the site's laminates load, lines using one of their photos get the
+  // full set to pick from.
+  useEffect(() => {
+    if (siteProducts.length === 0) return
+    setItems(prev => prev.map(item => {
+      if (!item.photo_path || item.photoOptions?.length) return item
+      const lam = siteProducts.find(l => laminatePhotoPaths(l).includes(item.photo_path))
+      return lam ? { ...item, photoOptions: laminatePhotoPaths(lam) } : item
+    }))
+  }, [siteProducts])
   const [cgstPercentage, setCgstPercentage] = useState(Number(quotation.cgst_percentage) || 0)
   const [sgstPercentage, setSgstPercentage] = useState(Number(quotation.sgst_percentage) || 0)
   const [transportCharges, setTransportCharges] = useState(Number(quotation.transport_charges) || 0)
@@ -112,6 +152,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setSelectedCustomerId(customerId)
     setSites([])
     setSelectedSiteId('')
+    setSiteProducts([])
     setSiteAddress('')
     getRateHistory(customerId || null).then(setRateHistory)
     if (customerId) {
@@ -128,11 +169,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     }
   }
 
-  function handleSiteChange(siteId) {
+  async function handleSiteChange(siteId) {
     setSelectedSiteId(siteId)
+    setSiteProducts([])
     const site = sites.find(s => s.id === siteId)
-    if (site) setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
-    else setSiteAddress('')
+    if (site) {
+      setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
+      const laminates = await getLaminatesBySite(siteId)
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
+    } else {
+      setSiteAddress('')
+    }
   }
 
   function addInventoryItem(inventoryId) {
@@ -152,8 +199,47 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       discount_value: 0,
       amount: 0,
       maxQuantity: invItem.quantity,
+      warehouseName: invItem.warehouse?.name || null,
     }
     const hit = recallRate(invItem.id, description)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area, newItem.wood)
+    }
+    setItems(prev => [...prev, newItem])
+  }
+
+  const siteProductOptions = buildSiteProductOptions(siteProducts)
+
+  function updateItemPhoto(id, patch) {
+    setItems(prev => prev.map(item => item.id === id ? { ...item, ...patch } : item))
+  }
+
+  // Add item from the selected site's laminate entries
+  function addSiteProduct(value) {
+    const opt = buildSiteProductOptions(siteProducts).find(o => o.value === value)
+    if (!opt) return
+    const description = `${opt.model} (${opt.room})`
+    const sitePhotos = laminatePhotoPaths(siteProducts.find(l => l.id === opt.laminateId))
+    const newItem = {
+      id: Date.now() + Math.random(),
+      inventory_id: null,
+      description,
+      quantity: 1,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      wood: parseWood(`${opt.model} ${opt.laminateDescription || ''}`),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: null,
+      photo_path: sitePhotos[0] || null,
+      photoOptions: sitePhotos,
+    }
+    const hit = recallRate(null, description) || recallRate(null, opt.model)
     if (hit) {
       newItem.rate = hit.rate
       newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
@@ -217,9 +303,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
+  // Show the warehouse on each pick only when the business runs more than one
+  const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
   const inventoryOptions = inventory.map(item => ({
     value: item.id,
-    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`,
+    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`,
   }))
 
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
@@ -260,6 +348,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
+    formData.append('include_photos', includePhotos ? 'true' : 'false')
     formData.append('items', JSON.stringify(items.map(it => ({
       inventory_id: it.inventory_id,
       description: it.description,
@@ -268,7 +357,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       rate_unit: normalizeRateUnit(it.rate_unit),
       discount_type: it.discount_type,
       discount_value: it.discount_value,
+      photo_path: includePhotos ? (it.photo_path || null) : null,
     }))))
+    if (includePhotos) {
+      items.forEach((it, i) => { if (it.photoFile) formData.append(`photo_${i}`, it.photoFile) })
+    }
 
     const result = await updateQuotation(quotation.id, formData)
     if (result.error) {
@@ -443,6 +536,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </div>
       </div>
 
+      <label className="inline-flex items-center gap-3 mb-4 cursor-pointer select-none min-h-[44px]">
+        <input
+          type="checkbox"
+          checked={includePhotos}
+          onChange={(e) => setIncludePhotos(e.target.checked)}
+          className="w-5 h-5 accent-brand"
+        />
+        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Include photos</span>
+        <span className="text-xs text-neutral-500 dark:text-neutral-400">adds a photo column to each line and to the printed quotation</span>
+      </label>
+
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
@@ -453,6 +557,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             options={inventoryOptions}
           />
         </div>
+        {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Site Details</label>
+            <SearchableSelect
+              value=""
+              onChange={(v) => { if (v) addSiteProduct(v) }}
+              placeholder="Search site laminates..."
+              options={siteProductOptions.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        )}
         <div className="flex items-end">
           <button
             type="button"
@@ -478,6 +593,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             <div className="md:hidden space-y-4">
               {items.map(item => (
                 <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
+                  {includePhotos && (
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Photo</label>
+                      <ItemPhoto item={item} onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
                     <DescriptionSuggest
@@ -606,6 +727,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
               <table className="w-full">
                 <thead className="bg-neutral-100 dark:bg-neutral-800">
                   <tr>
+                    {includePhotos && <th className="px-4 py-3 text-left text-sm font-semibold w-28">Photo</th>}
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-24">Qty</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-40">Rate</th>
@@ -617,6 +739,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map(item => (
                     <tr key={item.id}>
+                      {includePhotos && (
+                        <td className="px-4 py-3 align-top">
+                          <ItemPhoto item={item} size="sm" onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                        </td>
+                      )}
                       <td className="px-4 py-3 align-top">
                         <DescriptionSuggest
                           value={item.description}

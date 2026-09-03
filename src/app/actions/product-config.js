@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
-import { syncInventoryForProductType, pruneInventoryValue } from './inventory-generator'
+import { syncInventoryForProductType, pruneInventoryValue, normalizeDimValue } from './inventory-generator'
 
 // Get all product configs for current tenant
 export async function getProductConfigs() {
@@ -146,6 +146,12 @@ export async function addConfigValue(productType, field, value) {
   const current = config[field] || []
   if (current.includes(value)) {
     return { error: `"${value}" already exists` }
+  }
+  const normalizedNew = await normalizeDimValue(value)
+  for (const existingValue of current) {
+    if (await normalizeDimValue(existingValue) === normalizedNew) {
+      return { error: `"${value}" is the same as existing "${existingValue}"` }
+    }
   }
 
   const updated = insertInOrder(current, value)

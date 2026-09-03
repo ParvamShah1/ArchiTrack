@@ -3,6 +3,7 @@ import { getCompanies } from '@/app/actions/companies'
 import { getProductTypeBySlug } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
 import { getUserRole } from '@/app/actions/auth'
+import { getWarehouses } from '@/app/actions/warehouses'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { ArrowLeft, Package } from 'lucide-react'
@@ -15,12 +16,13 @@ export default async function ProductInventoryPage({ params }) {
 
   if (!productType) notFound()
 
-  const [initialInventory, companies, config, userRole, tenant] = await Promise.all([
+  const [initialInventory, companies, config, userRole, tenant, warehouses] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
     getUserRole(),
     getTenant(),
+    getWarehouses(),
   ])
   const isViewer = userRole === 'viewer'
 
@@ -31,7 +33,7 @@ export default async function ProductInventoryPage({ params }) {
   // grade was added in settings (and companies created while config was still
   // empty). Rows are passed in from the fetch above, so on a normal visit this
   // costs no extra queries and writes nothing.
-  if (companies.length > 0 && config) {
+  if (companies.length > 0 && config && warehouses.length > 0) {
     const { syncInventoryForCompany } = await import('@/app/actions/inventory-generator')
     const rowsByCompany = new Map()
     for (const i of inventory) {
@@ -43,6 +45,7 @@ export default async function ProductInventoryPage({ params }) {
     for (const c of companies) {
       const result = await syncInventoryForCompany(c.id, productType.name, null, {
         config,
+        warehouses,
         existingRows: rowsByCompany.get(c.id) || [],
       })
       if (!result.error && (result.added || result.migrated || result.removed)) changed = true
@@ -52,16 +55,24 @@ export default async function ProductInventoryPage({ params }) {
 
   const filteredInventory = inventory.filter(item => item.product_type === productType.name)
 
-  const byCompany = filteredInventory.reduce((acc, item) => {
+  // warehouse → company → items. Rows with no warehouse (pre-migration
+  // inserts) are shown under the default warehouse.
+  const defaultWarehouse = warehouses.find(w => w.is_default) || warehouses[0]
+  const byWarehouse = {}
+  for (const w of warehouses) {
+    byWarehouse[w.id] = { id: w.id, name: w.name, is_default: w.is_default, companies: {} }
+  }
+  for (const item of filteredInventory) {
     const companyId = item.company_id
-    if (!companyId) return acc
-    const companyName = item.company?.name || 'Unknown'
-    if (!acc[companyId]) {
-      acc[companyId] = { id: companyId, name: companyName, items: [] }
+    if (!companyId) continue
+    const whId = item.warehouse_id || defaultWarehouse?.id
+    const bucket = byWarehouse[whId]
+    if (!bucket) continue
+    if (!bucket.companies[companyId]) {
+      bucket.companies[companyId] = { id: companyId, name: item.company?.name || 'Unknown', items: [] }
     }
-    acc[companyId].items.push(item)
-    return acc
-  }, {})
+    bucket.companies[companyId].items.push(item)
+  }
 
   const measurements = config?.measurements || []
   const thicknesses = config?.thicknesses || []
@@ -101,7 +112,8 @@ export default async function ProductInventoryPage({ params }) {
       </div>
 
       <ProductInventoryView
-        groupedData={byCompany}
+        warehouses={warehouses}
+        groupedData={byWarehouse}
         measurements={measurements}
         thicknesses={thicknesses}
         grades={grades}
