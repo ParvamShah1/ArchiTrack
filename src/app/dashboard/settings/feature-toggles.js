@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateSignedChallanTracking } from '@/app/actions/tenant'
 import { FileCheck } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 function Toggle({ checked, onChange, disabled }) {
   return (
@@ -45,13 +46,10 @@ export default function FeatureToggles({ tenant }) {
   }
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="mb-5">
-        <h2 className="text-xl font-bold text-brand">Features</h2>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-          Optional features you can enable for your business.
-        </p>
-      </div>
+    <SettingsRow
+      title="Optional features"
+      hint="Extra tracking you can switch on for your business."
+    >
 
       <div className="flex items-center gap-4 py-4">
         <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-neutral-100 dark:bg-white/5 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
@@ -71,12 +69,12 @@ export default function FeatureToggles({ tenant }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }

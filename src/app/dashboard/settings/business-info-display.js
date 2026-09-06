@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateBusinessInfo } from '@/app/actions/tenant'
 import { Building2, MapPin, Phone, FileText, Mail, Pencil, X } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 export default function BusinessInfoDisplay({ tenant }) {
   const router = useRouter()
@@ -48,17 +49,19 @@ export default function BusinessInfoDisplay({ tenant }) {
 
   if (editing) {
     return (
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-xl font-bold">Business Information</h2>
+      <SettingsRow
+        title="Business information"
+        hint="Name, address, phone, GSTIN and logo, as printed on your documents."
+        action={
           <button
             onClick={cancelEdit}
-            aria-label="Cancel"
-            className="inline-flex items-center justify-center w-9 h-9 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors"
           >
-            <X size={18} />
+            <X size={15} />
+            Cancel
           </button>
-        </div>
+        }
+      >
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -184,22 +187,24 @@ export default function BusinessInfoDisplay({ tenant }) {
             </button>
           </div>
         </form>
-      </div>
+      </SettingsRow>
     )
   }
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <h2 className="text-xl font-bold">Business Information</h2>
+    <SettingsRow
+      title="Business information"
+      hint="Name, address, phone, GSTIN and logo, as printed on your documents."
+      action={
         <button
           onClick={() => setEditing(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors flex-shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors"
         >
           <Pencil size={15} />
           Edit
         </button>
-      </div>
+      }
+    >
 
       {tenant.logo_url && (
         /* eslint-disable-next-line @next/next/no-img-element */
@@ -255,6 +260,6 @@ export default function BusinessInfoDisplay({ tenant }) {
           <p>Brand Color: {tenant.brand_color || '#B01C1E'}</p>
         </div>
       </div>
-    </div>
+    </SettingsRow>
   )
 }

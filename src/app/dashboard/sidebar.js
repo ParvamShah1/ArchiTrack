@@ -130,7 +130,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, user
 
       {/* Desktop sidebar */}
       <aside
-        className={`hidden md:flex sticky top-0 h-screen flex-col bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 transition-[width] duration-200 ease-out ${
+        className={`hidden md:flex sticky top-0 self-start shrink-0 h-screen flex-col bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 transition-[width] duration-200 ease-out ${
           collapsed ? 'w-[68px]' : 'w-60'
         }`}
       >
