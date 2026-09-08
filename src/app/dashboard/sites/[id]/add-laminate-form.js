@@ -176,7 +176,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
           {/* Model Name */}
           <div>
             <label htmlFor="model_name" className="block text-sm font-medium mb-2">
-              Laminate Model <span className="text-red-500">*</span>
+              Model No. <span className="text-red-500">*</span>
             </label>
             <input
               type="text"

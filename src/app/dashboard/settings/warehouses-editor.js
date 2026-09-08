@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createWarehouse, updateWarehouse, deleteWarehouse, setDefaultWarehouse } from '@/app/actions/warehouses'
 import { Warehouse, Plus, Trash2, Pencil, X, Star } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 export default function WarehousesEditor({ warehouses = [] }) {
   const router = useRouter()
@@ -60,25 +61,18 @@ export default function WarehousesEditor({ warehouses = [] }) {
   const inputClass = 'w-full px-4 py-3 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
-        <div>
-          <h2 className="text-xl font-bold text-brand">Warehouses</h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-            Places you keep stock. Sizes, thicknesses, grades and companies are shared across all of them;
-            only quantities differ. With more than one warehouse, a warehouse picker and a Transfer Stock
-            button appear on the inventory pages.
-          </p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setIsOpen(true)}
-            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
-          >
-            <Plus size={17} /> Add Warehouse
-          </button>
-        )}
-      </div>
+    <SettingsRow
+      title="Warehouses"
+      hint="Places you keep stock. Sizes, thicknesses, grades and companies are shared; only quantities differ. With more than one, a warehouse picker and Transfer Stock button appear on the inventory pages."
+      action={!showForm && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
+        >
+          <Plus size={16} /> Add Warehouse
+        </button>
+      )}
+    >
 
       {warehouses.map(w => (
         <div key={w.id} className="border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 mb-2 flex items-center gap-3">
@@ -158,6 +152,6 @@ export default function WarehousesEditor({ warehouses = [] }) {
           </div>
         </form>
       )}
-    </div>
+    </SettingsRow>
   )
 }

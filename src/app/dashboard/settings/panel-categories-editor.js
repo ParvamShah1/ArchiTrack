@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createPanelCategory, deletePanelCategory, countPanelsInCategory } from '@/app/actions/panel-categories'
 import { Plus, Trash2, X } from 'lucide-react'
 import { useEscapeKey } from '@/lib/hooks/use-escape-key'
+import SettingsRow from './settings-row'
 
 export default function PanelCategoriesEditor({ categories }) {
   const router = useRouter()
@@ -48,22 +49,19 @@ export default function PanelCategoriesEditor({ categories }) {
   }
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex justify-between items-center mb-4">
-        <div>
-          <h3 className="text-lg font-semibold">Panel Categories</h3>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Categories available when adding a Code to Code panel</p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-brand text-brand-contrast rounded-xl font-medium text-sm hover:bg-brand-dark transition-colors"
-          >
-            <Plus size={16} />
-            Add Category
-          </button>
-        )}
-      </div>
+    <SettingsRow
+      title="Panel categories"
+      hint="Categories offered when adding a Code to Code panel."
+      action={!showForm && (
+        <button
+          onClick={() => setShowForm(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-brand text-brand-contrast rounded-xl font-medium text-sm hover:bg-brand-dark transition-colors"
+        >
+          <Plus size={16} />
+          Add Category
+        </button>
+      )}
+    >
 
       {showForm && (
         <form onSubmit={handleAdd} className="flex gap-3 mb-4 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
@@ -112,6 +110,6 @@ export default function PanelCategoriesEditor({ categories }) {
           ))}
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }

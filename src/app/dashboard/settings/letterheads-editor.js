@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addLetterhead, updateLetterhead, deleteLetterhead } from '@/app/actions/letterheads'
 import { FileSignature, Plus, Trash2, Pencil, X } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 export default function LetterheadsEditor({ letterheads = [], tenant }) {
   const router = useRouter()
@@ -39,24 +40,18 @@ export default function LetterheadsEditor({ letterheads = [], tenant }) {
   const hint = 'text-xs text-neutral-500 dark:text-neutral-400 mt-1'
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
-        <div>
-          <h2 className="text-xl font-bold text-brand">Challan Headers</h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-            Extra shop names to print challans under. Add one only if you trade under more than one name —
-            a dropdown then appears on the challan form. Leave a field blank to use your main business details.
-          </p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setIsOpen(true)}
-            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
-          >
-            <Plus size={17} /> Add Header
-          </button>
-        )}
-      </div>
+    <SettingsRow
+      title="Challan headers"
+      hint="Extra shop names to print challans under. Add one only if you trade under more than one name; a dropdown then appears on the challan form. Blank fields fall back to your main business details."
+      action={!showForm && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
+        >
+          <Plus size={16} /> Add Header
+        </button>
+      )}
+    >
 
       {/* Always-present default */}
       <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 mb-2 flex items-center gap-3">
@@ -188,6 +183,6 @@ export default function LetterheadsEditor({ letterheads = [], tenant }) {
           </div>
         </form>
       )}
-    </div>
+    </SettingsRow>
   )
 }

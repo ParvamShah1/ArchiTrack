@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Palette, Check } from 'lucide-react'
+import {Check} from 'lucide-react'
 import { updateBrandColor } from '@/app/actions/tenant'
+import SettingsRow from './settings-row'
 
 const PRESETS = [
   '#DFFC7F', // lime (default)
@@ -49,15 +50,10 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
   }
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex items-center gap-3 mb-1">
-        <Palette size={18} className="text-neutral-400" />
-        <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">Brand Color</h2>
-      </div>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-5">
-        This color themes your in-app navigation, buttons, headings and challan accents.
-      </p>
-
+    <SettingsRow
+      title="Brand colour"
+      hint="Themes your in-app navigation, buttons, headings and challan accents."
+    >
       {/* Preview */}
       <div className="flex items-center gap-4 mb-5">
         <div
@@ -162,7 +158,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
           type="button"
           onClick={handleSave}
           disabled={!isDirty || !isValid || saving}
-          className="px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? 'Saving…' : 'Save brand color'}
         </button>
@@ -187,6 +183,6 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
           </span>
         )}
       </div>
-    </div>
+    </SettingsRow>
   )
 }

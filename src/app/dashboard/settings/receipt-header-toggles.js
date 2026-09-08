@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateReceiptDisplaySettings } from '@/app/actions/tenant'
 import { FileText, Receipt, FileSpreadsheet } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 function Toggle({ checked, onChange, disabled }) {
   return (
@@ -83,13 +84,10 @@ export default function ReceiptHeaderToggles({ tenant }) {
   ]
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="mb-5">
-        <h2 className="text-xl font-bold text-brand">Receipt Header Display</h2>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-          Per-document toggle to hide your business details on printed PDFs / receipts.
-        </p>
-      </div>
+    <SettingsRow
+      title="Business header on documents"
+      hint="Choose which printed documents show your business name, address and logo at the top."
+    >
 
       <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
         {rows.map(row => {
@@ -114,12 +112,12 @@ export default function ReceiptHeaderToggles({ tenant }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }
