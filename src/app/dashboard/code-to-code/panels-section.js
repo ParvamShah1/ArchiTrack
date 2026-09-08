@@ -3,11 +3,12 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPanel, updatePanel, deletePanel } from '@/app/actions/code-to-code'
-import { Plus, Edit, Trash2, X } from 'lucide-react'
+import { Plus, Edit, Trash2, X, Upload, Download } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import Modal from '@/components/modal'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
+import PanelsImportModal, { downloadPanelsTemplate } from './panels-import-modal'
 
 // Prices are optional, so a panel saved before the field existed shows a dash.
 function formatPrice(value) {
@@ -18,6 +19,7 @@ function formatPrice(value) {
 export default function PanelsSection({ panels, creditors, categories, currentPage, totalCount, pageSize, hasSearch }) {
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const [editingPanel, setEditingPanel] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
@@ -86,15 +88,34 @@ export default function PanelsSection({ panels, creditors, categories, currentPa
           pageParam="panel_page"
           className="w-full sm:w-72"
         />
-        <button
-          onClick={openAddModal}
-          disabled={!!blockedReason}
-          className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title={blockedReason}
-        >
-          <Plus size={18} />
-          Add Panel
-        </button>
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          <button
+            onClick={() => downloadPanelsTemplate({ categories, creditors })}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+            title="Download an Excel template with the expected columns"
+          >
+            <Download size={18} />
+            Template
+          </button>
+          <button
+            onClick={() => setShowImport(true)}
+            disabled={!!blockedReason}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            title={blockedReason || 'Bulk add or update panels from an Excel file'}
+          >
+            <Upload size={18} />
+            Import Excel
+          </button>
+          <button
+            onClick={openAddModal}
+            disabled={!!blockedReason}
+            className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            title={blockedReason}
+          >
+            <Plus size={18} />
+            Add Panel
+          </button>
+        </div>
       </div>
 
       {(missingCreditors || missingCategories) && (
@@ -159,6 +180,8 @@ export default function PanelsSection({ panels, creditors, categories, currentPa
           <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} pageParam="panel_page" />
         </>
       )}
+
+      {showImport && <PanelsImportModal onClose={() => setShowImport(false)} />}
 
       {showModal && (
         <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
