@@ -328,3 +328,153 @@ export async function getCodeToCodeInsights({ topPanelLimit = 10 } = {}) {
     topPanels,
   }
 }
+
+// ── Excel import ──
+
+// Rows come from a spreadsheet parsed in the browser. Each row is validated
+// against the tenant's creditors and categories (matched by name), and either
+// creates a new panel or updates the one that already has that panel_no.
+// `dryRun` returns the per-row verdicts without writing so the UI can preview.
+
+const IMPORT_MAX_ROWS = 2000
+const IMPORT_CHUNK_SIZE = 200
+
+function nameKey(text) {
+  return String(text ?? '').trim().toLowerCase()
+}
+
+function cleanText(value) {
+  return String(value ?? '').trim()
+}
+
+// Blank means "no value". Anything else must be a non-negative number.
+// Returns { ok, value } so the caller can distinguish blank from invalid.
+function parseImportPrice(value) {
+  const trimmed = cleanText(value).replace(/[₹,\s]/g, '')
+  if (!trimmed) return { ok: true, value: null }
+  const num = Number(trimmed)
+  if (!Number.isFinite(num) || num < 0) return { ok: false, value: null }
+  return { ok: true, value: num }
+}
+
+export async function importPanels(rows, { dryRun = false } = {}) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+
+  if (!tenantId) return { error: 'No tenant selected' }
+  if (!Array.isArray(rows) || rows.length === 0) return { error: 'The file has no data rows' }
+  if (rows.length > IMPORT_MAX_ROWS) return { error: `Too many rows — the limit is ${IMPORT_MAX_ROWS} per import` }
+
+  const [creditorsRes, categoriesRes, panelsRes] = await Promise.all([
+    supabase.from('creditors').select('id, name').eq('tenant_id', tenantId),
+    supabase.from('panel_categories').select('id, name').eq('tenant_id', tenantId),
+    supabase.from('panels').select('id, panel_no, sales_price, purchase_price').eq('tenant_id', tenantId),
+  ])
+  const failed = creditorsRes.error || categoriesRes.error || panelsRes.error
+  if (failed) return { error: failed.message }
+
+  const creditorByName = new Map((creditorsRes.data || []).map(c => [nameKey(c.name), c]))
+  const categoryByName = new Map((categoriesRes.data || []).map(c => [nameKey(c.name), c]))
+  // The unique constraint is exact-case, so existing panels are matched exactly.
+  const existingByPanelNo = new Map((panelsRes.data || []).map(p => [p.panel_no, p]))
+
+  const seenInFile = new Set()
+  const results = []
+  const toWrite = []
+
+  rows.forEach((row, index) => {
+    const rowNumber = Number(row.rowNumber) || index + 2 // +2: header row and 1-based
+    const panelNo = cleanText(row.panel_no)
+    const designCode = cleanText(row.design_code)
+    const categoryName = cleanText(row.category)
+    const creditorName = cleanText(row.creditor)
+    const salesPrice = parseImportPrice(row.sales_price)
+    const purchasePrice = parseImportPrice(row.purchase_price)
+
+    const problems = []
+    if (!panelNo) problems.push('Panel No is required')
+    if (!designCode) problems.push('Design Code is required')
+
+    let category = null
+    if (!categoryName) problems.push('Category is required')
+    else {
+      category = categoryByName.get(nameKey(categoryName))
+      if (!category) problems.push(`Category "${categoryName}" not found`)
+    }
+
+    let creditor = null
+    if (!creditorName) problems.push('Creditor is required')
+    else {
+      creditor = creditorByName.get(nameKey(creditorName))
+      if (!creditor) problems.push(`Creditor "${creditorName}" not found`)
+    }
+
+    if (!salesPrice.ok) problems.push('Sales Price must be a number')
+    if (!purchasePrice.ok) problems.push('Purchase Price must be a number')
+
+    if (panelNo) {
+      if (seenInFile.has(panelNo)) problems.push(`Panel No "${panelNo}" appears more than once in the file`)
+      seenInFile.add(panelNo)
+    }
+
+    const existing = panelNo ? existingByPanelNo.get(panelNo) : null
+    const summary = {
+      rowNumber,
+      panel_no: panelNo,
+      design_code: designCode,
+      category: category?.name || categoryName,
+      creditor: creditor?.name || creditorName,
+      sales_price: salesPrice.value,
+      purchase_price: purchasePrice.value,
+    }
+
+    if (problems.length) {
+      results.push({ ...summary, status: 'error', errors: problems })
+      return
+    }
+
+    results.push({ ...summary, status: existing ? 'update' : 'new', errors: [] })
+
+    // No id in the payload: the upsert matches existing rows on (tenant_id, panel_no)
+    // and only the listed columns are updated, so created_at and id are untouched.
+    toWrite.push({
+      tenant_id: tenantId,
+      panel_no: panelNo,
+      design_code: designCode,
+      creditor_id: creditor.id,
+      category_id: category.id,
+      // A blank price cell keeps the existing value on update instead of wiping it.
+      sales_price: salesPrice.value ?? existing?.sales_price ?? null,
+      purchase_price: purchasePrice.value ?? existing?.purchase_price ?? null,
+      updated_at: new Date().toISOString(),
+    })
+  })
+
+  const counts = {
+    total: results.length,
+    new: results.filter(r => r.status === 'new').length,
+    update: results.filter(r => r.status === 'update').length,
+    error: results.filter(r => r.status === 'error').length,
+  }
+
+  if (dryRun) return { success: true, dryRun: true, counts, results }
+
+  if (toWrite.length === 0) return { error: 'No valid rows to import', counts, results }
+
+  for (let i = 0; i < toWrite.length; i += IMPORT_CHUNK_SIZE) {
+    const chunk = toWrite.slice(i, i + IMPORT_CHUNK_SIZE)
+    const { error } = await supabase
+      .from('panels')
+      .upsert(chunk, { onConflict: 'tenant_id,panel_no' })
+    if (error) {
+      return {
+        error: `Import stopped after ${i} rows: ${error.message}`,
+        counts,
+        results,
+      }
+    }
+  }
+
+  revalidatePath(REVALIDATE_PATH)
+  return { success: true, dryRun: false, counts, results, imported: toWrite.length }
+}
