@@ -118,7 +118,12 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         y += 8
 
         pdf.setFont('helvetica', 'normal')
-        challans.forEach((challan) => {
+        // Oldest first (1 → 31); the page itself lists newest first
+        const chronological = [...challans].sort((a, b) =>
+          String(a.date).localeCompare(String(b.date)) ||
+          String(a.challan_number).localeCompare(String(b.challan_number), undefined, { numeric: true })
+        )
+        chronological.forEach((challan) => {
           checkPageBreak(8)
           const dateStr = new Date(challan.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
           pdf.text(String(challan.challan_number), challanCols[0].x, y)

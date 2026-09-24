@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
-import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, sqftToSqm } from '@/lib/units'
+import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 
 export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [] }) {
@@ -127,18 +127,6 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       }
   }
 
-  // Parse "8×4" / "7x2.5" style sizes into square feet. Returns null when the
-  // text has no parseable measurement — the sqft toggle disables in that case.
-  function parseAreaSqft(text) {
-    if (!text) return null
-    const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
-    if (!m) return null
-    const a = parseFloat(m[1])
-    const b = parseFloat(m[2])
-    if (!a || !b) return null
-    return a * b
-  }
-
   // Per-unit discount: 'amount' = ₹ off each unit, 'percentage' = % off the rate.
   // When rate_unit is 'sqft', the effective rate is per square foot and scaled by area.
   function computeAmount(item) {
@@ -167,7 +155,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
-      area: parseAreaSqft(inventoryItem.measurement),
+      area: parseArea(inventoryItem.measurement),
       wood: parseWood(description),
       discount_type: 'amount',
       discount_value: 0,
@@ -211,7 +199,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
-      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      area: parseArea(opt.model) || parseArea(opt.laminateDescription),
       wood: parseWood(`${opt.model} ${opt.laminateDescription || ''}`),
       discount_type: 'amount',
       discount_value: 0,
@@ -236,7 +224,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     setItems(items.map(item => {
       if (item.id !== id) return item
       const hit = recallRate(null, s.description) || s
-      const updated = { ...item, description: s.description, area: parseAreaSqft(s.description), wood: parseWood(s.description) }
+      const updated = { ...item, description: s.description, area: parseArea(s.description), wood: parseWood(s.description) }
       updated.rate = hit.rate
       updated.rate_unit = resolveRateUnit(hit.rate_unit, updated)
       updated.recalled = hit
@@ -283,9 +271,11 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
-        // Custom items: re-derive area from whatever size appears in the description
-        if (field === 'description' && !updated.inventory_id) {
-          updated.area = parseAreaSqft(value)
+        // Re-derive size from the description. Inventory lines keep their own
+        // measurement; ones without it (e.g. grade × thickness) take a size typed in.
+        if (field === 'description') {
+          const inv = updated.inventory_id ? inventory.find(i => i.id === updated.inventory_id) : null
+          updated.area = parseArea(inv?.measurement) || parseArea(value)
           updated.wood = parseWood(value)
           updated.rate_unit = resolveRateUnit(updated.rate_unit, updated)
         }
@@ -691,7 +681,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
                     {item.inventory_id ? (
                       <div>
-                        <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</div>
+                        <DescriptionSuggest
+                          value={item.description}
+                          onChange={(v) => updateItem(item.id, 'description', v)}
+                          onPick={() => {}}
+                          onInput={autoGrowTextarea}
+                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 resize-none overflow-hidden"
+                        />
                         <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
                           {multiWarehouse && item.warehouseName ? `${item.warehouseName} · ` : ''}Available: {item.maxQuantity}
                         </div>
@@ -752,12 +748,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                       </div>
                       {item.rate_unit === 'sqft' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                          {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                          {item.area.sqft} sqft/pc → ₹{((item.rate || 0) * item.area.sqft).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'sqmtr' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                          {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
+                          {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * item.area.sqm).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'rft' && item.wood ? (
@@ -998,7 +994,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                       <td className="px-4 py-3 align-top">
                         {item.inventory_id ? (
                           <div>
-                            <div className="font-medium">{item.description}</div>
+                            <DescriptionSuggest
+                              value={item.description}
+                              onChange={(v) => updateItem(item.id, 'description', v)}
+                              onPick={() => {}}
+                              onInput={autoGrowTextarea}
+                              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden"
+                            />
                             <div className="text-sm text-neutral-500 dark:text-neutral-400">
                               From {multiWarehouse && item.warehouseName ? item.warehouseName : 'inventory'} (Available: {item.maxQuantity})
                             </div>
@@ -1054,12 +1056,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         </div>
                         {item.rate_unit === 'sqft' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
-                            {item.area} sqft/pc → ₹{((item.rate || 0) * item.area).toFixed(2)}/pc
+                            {item.area.sqft} sqft/pc → ₹{((item.rate || 0) * item.area.sqft).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'sqmtr' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
-                            {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
+                            {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((item.rate || 0) * item.area.sqm).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'rft' && item.wood ? (
