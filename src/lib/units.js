@@ -7,12 +7,26 @@
 
 export const RATE_UNITS = ['piece', 'sqft', 'sqmtr', 'rft', 'cft']
 
-// Measurements are written in feet ("8×4"), so a per-square-metre rate needs the
-// area converted. 1 ft = 0.3048 m exactly, hence 1 sqft = 0.3048² sqm.
-export const SQFT_TO_SQM = 0.09290304
+// Sheets are sold by nominal feet ("8×4") but made to standard metric sizes
+// slightly larger than the exact conversion (8 ft = 2440 mm, not 2438.4).
+// sqft stays nominal (8×4 = 32); sqmtr uses the real sheet (2.44 × 1.22 = 2.9768).
+// Sides not listed fall back to the exact 1 ft = 304.8 mm.
+const SHEET_SIDE_MM = { 10: 3050, 8: 2440, 7: 2140, 6: 1840, 4: 1220, 3: 920, 2.5: 762 }
 
-export function sqftToSqm(areaSqft) {
-  return areaSqft * SQFT_TO_SQM
+function sideMetres(ft) {
+  return (SHEET_SIDE_MM[ft] ?? ft * 304.8) / 1000
+}
+
+// Parse "8×4" / "7x2.5" style sizes (in feet) into { sqft, sqm } per piece, or
+// null when the text has no usable measurement.
+export function parseArea(text) {
+  if (!text) return null
+  const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
+  if (!m) return null
+  const a = parseFloat(m[1])
+  const b = parseFloat(m[2])
+  if (!a || !b) return null
+  return { sqft: a * b, sqm: sideMetres(a) * sideMetres(b) }
 }
 
 export function normalizeRateUnit(unit) {
@@ -61,8 +75,8 @@ export function resolveRateUnit(unit, { area, wood }) {
 
 // ₹ per piece multiplier for a unit (rate × factor = per-piece price).
 export function perPieceFactor(item) {
-  if (item.rate_unit === 'sqft' && item.area) return item.area
-  if (item.rate_unit === 'sqmtr' && item.area) return sqftToSqm(item.area)
+  if (item.rate_unit === 'sqft' && item.area) return item.area.sqft
+  if (item.rate_unit === 'sqmtr' && item.area) return item.area.sqm
   if (item.rate_unit === 'rft' && item.wood) return item.wood.lengthFt
   if (item.rate_unit === 'cft' && item.wood?.cftPerPiece) return item.wood.cftPerPiece
   return 1

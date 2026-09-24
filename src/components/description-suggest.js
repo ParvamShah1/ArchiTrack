@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Free-text description textarea with a history dropdown: past custom-item
@@ -19,6 +19,12 @@ export default function DescriptionSuggest({
   className = '',
 }) {
   const [open, setOpen] = useState(false)
+  const nodeRef = useRef(null)
+
+  // Size to prefilled text (e.g. an inventory line's description), not only on typing
+  useLayoutEffect(() => {
+    if (onInput && nodeRef.current) onInput(nodeRef.current)
+  }, [value, onInput])
 
   const q = String(value || '').trim().toLowerCase()
   const filtered = suggestions
@@ -28,7 +34,10 @@ export default function DescriptionSuggest({
   return (
     <div className="relative">
       <textarea
-        ref={inputRef}
+        ref={(el) => {
+          nodeRef.current = el
+          inputRef?.(el)
+        }}
         rows={1}
         data-enter-nav
         value={value}

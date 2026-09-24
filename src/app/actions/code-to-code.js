@@ -66,12 +66,17 @@ export async function createPanel(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  // Stray spaces break the panel_no sort (a leading space sorts above every digit).
+  const panelNo = cleanText(formData.get('panel_no'))
+  const designCode = cleanText(formData.get('design_code'))
+  if (!panelNo || !designCode) return { error: 'Panel No and Design Code are required' }
+
   const { error } = await supabase
     .from('panels')
     .insert([{
       tenant_id: tenantId,
-      panel_no: formData.get('panel_no'),
-      design_code: formData.get('design_code'),
+      panel_no: panelNo,
+      design_code: designCode,
       creditor_id: formData.get('creditor_id'),
       category_id: formData.get('category_id') || null,
       sales_price: parsePrice(formData.get('sales_price')),
@@ -95,11 +100,15 @@ export async function updatePanel(id, formData) {
 
   if (!tenantId) return { error: 'No tenant selected' }
 
+  const panelNo = cleanText(formData.get('panel_no'))
+  const designCode = cleanText(formData.get('design_code'))
+  if (!panelNo || !designCode) return { error: 'Panel No and Design Code are required' }
+
   const { error } = await supabase
     .from('panels')
     .update({
-      panel_no: formData.get('panel_no'),
-      design_code: formData.get('design_code'),
+      panel_no: panelNo,
+      design_code: designCode,
       creditor_id: formData.get('creditor_id'),
       category_id: formData.get('category_id') || null,
       sales_price: parsePrice(formData.get('sales_price')),

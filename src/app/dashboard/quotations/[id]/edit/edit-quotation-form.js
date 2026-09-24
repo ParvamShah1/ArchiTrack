@@ -11,21 +11,9 @@ import { laminatePhotoPaths } from '@/app/dashboard/sites/[id]/laminate-photo'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
-import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, sqftToSqm } from '@/lib/units'
+import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 import { autoGrowTextarea, formatDate } from '@/lib/utils'
-
-// Per-unit discount: 'amount' = ₹ off each unit, '%' = percent off the rate
-// Parse "8×4" / "7x2.5" style sizes (in feet) into square feet, or null if absent.
-function parseAreaSqft(text) {
-  if (!text) return null
-  const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
-  if (!m) return null
-  const a = parseFloat(m[1])
-  const b = parseFloat(m[2])
-  if (!a || !b) return null
-  return a * b
-}
 
 // When rateUnit is 'sqft', the rate is per square foot and gets scaled by area.
 function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
@@ -83,7 +71,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const [date, setDate] = useState(quotation.date)
   const [items, setItems] = useState(
     (quotation.quotation_items || []).map(it => {
-      const area = parseAreaSqft(it.description)
+      const area = parseArea(it.description)
       const wood = parseWood(it.description)
       return {
         id: it.id,
@@ -193,7 +181,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
-      area: parseAreaSqft(invItem.measurement),
+      area: parseArea(invItem.measurement),
       wood: parseWood(description),
       discount_type: 'amount',
       discount_value: 0,
@@ -230,7 +218,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
-      area: parseAreaSqft(opt.model) || parseAreaSqft(opt.laminateDescription),
+      area: parseArea(opt.model) || parseArea(opt.laminateDescription),
       wood: parseWood(`${opt.model} ${opt.laminateDescription || ''}`),
       discount_type: 'amount',
       discount_value: 0,
@@ -255,7 +243,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const hit = recallRate(null, sug.description) || sug
-      const updated = { ...item, description: sug.description, area: parseAreaSqft(sug.description), wood: parseWood(sug.description) }
+      const updated = { ...item, description: sug.description, area: parseArea(sug.description), wood: parseWood(sug.description) }
       updated.rate = hit.rate
       updated.rate_unit = resolveRateUnit(hit.rate_unit, updated)
       updated.recalled = hit
@@ -285,9 +273,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const updated = { ...item, [field]: value }
-      // Custom items: re-derive area from whatever size appears in the description
-      if (field === 'description' && !updated.inventory_id) {
-        updated.area = parseAreaSqft(value)
+      // Re-derive size from the description. Inventory lines keep their own
+      // measurement; ones without it (e.g. grade × thickness) take a size typed in.
+      if (field === 'description') {
+        const inv = updated.inventory_id ? inventory.find(i => i.id === updated.inventory_id) : null
+        updated.area = parseArea(inv?.measurement) || parseArea(value)
         updated.wood = parseWood(value)
         updated.rate_unit = resolveRateUnit(updated.rate_unit, updated)
       }
@@ -647,12 +637,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                       </div>
                       {item.rate_unit === 'sqft' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                          {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                          {item.area.sqft} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqft).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'sqmtr' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                          {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
+                          {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqm).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'rft' && item.wood ? (
@@ -788,12 +778,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                         </div>
                         {item.rate_unit === 'sqft' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
-                            {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                            {item.area.sqft} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqft).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'sqmtr' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
-                            {sqftToSqm(item.area).toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * sqftToSqm(item.area)).toFixed(2)}/pc
+                            {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqm).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'rft' && item.wood ? (
