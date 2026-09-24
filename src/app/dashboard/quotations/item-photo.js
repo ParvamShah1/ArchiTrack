@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Camera, X, Loader2, Images } from 'lucide-react'
+import { Camera, X, Loader2, Images, ImagePlus } from 'lucide-react'
 import Modal from '@/components/modal'
 import { laminatePhotoUrl } from '@/app/dashboard/sites/[id]/laminate-photo'
 
@@ -33,6 +33,7 @@ export async function compressPhoto(file) {
  */
 export function ItemPhoto({ item, onChange, size = 'md' }) {
   const cameraRef = useRef(null)
+  const galleryRef = useRef(null)
   const [busy, setBusy] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -73,7 +74,9 @@ export function ItemPhoto({ item, onChange, size = 'md' }) {
 
   return (
     <div className="flex items-center gap-2">
+      {/* Separate inputs: capture= forces the camera on phones, so the gallery needs its own */}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" />
+      <input ref={galleryRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
 
       {src ? (
         <div className="relative flex-shrink-0">
@@ -101,16 +104,28 @@ export function ItemPhoto({ item, onChange, size = 'md' }) {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => cameraRef.current?.click()}
-          disabled={busy}
-          className={`${dims} flex-shrink-0 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 inline-flex flex-col items-center justify-center text-neutral-500 dark:text-neutral-400 hover:border-brand hover:text-brand transition-colors disabled:opacity-50`}
-          title="Take or choose a photo"
-        >
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
-          {size !== 'sm' && <span className="text-[10px] mt-0.5">Photo</span>}
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            disabled={busy}
+            className={`${dims} flex-shrink-0 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 inline-flex flex-col items-center justify-center text-neutral-500 dark:text-neutral-400 hover:border-brand hover:text-brand transition-colors disabled:opacity-50`}
+            title="Take a photo"
+          >
+            {busy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
+            {size !== 'sm' && <span className="text-[10px] mt-0.5">Camera</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => galleryRef.current?.click()}
+            disabled={busy}
+            className={`${dims} flex-shrink-0 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 inline-flex flex-col items-center justify-center text-neutral-500 dark:text-neutral-400 hover:border-brand hover:text-brand transition-colors disabled:opacity-50`}
+            title="Choose from gallery"
+          >
+            <ImagePlus size={18} />
+            {size !== 'sm' && <span className="text-[10px] mt-0.5">Gallery</span>}
+          </button>
+        </>
       )}
 
       {src && (
@@ -122,6 +137,17 @@ export function ItemPhoto({ item, onChange, size = 'md' }) {
           title="Take a new photo"
         >
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
+        </button>
+      )}
+      {src && (
+        <button
+          type="button"
+          onClick={() => galleryRef.current?.click()}
+          disabled={busy}
+          className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 disabled:opacity-50"
+          title="Choose from gallery"
+        >
+          <ImagePlus size={16} />
         </button>
       )}
 
