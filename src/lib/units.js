@@ -81,3 +81,13 @@ export function perPieceFactor(item) {
   if (item.rate_unit === 'cft' && item.wood?.cftPerPiece) return item.wood.cftPerPiece
   return 1
 }
+
+// Per-unit rate after a line discount: 'amount' is rupees off each unit,
+// 'percentage' is a percent off the rate. Same math the amount is computed from.
+export function discountedRate(rate, discountType, discountValue) {
+  const r = parseFloat(rate) || 0
+  const d = parseFloat(discountValue) || 0
+  return discountType === 'percentage'
+    ? Math.max(0, r * (1 - d / 100))
+    : Math.max(0, r - d)
+}

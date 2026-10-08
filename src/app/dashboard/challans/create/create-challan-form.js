@@ -51,6 +51,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [labourCharges, setLabourCharges] = useState(0)
   const [lumpsumDiscount, setLumpsumDiscount] = useState(0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
+  const [showDiscountedRate, setShowDiscountedRate] = useState(false)
   const [advancePaid, setAdvancePaid] = useState(0)
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState('Cash')
   const [internalNotes, setInternalNotes] = useState('')
@@ -306,6 +307,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   // Calculate totals
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
+  // The print-side "Disc. Rate" column only applies when a line has a discount
+  const hasItemDiscount = items.some(it => parseFloat(it.discount_value) > 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
   const cgstAmount = (taxBase * cgstPercentage) / 100
   const sgstAmount = (taxBase * sgstPercentage) / 100
@@ -361,6 +364,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('labour_charges', labourCharges)
     formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
+    formData.append('show_discounted_rate', showDiscountedRate && hasItemDiscount ? 'true' : 'false')
     formData.append('advance_paid', advancePaid)
     formData.append('advance_payment_method', advancePaymentMethod)
     formData.append('notes', internalNotes.trim())
@@ -841,6 +845,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 />
                 <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + charges)</span></span>
               </label>
+              {hasItemDiscount && (
+                <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showDiscountedRate}
+                    onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                    className="mt-0.5 accent-brand"
+                  />
+                  <span>Show discounted rate column on print</span>
+                </label>
+              )}
 
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
@@ -1153,6 +1168,21 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     </label>
                   </td>
                 </tr>
+                {hasItemDiscount && (
+                  <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                    <td colSpan="6" className="px-4 py-2">
+                      <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                        <input
+                          type="checkbox"
+                          checked={showDiscountedRate}
+                          onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                          className="accent-brand"
+                        />
+                        <span>Show discounted rate column on print</span>
+                      </label>
+                    </td>
+                  </tr>
+                )}
                 <tr>
                   <td colSpan="4" className="px-4 py-2 text-right text-sm">
                     Subtotal
