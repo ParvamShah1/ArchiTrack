@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
-import { rateUnitSuffix } from '@/lib/units'
+import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
 import { quotationPhotoUrl } from '../item-photo'
 
@@ -263,7 +263,9 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
   // Photo column only when the quotation opted in AND at least one line has one
   const showPhotos = !!quotation.include_photos && items.some(it => it.photo_path)
-  const labelSpan = 3 + (hasAnyDiscount ? 1 : 0) + (showPhotos ? 1 : 0)
+  // "Disc. Rate" (per-unit rate after discount) is opt-in per quotation
+  const showDiscRate = hasAnyDiscount && !!quotation.show_discounted_rate
+  const labelSpan = 3 + (hasAnyDiscount ? 1 : 0) + (showDiscRate ? 1 : 0) + (showPhotos ? 1 : 0)
 
   // Round-off: stored total_amount is rounded to the nearest rupee; derive the
   // adjustment from the exact components so we can show a "Round Off" line.
@@ -348,6 +350,9 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
               {hasAnyDiscount && (
                 <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[18mm] font-bold">Disc.</th>
               )}
+              {showDiscRate && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[20mm] font-bold">Disc. Rate</th>
+              )}
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[24mm] font-bold">Amount</th>
             </tr>
           </thead>
@@ -357,6 +362,9 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
                 ? (item.discount_type === 'percentage'
                     ? `${Number(item.discount_value).toFixed(2)}%`
                     : `₹${Number(item.discount_value).toFixed(2)}`)
+                : ''
+              const discRateLabel = showDiscRate && discLabel && item.rate
+                ? `₹${discountedRate(item.rate, item.discount_type, item.discount_value).toFixed(2)}${rateUnitSuffix(item.rate_unit)}`
                 : ''
               return (
                 <tr key={item.id}>
@@ -381,6 +389,9 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
                   {hasAnyDiscount && (
                     <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discLabel}</td>
                   )}
+                  {showDiscRate && (
+                    <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discRateLabel}</td>
+                  )}
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                     {item.amount ? `₹${Number(item.amount).toFixed(2)}` : ''}
                   </td>
@@ -395,6 +406,9 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               {hasAnyDiscount && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
+              {showDiscRate && (
                 <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               )}
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>

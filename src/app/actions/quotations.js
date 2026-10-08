@@ -156,6 +156,7 @@ export async function createQuotation(formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
     const includePhotos = formData.get('include_photos') === 'true'
 
     const itemRows = items.map((item) => {
@@ -215,6 +216,7 @@ export async function createQuotation(formData) {
         is_walkin: formData.get('is_walkin') === 'true',
         letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
+        show_discounted_rate: showDiscountedRate,
         include_photos: includePhotos,
       }])
       .select()
@@ -265,6 +267,7 @@ export async function updateQuotation(quotationId, formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
     const includePhotos = formData.get('include_photos') === 'true'
 
     const itemRows = items.map((item) => {
@@ -323,6 +326,7 @@ export async function updateQuotation(quotationId, formData) {
         is_walkin: formData.get('is_walkin') === 'true',
         letterhead_id: formData.get('letterhead_id') || null,
         tax_includes_charges: taxIncludesCharges,
+        show_discounted_rate: showDiscountedRate,
         include_photos: includePhotos,
         updated_at: new Date().toISOString(),
       })
@@ -435,6 +439,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       notes: quotation.notes,
       is_walkin: !!isWalkin,
       tax_includes_charges: !!quotation.tax_includes_charges,
+      show_discounted_rate: !!quotation.show_discounted_rate,
       // keep the same shop identity when a quotation becomes a challan
       letterhead_id: quotation.letterhead_id || null,
     }])

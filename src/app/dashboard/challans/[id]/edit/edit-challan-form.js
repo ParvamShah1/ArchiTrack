@@ -74,6 +74,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   const [labourCharges, setLabourCharges] = useState(challan.labour_charges || 0)
   const [lumpsumDiscount, setLumpsumDiscount] = useState(Number(challan.lumpsum_discount) || 0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(!!challan.tax_includes_charges)
+  const [showDiscountedRate, setShowDiscountedRate] = useState(!!challan.show_discounted_rate)
   const [advancePaid, setAdvancePaid] = useState(Number(challan.advance_paid) || 0)
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState(challan.advance_payment_method || 'Cash')
   const [internalNotes, setInternalNotes] = useState(challan.notes || '')
@@ -337,6 +338,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
 
   // Calculate totals
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
+  // The print-side "Disc. Rate" column only applies when a line has a discount
+  const hasItemDiscount = items.some(it => parseFloat(it.discount_value) > 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
   const cgstAmount = (taxBase * cgstPercentage) / 100
   const sgstAmount = (taxBase * sgstPercentage) / 100
@@ -387,6 +390,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     formData.append('labour_charges', labourCharges)
     formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
+    formData.append('show_discounted_rate', showDiscountedRate && hasItemDiscount ? 'true' : 'false')
     formData.append('advance_paid', advancePaid)
     formData.append('advance_payment_method', advancePaymentMethod)
     formData.append('notes', internalNotes.trim())
@@ -861,6 +865,17 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                 />
                 <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + charges)</span></span>
               </label>
+              {hasItemDiscount && (
+                <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showDiscountedRate}
+                    onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                    className="mt-0.5 accent-brand"
+                  />
+                  <span>Show discounted rate column on print</span>
+                </label>
+              )}
 
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
@@ -1173,6 +1188,21 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                       </label>
                     </td>
                   </tr>
+                  {hasItemDiscount && (
+                    <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                      <td colSpan="6" className="px-4 py-2">
+                        <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                          <input
+                            type="checkbox"
+                            checked={showDiscountedRate}
+                            onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                            className="accent-brand"
+                          />
+                          <span>Show discounted rate column on print</span>
+                        </label>
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td colSpan="4" className="px-4 py-2 text-right text-sm">
                       Subtotal

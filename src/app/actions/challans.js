@@ -176,6 +176,7 @@ export async function createChallan(formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
 
     // Calculate subtotal (items only)
     const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
@@ -238,6 +239,7 @@ export async function createChallan(formData) {
       notes: formData.get('notes') || null,
       is_walkin: isWalkin,
       tax_includes_charges: taxIncludesCharges,
+      show_discounted_rate: showDiscountedRate,
       advance_paid: advancePaid,
       advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
       letterhead_id: formData.get('letterhead_id') || null,
@@ -442,6 +444,7 @@ export async function updateChallan(challanId, formData) {
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
+    const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
 
     const subtotal = newItems.reduce((sum, item) => sum + (item.amount || 0), 0)
     const taxBase = taxIncludesCharges
@@ -535,6 +538,7 @@ export async function updateChallan(challanId, formData) {
         notes: formData.get('notes') || null,
         is_walkin: isWalkin,
         tax_includes_charges: taxIncludesCharges,
+        show_discounted_rate: showDiscountedRate,
         advance_paid: advancePaid,
         advance_payment_method: advancePaid > 0 ? advancePaymentMethod : null,
         letterhead_id: formData.get('letterhead_id') || null,
