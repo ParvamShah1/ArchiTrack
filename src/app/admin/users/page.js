@@ -21,7 +21,7 @@ export default async function AdminUsersPage() {
           className="inline-flex items-center gap-2 bg-brand hover:bg-brand-dark text-brand-contrast px-4 py-2 rounded-full font-medium transition-colors"
         >
           <UserPlus size={18} />
-          Create User
+          Invite User
         </Link>
       </div>
 

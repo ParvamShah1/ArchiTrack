@@ -15,12 +15,14 @@ const ROLE_DESC = {
 export default function MembersManager({ tenantId, initialMembers }) {
   const router = useRouter()
   const [error, setError] = useState(null)
+  const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
 
   async function handleAdd(e) {
     e.preventDefault()
     setBusy(true)
     setError(null)
+    setNotice(null)
 
     const formData = new FormData(e.target)
     formData.set('tenant_id', tenantId)
@@ -30,6 +32,7 @@ export default function MembersManager({ tenantId, initialMembers }) {
       setError(result.error)
       setBusy(false)
     } else {
+      if (result.invited) setNotice(`Invite sent to ${formData.get('email')}. They'll set their own password from the email link.`)
       e.target.reset()
       setBusy(false)
       router.refresh()
@@ -62,7 +65,7 @@ export default function MembersManager({ tenantId, initialMembers }) {
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
         <h2 className="text-lg font-semibold text-white mb-4">Add member</h2>
         <p className="text-xs text-[#C9C7C7] mb-4">
-          If the email already has an auth account, it&apos;s reused (password ignored). New emails get a fresh user.
+          If the email already has an auth account, it&apos;s reused (password ignored). For a new email, leave the password blank to send them an invite email so they set their own password &mdash; or type one to create the account directly.
         </p>
 
         <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -76,7 +79,7 @@ export default function MembersManager({ tenantId, initialMembers }) {
           <input
             type="password"
             name="password"
-            placeholder="Password (new users only)"
+            placeholder="Password (blank = email invite)"
             className={inputClass + ' md:col-span-1'}
           />
           <select
@@ -95,6 +98,12 @@ export default function MembersManager({ tenantId, initialMembers }) {
             {busy ? 'Adding...' : 'Add member'}
           </button>
         </form>
+
+        {notice && (
+          <div className="mt-3 px-3 py-2 bg-brand/10 border border-brand/30 rounded-lg text-xs text-brand">
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div className="mt-3 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-300">

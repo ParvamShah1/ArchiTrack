@@ -31,8 +31,13 @@ export async function GET(request) {
     return failed('This link has expired or was already used. Please request a new one.')
   }
 
-  // Recovery links always go to the set-password screen
-  const destination = type === 'recovery' ? '/auth/reset-password' : next
+  // Recovery and invite links always go to the set-password screen. Invited
+  // people get the "welcome" variant; after saving, /dashboard routes them to
+  // /onboard (no business yet) or into the business they were added to.
+  const destination =
+    type === 'recovery' ? '/auth/reset-password'
+    : type === 'invite' ? '/auth/reset-password?invite=1'
+    : next
   const safe = destination.startsWith('/') ? destination : '/dashboard'
   return NextResponse.redirect(`${origin}${safe}`)
 }

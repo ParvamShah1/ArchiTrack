@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Trash2, KeyRound } from 'lucide-react'
-import { deleteAuthUser, resetMemberPassword } from '@/app/actions/admin'
+import { Trash2, KeyRound, Send } from 'lucide-react'
+import { deleteAuthUser, resetMemberPassword, resendInvite } from '@/app/actions/admin'
 
 export default function UsersList({ users }) {
   const router = useRouter()
@@ -31,6 +31,13 @@ export default function UsersList({ users }) {
     else alert('Password updated.')
   }
 
+  async function handleResendInvite(email) {
+    if (!confirm(`Send a fresh invite email to ${email}?`)) return
+    const result = await resendInvite(email)
+    if (result.error) alert('Error: ' + result.error)
+    else alert(`Invite re-sent to ${email}.`)
+  }
+
   if (users.length === 0) {
     return (
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-12 text-center text-[#C9C7C7]">
@@ -56,7 +63,11 @@ export default function UsersList({ users }) {
             <tr key={u.id} className="hover:bg-white/[0.02]">
               <td className="px-6 py-3 font-medium text-white">{u.email}</td>
               <td className="px-6 py-3">
-                {u.memberships.length === 0 ? (
+                {u.invite_pending && u.memberships.length === 0 ? (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-300">
+                    Invite pending
+                  </span>
+                ) : u.memberships.length === 0 ? (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300">
                     Not onboarded
                   </span>
@@ -86,6 +97,15 @@ export default function UsersList({ users }) {
               </td>
               <td className="px-6 py-3 text-right">
                 <div className="inline-flex items-center gap-1">
+                  {u.invite_pending && (
+                    <button
+                      onClick={() => handleResendInvite(u.email)}
+                      title="Resend invite email"
+                      className="p-2 rounded-lg text-blue-300 hover:bg-white/10 hover:text-white transition-colors"
+                    >
+                      <Send size={14} />
+                    </button>
+                  )}
                   <button
                     onClick={() => handleResetPassword(u.email)}
                     title="Reset password"
