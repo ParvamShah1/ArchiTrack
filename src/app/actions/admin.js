@@ -67,6 +67,100 @@ async function getOrCreateAuthUser(service, email, password) {
 }
 
 /**
+ * Email an invite link. The person clicks it on their own device, lands on
+ * /auth/confirm (type=invite) → /auth/reset-password?invite=1 to choose a
+ * password, then the middleware sends them to /onboard (no tenant yet) or
+ * straight into the tenant they were attached to.
+ *
+ * Relies on the Supabase "Invite user" email template pointing at
+ *   {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite
+ *
+ * Re-inviting an address that never accepted re-sends the email. An address
+ * that already accepted (or was created with a password) is rejected by
+ * Supabase — those people should use "Forgot password" instead.
+ */
+async function sendInvite(service, email) {
+  const { data, error } = await service.auth.admin.inviteUserByEmail(email)
+  if (error) {
+    if (/already been registered|already exists|email_exists/i.test(error.message)) {
+      throw new Error(
+        `${email} already has an account. They can log in, or use "Forgot password" on the login page to set a new password.`
+      )
+    }
+    throw new Error(error.message)
+  }
+  return data.user
+}
+
+async function attachMembership(service, tenantId, user, role) {
+  const { data: existing } = await service
+    .from('tenant_members')
+    .select('id, role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (existing) {
+    if (existing.role !== role) {
+      const { error: uErr } = await service
+        .from('tenant_members')
+        .update({ role })
+        .eq('id', existing.id)
+      if (uErr) throw new Error(uErr.message)
+    }
+    return { alreadyMember: true }
+  }
+
+  const { error: iErr } = await service
+    .from('tenant_members')
+    .insert([{ tenant_id: tenantId, user_id: user.id, email: user.email, role }])
+  if (iErr) throw new Error(iErr.message)
+  return { alreadyMember: false }
+}
+
+/**
+ * Invite a new person by email — they set their own password (and, if they
+ * aren't attached to a tenant, their business details) from their own device.
+ *
+ * If the email belongs to someone who has already logged in, no email is sent
+ * (returns existing=true).
+ */
+export async function inviteUser(formData) {
+  await requireSuperAdmin()
+  const service = createServiceClient()
+
+  const email = (formData.get('email') || '').trim().toLowerCase()
+  if (!email) return { error: 'Email is required' }
+
+  try {
+    const existing = await findAuthUserByEmail(service, email)
+    if (existing?.last_sign_in_at) {
+      return { success: true, existing: true, userId: existing.id }
+    }
+
+    const user = await sendInvite(service, email)
+
+    revalidatePath('/admin')
+    revalidatePath('/admin/users')
+    return { success: true, invited: true, userId: user.id }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/** Re-send the invite email to someone who hasn't accepted it yet. */
+export async function resendInvite(email) {
+  await requireSuperAdmin()
+  const service = createServiceClient()
+  try {
+    await sendInvite(service, (email || '').trim().toLowerCase())
+    return { success: true }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/**
  * Create a fresh auth user with the supplied email/password. This is the
  * admin's only entry point — the user is then expected to log in and
  * self-onboard, which is what creates their tenant + makes them its owner.
@@ -183,6 +277,7 @@ export async function listAuthUsers() {
       email: u.email,
       created_at: u.created_at,
       last_sign_in_at: u.last_sign_in_at,
+      invite_pending: !!u.invited_at && !u.last_sign_in_at,
       memberships: byUser.get(u.id) || [],
     }))
     .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
@@ -193,6 +288,7 @@ export async function listAuthUsers() {
 /**
  * Add (or attach an existing) auth user to a tenant with the given role.
  * If the email already has an auth user, the password input is ignored.
+ * A new email with no password gets an invite email instead.
  */
 export async function addTenantMember(formData) {
   await requireSuperAdmin()
@@ -210,36 +306,24 @@ export async function addTenantMember(formData) {
   }
 
   try {
-    const { user, created } = await getOrCreateAuthUser(service, email, password)
-    if (created && !password) return { error: 'New user needs a password' }
-
-    const { data: existing } = await service
-      .from('tenant_members')
-      .select('id, role')
-      .eq('tenant_id', tenantId)
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (existing) {
-      if (existing.role !== role) {
-        const { error: uErr } = await service
-          .from('tenant_members')
-          .update({ role })
-          .eq('id', existing.id)
-        if (uErr) return { error: uErr.message }
+    // Existing account → just attach it. New email → create with the given
+    // password, or (no password) email them an invite to set their own.
+    let user = await findAuthUserByEmail(service, email)
+    let invited = false
+    if (!user) {
+      if (password) {
+        user = (await getOrCreateAuthUser(service, email, password)).user
+      } else {
+        user = await sendInvite(service, email)
+        invited = true
       }
-      revalidatePath(`/admin/tenants/${tenantId}`)
-      return { success: true, alreadyMember: true }
     }
 
-    const { error: iErr } = await service
-      .from('tenant_members')
-      .insert([{ tenant_id: tenantId, user_id: user.id, email: user.email, role }])
-    if (iErr) return { error: iErr.message }
+    const { alreadyMember } = await attachMembership(service, tenantId, user, role)
 
     revalidatePath(`/admin/tenants/${tenantId}`)
     revalidatePath('/admin/users')
-    return { success: true }
+    return { success: true, invited, alreadyMember }
   } catch (err) {
     return { error: err.message }
   }

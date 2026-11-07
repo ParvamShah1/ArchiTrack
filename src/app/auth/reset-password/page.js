@@ -14,6 +14,10 @@ export default function ResetPasswordPage() {
 
   const [checking, setChecking] = useState(true)
   const [hasSession, setHasSession] = useState(false)
+  const [email, setEmail] = useState('')
+  // Invite links land here with ?invite=1 — same form, welcome wording.
+  // Read from window (not useSearchParams) to avoid needing a Suspense boundary.
+  const [isInvite, setIsInvite] = useState(false)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -24,7 +28,9 @@ export default function ResetPasswordPage() {
   // sending the user here — no session means the link was bad or expired.
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
+      setIsInvite(new URLSearchParams(window.location.search).get('invite') === '1')
       setHasSession(!!data?.user)
+      setEmail(data?.user?.email || '')
       setChecking(false)
     })
   }, [supabase])
@@ -56,16 +62,26 @@ export default function ResetPasswordPage() {
             <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#DFFC7F]/10 text-[#DFFC7F]">
               <ShieldCheck size={20} />
             </span>
-            <h1 className="text-xl font-bold tracking-tight">Set a new password</h1>
+            <h1 className="text-xl font-bold tracking-tight">
+              {isInvite ? 'Welcome! Set your password' : 'Set a new password'}
+            </h1>
           </div>
+
+          {isInvite && hasSession && (
+            <p className="text-sm text-[#C9C7C7] -mt-2 mb-6">
+              You&apos;ll use this password with <span className="text-[#FAFAFA] font-medium">{email}</span> to log in.
+              Next, you&apos;ll set up your business details.
+            </p>
+          )}
 
           {checking ? (
             <p className="text-sm text-[#C9C7C7]">Checking your link...</p>
           ) : !hasSession ? (
             <div className="space-y-4">
               <p className="text-sm text-[#C9C7C7]">
-                This reset link is invalid, expired, or has already been used.
-                Ask for a new password reset email and try again.
+                {isInvite
+                  ? 'This invite link is invalid, expired, or has already been used. Ask the person who invited you to send a new one, or use "Forgot password" on the login page.'
+                  : 'This reset link is invalid, expired, or has already been used. Ask for a new password reset email and try again.'}
               </p>
               <Link
                 href="/login"
@@ -127,7 +143,7 @@ export default function ResetPasswordPage() {
                 disabled={saving}
                 className="w-full bg-[#DFFC7F] text-[#131315] py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
-                {saving ? 'Saving...' : 'Update Password'}
+                {saving ? 'Saving...' : isInvite ? 'Set Password & Continue' : 'Update Password'}
               </button>
             </form>
           )}
