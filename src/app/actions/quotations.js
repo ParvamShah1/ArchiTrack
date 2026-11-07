@@ -83,7 +83,7 @@ async function uploadItemPhotos(tenantId, quotationId, formData, count) {
   return { byIndex }
 }
 
-export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE } = {}) {
+export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE, search = '' } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -91,10 +91,22 @@ export async function getQuotationsPage({ page = 1, pageSize = PAGE_SIZE } = {})
   const from = (safePage - 1) * pageSize
   const to = from + pageSize - 1
 
-  const { data, count, error } = await supabase
+  let query = supabase
     .from('quotations')
     .select('*', { count: 'estimated' })
     .eq('tenant_id', tenantId)
+
+  if (search) {
+    // Strip PostgREST OR/ilike meta chars to keep the query safe
+    const cleaned = search.replace(/[%_,()]/g, '').trim()
+    if (cleaned) {
+      query = query.or(
+        `quotation_number.ilike.%${cleaned}%,customer_name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%`
+      )
+    }
+  }
+
+  const { data, count, error } = await query
     .order('date', { ascending: false })
     .order('created_at', { ascending: false })
     .range(from, to)
