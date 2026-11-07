@@ -5,8 +5,9 @@ import { Eye, Edit, Trash2, ArrowRightLeft, CheckCircle2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { deleteQuotation } from '@/app/actions/quotations'
 import Pagination from '@/app/components/pagination'
+import SearchInput from '@/app/components/search-input'
 
-export default function QuotationList({ quotations, userRole, currentPage, totalCount, pageSize }) {
+export default function QuotationList({ quotations, userRole, currentPage, totalCount, pageSize, hasSearch }) {
   const canEdit = userRole !== 'viewer'
   const canDelete = userRole === 'owner'
   const router = useRouter()
@@ -20,9 +21,15 @@ export default function QuotationList({ quotations, userRole, currentPage, total
 
   return (
     <div className="space-y-4">
+      <SearchInput placeholder="Search by quotation no., customer, or phone..." />
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
         {/* Mobile: stacked cards */}
         <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+          {quotations.length === 0 && (
+            <p className="px-4 py-12 text-center text-neutral-500 dark:text-neutral-400">
+              {hasSearch ? 'No quotations match your search' : 'No quotations yet'}
+            </p>
+          )}
           {quotations.map((q) => (
             <div key={q.id} className="p-4 space-y-2">
               <div className="flex items-start justify-between gap-3">
@@ -99,6 +106,13 @@ export default function QuotationList({ quotations, userRole, currentPage, total
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {quotations.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-neutral-500 dark:text-neutral-400">
+                    {hasSearch ? 'No quotations match your search' : 'No quotations yet'}
+                  </td>
+                </tr>
+              )}
               {quotations.map((q) => (
                 <tr key={q.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
                   <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{q.quotation_number}</td>
