@@ -6,6 +6,7 @@ import { getTenant } from '@/lib/tenant'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getPanelCategories } from '@/app/actions/panel-categories'
 import { getWarehouses } from '@/app/actions/warehouses'
+import { getTeamMembers } from '@/app/actions/team'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
@@ -17,6 +18,7 @@ import FeatureToggles from './feature-toggles'
 import LetterheadsEditor from './letterheads-editor'
 import PanelCategoriesEditor from './panel-categories-editor'
 import WarehousesEditor from './warehouses-editor'
+import TeamEditor from './team-editor'
 import SettingsShell from './settings-shell'
 
 export default async function SettingsPage() {
@@ -26,13 +28,14 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant, productTypes, letterheads, panelCategories, warehouses] = await Promise.all([
+  const [configs, tenant, productTypes, letterheads, panelCategories, warehouses, team] = await Promise.all([
     getProductConfigs(),
     getTenant(),
     getProductTypes(),
     getLetterheads(),
     getPanelCategories(),
     getWarehouses(),
+    getTeamMembers(),
   ])
 
   // Each category's sections, rendered on the server and handed to the
@@ -49,6 +52,7 @@ export default async function SettingsPage() {
       </>
     ),
     warehouses: <WarehousesEditor warehouses={warehouses} />,
+    team: <TeamEditor members={team.data} loadError={team.error || null} />,
     documents: (
       <>
         <ReceiptHeaderToggles tenant={tenant} />

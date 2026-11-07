@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Building2, Palette, Package, Warehouse, FileText, Code2, ChevronRight, ArrowLeft } from 'lucide-react'
+import { Building2, Palette, Package, Warehouse, FileText, Code2, Users, ChevronRight, ArrowLeft } from 'lucide-react'
 
 // Settings categories. Each renders the rows passed in from the server page
 // under `sections[key]`; the active one lives in the URL (?tab=).
@@ -11,6 +11,7 @@ import { Building2, Palette, Package, Warehouse, FileText, Code2, ChevronRight, 
 // category with a back link, so the browser back button returns to the list.
 export const SETTINGS_CATEGORIES = [
   { key: 'business', label: 'Business', icon: Building2, hint: 'Name, address, contact, GSTIN', description: 'Your business name, address, contact details and GSTIN.' },
+  { key: 'team', label: 'Team', icon: Users, hint: 'Staff logins and roles', description: 'Invite staff by email and choose what each person can access.' },
   { key: 'appearance', label: 'Appearance', icon: Palette, hint: 'Brand colour', description: 'Brand colour used across the app, on buttons and on printed documents.' },
   { key: 'inventory', label: 'Inventory', icon: Package, hint: 'Product types, sizes, thicknesses', description: 'Product types and the sizes, thicknesses and grades that build each stock grid.' },
   { key: 'warehouses', label: 'Warehouses', icon: Warehouse, hint: 'Stock locations', description: 'Where stock is kept. Add a second warehouse to split and transfer stock between locations.' },
