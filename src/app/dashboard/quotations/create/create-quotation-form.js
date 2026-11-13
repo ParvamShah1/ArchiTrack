@@ -43,14 +43,14 @@ function buildSiteProductOptions(siteProducts) {
   )
 }
 
-export default function CreateQuotationForm({ nextQuotationNumber, inventory, customers, letterheads = [] }) {
+export default function CreateQuotationForm({ nextQuotationNumber, inventory, customers, letterheads = [], customersEnabled = true, inventoryEnabled = true }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [letterheadId, setLetterheadId] = useState(() => letterheads.find(l => l.is_default)?.id || '')
 
-  const [isWalkin, setIsWalkin] = useState(searchParams.get('walkin') === 'true')
+  const [isWalkin, setIsWalkin] = useState(!customersEnabled || searchParams.get('walkin') === 'true')
 
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
   const [customerName, setCustomerName] = useState('')
@@ -332,43 +332,47 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
   return (
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Walk-in Toggle */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
-        <button
-          type="button"
-          onClick={() => {
-            setIsWalkin(false)
-            setCustomerName('')
-            setPhone('')
-            setSelectedCustomerId('')
-            setSiteAddress('')
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <Users size={16} />
-          Existing Customer
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setIsWalkin(true)
-            setSelectedCustomerId('')
-            setCustomerName('')
-            setPhone('')
-            setSites([])
-            setSelectedSiteId('')
-            setSiteProducts([])
-            setSiteAddress('')
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <UserX size={16} />
-          Walk-in
-        </button>
-      </div>
+      {/* Customer / walk-in switch — hidden when the Customers section is off,
+          where every quotation is a walk-in */}
+      {customersEnabled && (
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={() => {
+              setIsWalkin(false)
+              setCustomerName('')
+              setPhone('')
+              setSelectedCustomerId('')
+              setSiteAddress('')
+            }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <Users size={16} />
+            Existing Customer
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsWalkin(true)
+              setSelectedCustomerId('')
+              setCustomerName('')
+              setPhone('')
+              setSites([])
+              setSelectedSiteId('')
+              setSiteProducts([])
+              setSiteAddress('')
+            }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <UserX size={16} />
+            Walk-in
+          </button>
+        </div>
+      )}
 
       {/* Header */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -527,15 +531,17 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       </label>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
-          <SearchableSelect
-            value=""
-            onChange={(id) => { if (id) addInventoryItem(id) }}
-            placeholder="Search inventory item..."
-            options={inventoryOptions}
-          />
-        </div>
+        {inventoryEnabled && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
+            <SearchableSelect
+              value=""
+              onChange={(id) => { if (id) addInventoryItem(id) }}
+              placeholder="Search inventory item..."
+              options={inventoryOptions}
+            />
+          </div>
+        )}
         {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
           <div className="flex-1">
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Site Details</label>
@@ -567,7 +573,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
           <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-12 text-center">
             <Package size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
             <p className="text-neutral-600 dark:text-neutral-400">No items added yet</p>
-            <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-2">Pick from inventory or add a custom item</p>
+            <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-2">{inventoryEnabled ? 'Pick from inventory or add a custom item' : 'Add items with Add Custom Item'}</p>
           </div>
         ) : (
           <>
@@ -705,12 +711,14 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
 
               {/* Bottom add controls — keep "Add" reachable right under the
                   last row on mobile so you don't scroll back up after each item */}
-              <SearchableSelect
-                value=""
-                onChange={(id) => { if (id) addInventoryItem(id) }}
-                placeholder="Add from inventory..."
-                options={inventoryOptions}
-              />
+              {inventoryEnabled && (
+                <SearchableSelect
+                  value=""
+                  onChange={(id) => { if (id) addInventoryItem(id) }}
+                  placeholder="Add from inventory..."
+                  options={inventoryOptions}
+                />
+              )}
               <button
                 type="button"
                 onClick={addCustomItem}
@@ -870,12 +878,14 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                     <td colSpan="6" className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="flex-1">
-                          <SearchableSelect
-                            value=""
-                            onChange={(id) => { if (id) addInventoryItem(id) }}
-                            placeholder="Add from inventory..."
-                            options={inventoryOptions}
-                          />
+                          {inventoryEnabled && (
+                            <SearchableSelect
+                              value=""
+                              onChange={(id) => { if (id) addInventoryItem(id) }}
+                              placeholder="Add from inventory..."
+                              options={inventoryOptions}
+                            />
+                          )}
                         </div>
                         <button
                           type="button"

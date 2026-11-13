@@ -24,9 +24,11 @@ export default function SettingsShell({ sections }) {
   const searchParams = useSearchParams()
 
   const requested = searchParams.get('tab')
-  const hasTab = SETTINGS_CATEGORIES.some(c => c.key === requested)
-  const active = hasTab ? requested : SETTINGS_CATEGORIES[0].key
-  const current = SETTINGS_CATEGORIES.find(c => c.key === active)
+  // A category whose section is null is hidden (e.g. a switched-off feature)
+  const categories = SETTINGS_CATEGORIES.filter(c => sections[c.key] != null)
+  const hasTab = categories.some(c => c.key === requested)
+  const active = hasTab ? requested : categories[0].key
+  const current = categories.find(c => c.key === active)
 
   // Desktop switches in place; the phone pushes so "back" returns to the list
   function selectDesktop(key) {
@@ -55,7 +57,7 @@ export default function SettingsShell({ sections }) {
           <>
             {pageTitle}
             <ul className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl divide-y divide-neutral-200 dark:divide-neutral-800 overflow-hidden">
-              {SETTINGS_CATEGORIES.map(c => {
+              {categories.map(c => {
                 const Icon = c.icon
                 return (
                   <li key={c.key}>
@@ -106,7 +108,7 @@ export default function SettingsShell({ sections }) {
         {pageTitle}
         <nav className="mb-8" aria-label="Settings sections">
           <div className="flex flex-wrap gap-1">
-            {SETTINGS_CATEGORIES.map(c => {
+            {categories.map(c => {
               const isActive = c.key === active
               return (
                 <button

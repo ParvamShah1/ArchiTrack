@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -67,6 +68,8 @@ function parseWarehouse(formData) {
 }
 
 export async function createWarehouse(formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await requireManager('add warehouses')
   if (blocked) return blocked
 
@@ -113,6 +116,8 @@ export async function createWarehouse(formData) {
 }
 
 export async function updateWarehouse(id, formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await requireManager('edit warehouses')
   if (blocked) return blocked
 
@@ -148,6 +153,8 @@ export async function updateWarehouse(id, formData) {
 }
 
 export async function setDefaultWarehouse(id) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await requireManager('change the default warehouse')
   if (blocked) return blocked
 
@@ -184,6 +191,8 @@ export async function setDefaultWarehouse(id) {
 }
 
 export async function deleteWarehouse(id) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await requireManager('delete warehouses')
   if (blocked) return blocked
 
@@ -234,6 +243,8 @@ export async function deleteWarehouse(id) {
 // Move `quantity` of one inventory row into the matching row of another
 // warehouse (created on the fly if missing) and log it.
 export async function transferStock({ inventoryId, toWarehouseId, quantity, notes }) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 

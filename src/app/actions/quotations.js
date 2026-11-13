@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { normalizeRateUnit, parseArea, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
@@ -154,6 +155,8 @@ export async function getNextQuotationNumber() {
 }
 
 export async function createQuotation(formData) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -264,6 +267,8 @@ export async function createQuotation(formData) {
 }
 
 export async function updateQuotation(quotationId, formData) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -380,6 +385,8 @@ export async function updateQuotation(quotationId, formData) {
 }
 
 export async function deleteQuotation(id) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -403,6 +410,8 @@ export async function deleteQuotation(id) {
 // post-discount effective rate so the challan's qty * rate math stays consistent.
 // Inventory deduction happens here, since this is the point items become "delivered".
 export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
+  const featureOff = await featureOffError('quotations') || await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

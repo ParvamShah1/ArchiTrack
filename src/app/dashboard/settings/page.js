@@ -3,6 +3,7 @@ import { getProductConfigs } from '@/app/actions/product-config'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getPanelCategories } from '@/app/actions/panel-categories'
 import { getWarehouses } from '@/app/actions/warehouses'
@@ -43,7 +44,8 @@ export default async function SettingsPage() {
   const sections = {
     business: <BusinessInfoDisplay tenant={tenant} />,
     appearance: <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />,
-    inventory: (
+    // Inventory and Warehouses hidden when the super admin switched Inventory off
+    inventory: !isFeatureEnabled(tenant, 'inventory') ? null : (
       <>
         <ProductTypesEditor productTypes={productTypes} />
         {configs.map((config) => (
@@ -51,7 +53,7 @@ export default async function SettingsPage() {
         ))}
       </>
     ),
-    warehouses: <WarehousesEditor warehouses={warehouses} />,
+    warehouses: isFeatureEnabled(tenant, 'inventory') ? <WarehousesEditor warehouses={warehouses} /> : null,
     team: <TeamEditor members={team.data} loadError={team.error || null} />,
     documents: (
       <>
@@ -61,7 +63,10 @@ export default async function SettingsPage() {
         <FeatureToggles tenant={tenant} />
       </>
     ),
-    code: <PanelCategoriesEditor categories={panelCategories} />,
+    // Hidden when the super admin switched Code to Code off for this business
+    code: isFeatureEnabled(tenant, 'code_to_code')
+      ? <PanelCategoriesEditor categories={panelCategories} />
+      : null,
   }
 
   return (

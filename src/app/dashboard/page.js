@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { getDashboardStats } from '@/app/actions/dashboard'
 import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled, staffLandingPath } from '@/lib/features'
 import DashboardReports, { DashboardReportsSkeleton } from './dashboard-reports'
 import CodeToCodeInsights, { CodeToCodeInsightsSkeleton } from './code-to-code-insights'
 
@@ -15,10 +17,22 @@ const inr = (n) => {
 
 export default async function DashboardPage() {
   // The dashboard surface (sales tiles, charts, KPIs) is owner-only.
-  // Staff/viewer get bounced to the challans list as a useful landing page.
-  const role = await getUserRole()
+  // Staff/viewer get bounced to the challans list as a useful landing page
+  // (or the first section that's on, if the super admin switched challans off).
+  const [role, tenant] = await Promise.all([getUserRole(), getTenant()])
+  const challansOn = isFeatureEnabled(tenant, 'challans')
+  const codeToCodeOn = isFeatureEnabled(tenant, 'code_to_code')
+  const customersOn = isFeatureEnabled(tenant, 'customers')
+  const inventoryOn = isFeatureEnabled(tenant, 'inventory')
   if (role && role !== 'owner') {
-    redirect('/dashboard/challans')
+    const landing = staffLandingPath(tenant)
+    if (landing) redirect(landing)
+    return (
+      <div>
+        <h1 className="text-3xl font-bold text-neutral-900 dark:text-white">Dashboard</h1>
+        <p className="text-neutral-500 mt-2">No sections are enabled for this business yet.</p>
+      </div>
+    )
   }
 
   const stats = await getDashboardStats()
@@ -58,35 +72,36 @@ export default async function DashboardPage() {
 
       {/* Stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-        <StatCard label="Total Sales" value={inr(total_sales_month)} sub={
+        {challansOn && <StatCard label="Total Sales" value={inr(total_sales_month)} sub={
           month_change_pct != null
             ? `${month_change_pct >= 0 ? '+' : ''}${month_change_pct.toFixed(1)}% this month`
             : 'this month'
-        } subClass={month_change_pct != null && month_change_pct >= 0 ? 'text-brand' : 'text-neutral-400'} />
+        } subClass={month_change_pct != null && month_change_pct >= 0 ? 'text-brand' : 'text-neutral-400'} />}
 
-        <StatCard
+        {customersOn && <StatCard
           label="Pending Payments"
           value={is_manager ? inr(pending_payments) : '—'}
           sub={is_manager ? `${pending_invoice_count} ${pending_invoice_count === 1 ? 'customer' : 'customers'}` : 'manager only'}
           subClass="text-neutral-400"
-        />
+        />}
 
-        <StatCard
+        {inventoryOn && <StatCard
           label="Total Inventory"
           value={inventory_total.toLocaleString('en-IN')}
           sub={inventory_breakdown || '—'}
           subClass="text-neutral-500"
-        />
+        />}
 
-        <StatCard
+        {customersOn && <StatCard
           label="Active Customers"
           value={active_customers.toLocaleString('en-IN')}
           sub={`+${new_customers_month} this month`}
           subClass="text-brand"
-        />
+        />}
       </div>
 
-      {/* Sales Overview + Recent Challans */}
+      {/* Sales Overview + Recent Challans — both come from challans */}
+      {challansOn && (
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Sales Overview chart */}
         <div className="lg:col-span-3 rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-5 sm:p-6">
@@ -143,14 +158,17 @@ export default async function DashboardPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Code to Code demand insights — streamed so the tiles above paint first */}
-      <Suspense fallback={<CodeToCodeInsightsSkeleton />}>
-        <CodeToCodeInsights />
-      </Suspense>
+      {codeToCodeOn && (
+        <Suspense fallback={<CodeToCodeInsightsSkeleton />}>
+          <CodeToCodeInsights />
+        </Suspense>
+      )}
 
       {/* Drill-down sales reports — manager-only, streamed via Suspense */}
-      {is_manager && (
+      {is_manager && challansOn && (
         <Suspense fallback={<DashboardReportsSkeleton />}>
           <DashboardReports />
         </Suspense>

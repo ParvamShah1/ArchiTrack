@@ -15,7 +15,7 @@ import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnit
 import DescriptionSuggest from '@/components/description-suggest'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -619,17 +619,19 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
       {/* Add Item Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Add from Inventory
-          </label>
-          <SearchableSelect
-            value=""
-            onChange={(id) => { if (id) addInventoryItem(id) }}
-            placeholder="Search inventory item..."
-            options={inventoryOptions}
-          />
-        </div>
+        {inventoryEnabled && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Add from Inventory
+            </label>
+            <SearchableSelect
+              value=""
+              onChange={(id) => { if (id) addInventoryItem(id) }}
+              placeholder="Search inventory item..."
+              options={inventoryOptions}
+            />
+          </div>
+        )}
 
         {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
           <div className="flex-1">
@@ -665,7 +667,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-12 text-center">
             <Package size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
             <p className="text-neutral-600 dark:text-neutral-400">No items added yet</p>
-            <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-2">Add items from inventory or create custom entries</p>
+            <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-2">{inventoryEnabled ? 'Add items from inventory or create custom entries' : 'Add items with Add Custom Item'}</p>
           </div>
         ) : (
           <>
@@ -811,12 +813,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
               {/* Bottom add controls — keep "Add" reachable right under the
                   last row on mobile so you don't scroll back up after each item */}
-              <SearchableSelect
-                value=""
-                onChange={(id) => { if (id) addInventoryItem(id) }}
-                placeholder="Add from inventory..."
-                options={inventoryOptions}
-              />
+              {inventoryEnabled && (
+                <SearchableSelect
+                  value=""
+                  onChange={(id) => { if (id) addInventoryItem(id) }}
+                  placeholder="Add from inventory..."
+                  options={inventoryOptions}
+                />
+              )}
               <button
                 type="button"
                 onClick={addCustomItem}
@@ -1130,12 +1134,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   <td colSpan="6" className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="flex-1">
-                        <SearchableSelect
-                          value=""
-                          onChange={(id) => { if (id) addInventoryItem(id) }}
-                          placeholder="Add from inventory..."
-                          options={inventoryOptions}
-                        />
+                        {inventoryEnabled && (
+                          <SearchableSelect
+                            value=""
+                            onChange={(id) => { if (id) addInventoryItem(id) }}
+                            placeholder="Add from inventory..."
+                            options={inventoryOptions}
+                          />
+                        )}
                       </div>
                       <button
                         type="button"

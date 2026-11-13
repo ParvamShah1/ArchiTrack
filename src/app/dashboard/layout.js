@@ -54,6 +54,7 @@ export default async function DashboardLayout({ children }) {
           userEmail={user.email}
           userTenants={userTenants}
           currentTenantId={tenant?.id}
+          disabledFeatures={tenant?.disabled_features || []}
         />
 
         <div className="flex-1 min-w-0 flex flex-col">

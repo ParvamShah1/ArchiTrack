@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 
 export async function getPanelCategories() {
@@ -24,6 +25,8 @@ export async function getPanelCategories() {
 }
 
 export async function createPanelCategory(formData) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -59,6 +62,8 @@ export async function createPanelCategory(formData) {
 // Panels referencing this category keep their row — the FK is ON DELETE SET NULL,
 // so they simply fall back to "no category".
 export async function deletePanelCategory(id) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

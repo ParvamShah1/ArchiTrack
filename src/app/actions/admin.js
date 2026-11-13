@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { findAuthUserByEmail, sendInvite, attachMembership } from '@/lib/auth-invites'
+import { FEATURE_KEYS, cannotDisableReason } from '@/lib/features'
 
 /**
  * Check whether the currently-signed-in user is a super admin.
@@ -354,5 +355,36 @@ export async function setTenantActive(tenantId, isActive) {
 
   revalidatePath('/admin/tenants')
   revalidatePath(`/admin/tenants/${tenantId}`)
+  return { success: true }
+}
+
+/**
+ * Switch sections (Quotations, Challans, …) on or off for a tenant. Stored as
+ * the list of switched-off keys in tenants.disabled_features; see
+ * lib/features.js. Nothing is deleted — switching back on restores the section
+ * with all its data. Only the service role can change this column (a DB
+ * trigger ignores changes from logged-in app users).
+ */
+export async function setTenantFeatures(tenantId, disabledFeatures) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+  if (!Array.isArray(disabledFeatures)) return { error: 'Invalid feature list' }
+
+  const clean = [...new Set(disabledFeatures)].filter(k => FEATURE_KEYS.includes(k))
+  for (const k of clean) {
+    const reason = cannotDisableReason(k, clean)
+    if (reason) return { error: reason }
+  }
+
+  const service = createServiceClient()
+  const { error } = await service
+    .from('tenants')
+    .update({ disabled_features: clean })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  revalidatePath('/dashboard', 'layout')
   return { success: true }
 }

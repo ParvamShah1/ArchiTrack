@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
@@ -92,6 +93,8 @@ export async function getCustomer(id) {
 
 // Create customer
 export async function createCustomer(formData) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -177,6 +180,8 @@ async function recordOpeningBalance(supabase, tenantId, customer, type, amount, 
 
 // Update customer
 export async function updateCustomer(id, formData) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()
@@ -207,6 +212,8 @@ export async function updateCustomer(id, formData) {
 
 // Delete customer - Manager only
 export async function deleteCustomer(id) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()

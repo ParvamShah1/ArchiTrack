@@ -11,24 +11,29 @@ import {
 import ThemeToggle from '@/components/theme-toggle'
 import TenantSwitcher from './tenant-switcher'
 import { logout } from '@/app/actions/auth'
+import { isFeatureEnabled } from '@/lib/features'
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, ownerOnly: true },
-  { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
-  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet },
-  { href: '/dashboard/challans', label: 'Challans', icon: FileText },
-  { href: '/dashboard/customers', label: 'Customers', icon: Users },
-  { href: '/dashboard/sites', label: 'Sites', icon: Building2 },
-  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet },
-  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag },
-  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
+  { href: '/dashboard/inventory', label: 'Inventory', icon: Package, feature: 'inventory' },
+  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet, feature: 'quotations' },
+  { href: '/dashboard/challans', label: 'Challans', icon: FileText, feature: 'challans' },
+  { href: '/dashboard/customers', label: 'Customers', icon: Users, feature: 'customers' },
+  { href: '/dashboard/sites', label: 'Sites', icon: Building2, feature: 'sites' },
+  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet, feature: 'creditors' },
+  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases' },
+  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId }) {
-  const visibleLinks = LINKS.filter(l => !l.ownerOnly || role === 'owner')
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, disabledFeatures = [] }) {
+  // Hide owner-only links from staff, and sections the super admin switched off
+  const visibleLinks = LINKS.filter(l =>
+    (!l.ownerOnly || role === 'owner') &&
+    (!l.feature || isFeatureEnabled({ disabled_features: disabledFeatures }, l.feature))
+  )
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)

@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
@@ -79,6 +80,8 @@ export async function getSite(id) {
 
 // Create new site
 export async function createSite(customerId, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -109,6 +112,8 @@ export async function createSite(customerId, formData) {
 
 // Update site
 export async function updateSite(id, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()
@@ -192,6 +197,8 @@ export async function getRecentSiteCustomers(limit = 15) {
 
 // Delete site
 export async function deleteSite(id) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()

@@ -3,6 +3,7 @@ import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -59,6 +60,7 @@ export default async function EditChallanPage({ params }) {
       <EditChallanForm
         letterheads={letterheads}
         saveWalkinCustomers={tenant?.save_walkin_customers === true}
+        inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
         challan={challan}
         inventory={availableInventory}
         customers={customers}

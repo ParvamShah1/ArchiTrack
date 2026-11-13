@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
@@ -146,6 +147,8 @@ export async function getNextChallanNumber() {
 
 // Create challan
 export async function createChallan(formData) {
+  const featureOff = await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -409,6 +412,8 @@ export async function createChallan(formData) {
 
 // Update challan
 export async function updateChallan(challanId, formData) {
+  const featureOff = await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -687,6 +692,8 @@ export async function updateChallan(challanId, formData) {
 
 // Delete challan (does NOT restore inventory) - Manager only
 export async function deleteChallan(id) {
+  const featureOff = await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -736,6 +743,8 @@ export async function deleteChallan(id) {
 
 // Mark whether the signed copy of a challan has been received (per-tenant opt-in feature)
 export async function setSignedCopyReceived(id, received) {
+  const featureOff = await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

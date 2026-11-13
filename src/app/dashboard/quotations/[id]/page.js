@@ -1,5 +1,6 @@
 import { getQuotation } from '@/app/actions/quotations'
 import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import Link from 'next/link'
 import { ArrowLeft, Edit } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -15,6 +16,9 @@ export default async function QuotationViewPage({ params }) {
   ])
 
   if (!quotation) notFound()
+
+  // Converting needs the Challans section, which the super admin can switch off
+  const challansOn = isFeatureEnabled(tenant, 'challans')
 
   return (
     <div>
@@ -35,7 +39,7 @@ export default async function QuotationViewPage({ params }) {
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">
               {quotation.customer_name} • {new Date(quotation.date).toLocaleDateString('en-IN')}
             </p>
-            {quotation.converted_to_challan_id && (
+            {challansOn && quotation.converted_to_challan_id && (
               <Link
                 href={`/dashboard/challans/${quotation.converted_to_challan_id}`}
                 className="inline-block mt-2 text-sm text-green-700 dark:text-green-300 hover:underline"
@@ -46,10 +50,12 @@ export default async function QuotationViewPage({ params }) {
           </div>
 
           <div className="flex gap-2 items-center">
-            <ConvertQuotationButton
-              quotationId={id}
-              alreadyConverted={!!quotation.converted_to_challan_id}
-            />
+            {challansOn && (
+              <ConvertQuotationButton
+                quotationId={id}
+                alreadyConverted={!!quotation.converted_to_challan_id}
+              />
+            )}
             <Link
               href={`/dashboard/quotations/${id}/edit`}
               className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"

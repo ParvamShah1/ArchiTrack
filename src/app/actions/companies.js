@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
@@ -60,6 +61,8 @@ export async function getCompany(id) {
 
 // Create company
 export async function createCompany(formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -91,6 +94,8 @@ export async function createCompany(formData) {
 
 // Update company
 export async function updateCompany(id, formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -113,6 +118,8 @@ export async function updateCompany(id, formData) {
 
 // Delete company
 export async function deleteCompany(id) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 

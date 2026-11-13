@@ -42,13 +42,13 @@ function buildSiteProductOptions(siteProducts) {
   )
 }
 
-export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [] }) {
+export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [letterheadId, setLetterheadId] = useState(quotation.letterhead_id || '')
 
-  const [isWalkin, setIsWalkin] = useState(!!quotation.is_walkin)
+  const [isWalkin, setIsWalkin] = useState(!customersEnabled || !!quotation.is_walkin)
 
   const [selectedCustomerId, setSelectedCustomerId] = useState(quotation.customer_id || '')
   const [customerName, setCustomerName] = useState(quotation.customer_name || '')
@@ -368,28 +368,32 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
 
   return (
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
-        <button
-          type="button"
-          onClick={() => setIsWalkin(false)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <Users size={16} />
-          Existing Customer
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsWalkin(true)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <UserX size={16} />
-          Walk-in
-        </button>
-      </div>
+      {/* Customer / walk-in switch — hidden when the Customers section is off,
+          where every quotation is a walk-in */}
+      {customersEnabled && (
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={() => setIsWalkin(false)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <Users size={16} />
+            Existing Customer
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsWalkin(true)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <UserX size={16} />
+            Walk-in
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div>
@@ -542,15 +546,17 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       </label>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
-          <SearchableSelect
-            value=""
-            onChange={(id) => { if (id) addInventoryItem(id) }}
-            placeholder="Search inventory item..."
-            options={inventoryOptions}
-          />
-        </div>
+        {inventoryEnabled && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
+            <SearchableSelect
+              value=""
+              onChange={(id) => { if (id) addInventoryItem(id) }}
+              placeholder="Search inventory item..."
+              options={inventoryOptions}
+            />
+          </div>
+        )}
         {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
           <div className="flex-1">
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Site Details</label>
@@ -701,12 +707,14 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
 
               {/* Bottom add controls — keep "Add" reachable right under the
                   last row on mobile so you don't scroll back up after each item */}
-              <SearchableSelect
-                value=""
-                onChange={(id) => { if (id) addInventoryItem(id) }}
-                placeholder="Add from inventory..."
-                options={inventoryOptions}
-              />
+              {inventoryEnabled && (
+                <SearchableSelect
+                  value=""
+                  onChange={(id) => { if (id) addInventoryItem(id) }}
+                  placeholder="Add from inventory..."
+                  options={inventoryOptions}
+                />
+              )}
               <button
                 type="button"
                 onClick={addCustomItem}
@@ -842,12 +850,14 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     <td colSpan="6" className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="flex-1">
-                          <SearchableSelect
-                            value=""
-                            onChange={(id) => { if (id) addInventoryItem(id) }}
-                            placeholder="Add from inventory..."
-                            options={inventoryOptions}
-                          />
+                          {inventoryEnabled && (
+                            <SearchableSelect
+                              value=""
+                              onChange={(id) => { if (id) addInventoryItem(id) }}
+                              placeholder="Add from inventory..."
+                              options={inventoryOptions}
+                            />
+                          )}
                         </div>
                         <button
                           type="button"

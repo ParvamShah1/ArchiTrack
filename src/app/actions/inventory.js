@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -82,6 +83,8 @@ export async function getInventoryItem(id) {
 
 // Create or update inventory item (upsert to prevent duplicates)
 export async function createInventoryItem(formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -153,6 +156,8 @@ export async function createInventoryItem(formData) {
 
 // Update inventory item
 export async function updateInventoryItem(id, formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -184,6 +189,8 @@ export async function updateInventoryItem(id, formData) {
 
 // Delete inventory item
 export async function deleteInventoryItem(id) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -205,6 +212,8 @@ export async function deleteInventoryItem(id) {
 
 // Quick stock update (add or remove quantity)
 export async function updateStock(id, quantityChange) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 

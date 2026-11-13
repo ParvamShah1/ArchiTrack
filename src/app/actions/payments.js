@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -16,6 +17,8 @@ async function verifyManagerRole() {
 // Record a payment for a customer. `reference` links the payment to a
 // specific challan or site; both empty = on account (unchanged behavior).
 export async function recordPayment(customerId, amount, paymentDate, paymentMethod, notes = null, reference = {}) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   await verifyManagerRole()
 
   const supabase = await createClient()
@@ -178,6 +181,8 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
 
 // Delete a payment
 export async function deletePayment(paymentId) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   await verifyManagerRole()
 
   const supabase = await createClient()
