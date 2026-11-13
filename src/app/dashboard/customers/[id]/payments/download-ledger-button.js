@@ -1,13 +1,19 @@
 'use client'
 
-import { useState } from 'react'
-import { Download } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Download, Share2 } from 'lucide-react'
 
 export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(null) // 'download' | 'share' | null
+  // File sharing (WhatsApp etc. via the OS share sheet) exists only on some
+  // devices — mostly phones. Detected after mount so SSR and hydration match.
+  const [canShareFiles, setCanShareFiles] = useState(false)
+  useEffect(() => {
+    setCanShareFiles(typeof navigator !== 'undefined' && !!navigator.canShare)
+  }, [])
 
-  const handleDownload = async () => {
-    setLoading(true)
+  const generateLedger = async (mode) => {
+    setLoading(mode)
     try {
       const { jsPDF } = await import('jspdf')
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
@@ -238,23 +244,53 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.setTextColor(0)
 
       const fileSuffix = siteLabel ? `_${siteLabel.replace(/[^\w]+/g, '_').slice(0, 40)}` : ''
-      pdf.save(`Ledger_${customer.name.replace(/\s+/g, '_')}${fileSuffix}.pdf`)
+      const filename = `Ledger_${customer.name.replace(/\s+/g, '_')}${fileSuffix}.pdf`
+
+      if (mode === 'share') {
+        const file = new File([pdf.output('blob')], filename, { type: 'application/pdf' })
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: filename,
+              text: `${siteLabel ? 'Site ledger' : 'Ledger'} for ${customer.name}`,
+            })
+          } catch (err) {
+            // Closing the share sheet is not an error; anything else falls back to a download
+            if (err?.name !== 'AbortError') pdf.save(filename)
+          }
+          return
+        }
+      }
+      pdf.save(filename)
     } catch (err) {
       console.error('PDF generation failed:', err)
       alert('Failed to generate PDF. Please try again.')
     } finally {
-      setLoading(false)
+      setLoading(null)
     }
   }
 
   return (
-    <button
-      onClick={handleDownload}
-      disabled={loading}
-      className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
-    >
-      <Download size={18} />
-      {loading ? 'Generating...' : site ? 'Download Site Ledger PDF' : 'Download Ledger PDF'}
-    </button>
+    <>
+      <button
+        onClick={() => generateLedger('download')}
+        disabled={!!loading}
+        className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
+      >
+        <Download size={18} />
+        {loading === 'download' ? 'Generating...' : site ? 'Download Site Ledger PDF' : 'Download Ledger PDF'}
+      </button>
+      {canShareFiles && (
+        <button
+          onClick={() => generateLedger('share')}
+          disabled={!!loading}
+          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl disabled:opacity-50 font-medium text-sm transition-colors"
+        >
+          <Share2 size={18} />
+          {loading === 'share' ? 'Sharing...' : 'Share'}
+        </button>
+      )}
+    </>
   )
 }
