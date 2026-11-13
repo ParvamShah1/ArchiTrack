@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { updateSignedChallanTracking } from '@/app/actions/tenant'
-import { FileCheck } from 'lucide-react'
+import { updateSignedChallanTracking, updateWalkinCustomerSaving } from '@/app/actions/tenant'
+import { FileCheck, UserPlus } from 'lucide-react'
 import SettingsRow from './settings-row'
 
 function Toggle({ checked, onChange, disabled }) {
@@ -31,15 +31,22 @@ export default function FeatureToggles({ tenant }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [trackSigned, setTrackSigned] = useState(tenant?.track_signed_challans === true)
+  const [saveWalkins, setSaveWalkins] = useState(tenant?.save_walkin_customers === true)
 
-  const dirty = trackSigned !== (tenant?.track_signed_challans === true)
+  const trackSignedDirty = trackSigned !== (tenant?.track_signed_challans === true)
+  const saveWalkinsDirty = saveWalkins !== (tenant?.save_walkin_customers === true)
+  const dirty = trackSignedDirty || saveWalkinsDirty
 
   async function handleSave() {
     setSaving(true)
-    const result = await updateSignedChallanTracking(trackSigned)
+    const results = await Promise.all([
+      trackSignedDirty ? updateSignedChallanTracking(trackSigned) : null,
+      saveWalkinsDirty ? updateWalkinCustomerSaving(saveWalkins) : null,
+    ])
     setSaving(false)
-    if (result.error) {
-      alert('Error: ' + result.error)
+    const failed = results.find(r => r?.error)
+    if (failed) {
+      alert('Error: ' + failed.error)
     } else {
       router.refresh()
     }
@@ -62,6 +69,19 @@ export default function FeatureToggles({ tenant }) {
           </div>
         </div>
         <Toggle checked={trackSigned} onChange={setTrackSigned} disabled={saving} />
+      </div>
+
+      <div className="flex items-center gap-4 py-4 border-t border-neutral-200 dark:border-neutral-800">
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-neutral-100 dark:bg-white/5 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
+          <UserPlus size={18} />
+        </div>
+        <div className="flex-1">
+          <div className="font-medium text-neutral-900 dark:text-neutral-100">Save walk-in customers</div>
+          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            Each walk-in receipt is saved under Customers, so repeat buyers show up as suggestions next time. Walk-ins are recorded as paid at the counter, so their balance stays at zero.
+          </div>
+        </div>
+        <Toggle checked={saveWalkins} onChange={setSaveWalkins} disabled={saving} />
       </div>
 
       {dirty && (

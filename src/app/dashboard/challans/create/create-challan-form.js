@@ -13,8 +13,9 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
 import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
+import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [] }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -27,6 +28,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
   // Form fields
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  // Walk-in receipts: saved customer picked from the suggestions (if any)
+  const [walkinCustomerId, setWalkinCustomerId] = useState('')
   const [customerName, setCustomerName] = useState('')
 
   const [sites, setSites] = useState([])
@@ -342,7 +345,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
     const formData = new FormData()
     formData.append('customer_name', customerName)
-    formData.append('customer_id', isWalkin ? '' : selectedCustomerId)
+    formData.append('customer_id', isWalkin ? walkinCustomerId : selectedCustomerId)
     formData.append('site_id', isWalkin ? '' : selectedSiteId)
     formData.append('site_address', siteAddress)
     formData.append('site_address_in_hindi', siteAddressInHindi ? 'true' : 'false')
@@ -397,6 +400,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           type="button"
           onClick={() => {
             setIsWalkin(false)
+            setWalkinCustomerId('')
             setCustomerName('')
             setPhone('')
             setSelectedCustomerId('')
@@ -413,6 +417,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           type="button"
           onClick={() => {
             setIsWalkin(true)
+            setWalkinCustomerId('')
             setSelectedCustomerId('')
             setCustomerName('')
             setPhone('')
@@ -470,36 +475,24 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         )}
 
         {isWalkin ? (
-          <>
-            {/* Walk-in: Customer Name (text input) */}
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                Customer Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                required
-                placeholder="Enter customer name"
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            {/* Walk-in: Phone (editable) */}
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                Phone Number
-              </label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Enter phone number"
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </>
+          <WalkinCustomerFields
+            enabled={saveWalkinCustomers}
+            customers={customers || []}
+            customerName={customerName}
+            onNameChange={setCustomerName}
+            phone={phone}
+            onPhoneChange={setPhone}
+            selectedCustomerId={walkinCustomerId}
+            onSelectCustomer={(c) => {
+              setWalkinCustomerId(c?.id || '')
+              if (c) {
+                setCustomerName(c.name || '')
+                setPhone(c.phone || '')
+                const addr = customerAddress(c)
+                if (addr) setSiteAddress(addr)
+              }
+            }}
+          />
         ) : (
           <>
             {/* Existing: Customer Selection */}

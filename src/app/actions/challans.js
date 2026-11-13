@@ -6,6 +6,7 @@ import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { transliterateToHindi } from '@/lib/transliterate'
+import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -206,8 +207,21 @@ export async function createChallan(formData) {
     const advancePaymentMethod = (formData.get('advance_payment_method') || '').trim() || null
     if (advancePaid < 0) return { error: 'Advance cannot be negative' }
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
-    const customerId = formData.get('customer_id') || null
+    let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+
+    // Walk-ins carry no customer unless the tenant saves walk-in customers —
+    // then link the picked suggestion, a phone match, or a new customer.
+    if (isWalkin) {
+      customerId = (await isWalkinSavingEnabled(supabase, tenantId))
+        ? await resolveWalkinCustomer(supabase, tenantId, {
+            selectedId: customerId,
+            name: formData.get('customer_name'),
+            phone: formData.get('phone'),
+            address: formData.get('site_address'),
+          })
+        : null
+    }
 
     // Optional: show the site address transliterated to Hindi on the printed challan.
     const siteAddress = formData.get('site_address')
@@ -298,6 +312,22 @@ export async function createChallan(formData) {
       await supabase
         .from('challans')
         .update({ linked_payment_id: payment.id })
+        .eq('id', challan.id)
+        .eq('tenant_id', tenantId)
+    }
+
+    // Linked walk-in: paid in full at the counter, so record the matching
+    // payment — the receipt then nets to zero on the customer's balance.
+    if (isWalkin && customerId && totalAmount > 0) {
+      const paymentId = await recordWalkinPayment(supabase, tenantId, {
+        customerId,
+        amount: totalAmount,
+        date: formData.get('date'),
+        receiptNumber: challanNumber,
+      })
+      await supabase
+        .from('challans')
+        .update({ linked_payment_id: paymentId })
         .eq('id', challan.id)
         .eq('tenant_id', tenantId)
     }
@@ -466,8 +496,23 @@ export async function updateChallan(challanId, formData) {
     const advancePaymentMethod = (formData.get('advance_payment_method') || '').trim() || null
     if (advancePaid < 0) return { error: 'Advance cannot be negative' }
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
-    const customerId = formData.get('customer_id') || null
+    let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+
+    // Walk-in: with the feature on, link the picked/matched/new customer. With
+    // it off, keep whatever link the receipt already had (don't orphan history).
+    if (isWalkin) {
+      if (await isWalkinSavingEnabled(supabase, tenantId)) {
+        customerId = await resolveWalkinCustomer(supabase, tenantId, {
+          selectedId: customerId,
+          name: formData.get('customer_name'),
+          phone: formData.get('phone'),
+          address: formData.get('site_address'),
+        })
+      } else {
+        customerId = existingChallan.is_walkin ? existingChallan.customer_id : null
+      }
+    }
 
     // Wipe any previously-linked payment row — we'll recreate it if still applicable
     if (existingChallan.linked_payment_id) {
@@ -494,6 +539,15 @@ export async function updateChallan(challanId, formData) {
         .single()
       if (payErr) return { error: 'Failed to record payment: ' + payErr.message }
       newLinkedPaymentId = payment.id
+    }
+
+    if (isWalkin && customerId && totalAmount > 0) {
+      newLinkedPaymentId = await recordWalkinPayment(supabase, tenantId, {
+        customerId,
+        amount: totalAmount,
+        date: formData.get('date'),
+        receiptNumber: formData.get('challan_number')?.trim() || existingChallan.challan_number,
+      })
     }
 
     // Optional: show the site address transliterated to Hindi on the printed challan.

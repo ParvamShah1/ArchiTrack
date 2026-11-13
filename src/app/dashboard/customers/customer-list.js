@@ -21,7 +21,9 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
               <div key={customer.id} className="p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{customer.name}</p>
+                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{customer.name}{customer.is_walkin && (
+                      <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
+                    )}</p>
                     <p className="text-sm text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>
                     {customer.email && (
                       <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{customer.email}</p>
@@ -106,7 +108,9 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                 customers.map((customer) => (
                   <tr key={customer.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="font-medium text-neutral-900 dark:text-neutral-100">{customer.name}</p>
+                      <p className="font-medium text-neutral-900 dark:text-neutral-100">{customer.name}{customer.is_walkin && (
+                      <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
+                    )}</p>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <p className="text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>
