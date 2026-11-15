@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -69,6 +70,8 @@ export async function getCreditor(id) {
 }
 
 export async function createCreditor(formData) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -91,6 +94,8 @@ export async function createCreditor(formData) {
 }
 
 export async function updateCreditor(id, formData) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -119,6 +124,8 @@ export async function updateCreditor(id, formData) {
 }
 
 export async function deleteCreditor(id) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -158,6 +165,8 @@ export async function getCreditorProducts(creditorId) {
 }
 
 export async function createCreditorProduct(creditorId, formData) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -177,6 +186,8 @@ export async function createCreditorProduct(creditorId, formData) {
 }
 
 export async function updateCreditorProduct(id, formData) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -202,6 +213,8 @@ export async function updateCreditorProduct(id, formData) {
 }
 
 export async function deleteCreditorProduct(id) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

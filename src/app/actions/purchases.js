@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -54,6 +55,8 @@ export async function getPurchase(id) {
 }
 
 export async function createPurchase(formData) {
+  const featureOff = await featureOffError('purchases')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -141,6 +144,8 @@ export async function createPurchase(formData) {
 }
 
 export async function updatePurchase(id, formData) {
+  const featureOff = await featureOffError('purchases')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -236,6 +241,8 @@ export async function updatePurchase(id, formData) {
 }
 
 export async function deletePurchase(id) {
+  const featureOff = await featureOffError('purchases')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

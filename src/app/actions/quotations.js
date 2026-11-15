@@ -4,9 +4,11 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { normalizeRateUnit, parseArea, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
+import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 
 const PAGE_SIZE = 50
 
@@ -153,6 +155,8 @@ export async function getNextQuotationNumber() {
 }
 
 export async function createQuotation(formData) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -263,6 +267,8 @@ export async function createQuotation(formData) {
 }
 
 export async function updateQuotation(quotationId, formData) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -379,6 +385,8 @@ export async function updateQuotation(quotationId, formData) {
 }
 
 export async function deleteQuotation(id) {
+  const featureOff = await featureOffError('quotations')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -402,6 +410,8 @@ export async function deleteQuotation(id) {
 // post-discount effective rate so the challan's qty * rate math stays consistent.
 // Inventory deduction happens here, since this is the point items become "delivered".
 export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
+  const featureOff = await featureOffError('quotations') || await featureOffError('challans')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -427,13 +437,29 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     inventory_id: it.inventory_id || null,
   }))
 
+  // Walk-in receipt: no customer, unless the tenant saves walk-in customers —
+  // then link the quotation's own customer, a phone match, or a new one.
+  let walkinCustomerId = null
+  if (isWalkin && await isWalkinSavingEnabled(supabase, tenantId)) {
+    try {
+      walkinCustomerId = await resolveWalkinCustomer(supabase, tenantId, {
+        selectedId: quotation.customer_id || null,
+        name: quotation.customer_name,
+        phone: quotation.phone,
+        address: quotation.site_address,
+      })
+    } catch (err) {
+      return { error: err.message }
+    }
+  }
+
   const { data: challan, error: cErr } = await supabase
     .from('challans')
     .insert([{
       tenant_id: tenantId,
       challan_number: challanNumber,
       customer_name: quotation.customer_name,
-      customer_id: isWalkin ? null : (quotation.customer_id || null),
+      customer_id: isWalkin ? walkinCustomerId : (quotation.customer_id || null),
       site_id: isWalkin ? null : (quotation.site_id || null),
       site_address: quotation.site_address || null,
       phone: quotation.phone || null,
@@ -489,6 +515,25 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
         return supabase.from('inventory').update({ quantity: newQty }).eq('id', id)
       })
     )
+  }
+
+  // Linked walk-in: record the paid-at-counter payment (see lib/walkin-customers)
+  if (isWalkin && walkinCustomerId && Number(quotation.total_amount) > 0) {
+    try {
+      const paymentId = await recordWalkinPayment(supabase, tenantId, {
+        customerId: walkinCustomerId,
+        amount: Number(quotation.total_amount),
+        date: challan.date,
+        receiptNumber: challanNumber,
+      })
+      await supabase
+        .from('challans')
+        .update({ linked_payment_id: paymentId })
+        .eq('id', challan.id)
+        .eq('tenant_id', tenantId)
+    } catch (err) {
+      return { error: err.message }
+    }
   }
 
   // Mark quotation as converted

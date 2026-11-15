@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { randomUUID } from 'crypto'
@@ -67,6 +68,8 @@ export async function getLaminatesBySite(siteId) {
 
 // Create laminate entry
 export async function createLaminate(siteId, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -108,6 +111,8 @@ export async function createLaminate(siteId, formData) {
 
 // Update laminate entry
 export async function updateLaminate(id, siteId, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()
@@ -178,6 +183,8 @@ export async function updateLaminate(id, siteId, formData) {
 
 // Delete laminate entry
 export async function deleteLaminate(id, siteId) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
   const role = await getUserRole()

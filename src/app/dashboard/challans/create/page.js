@@ -2,17 +2,20 @@ import { getNextChallanNumber } from '@/app/actions/challans'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import CreateChallanForm from './create-challan-form'
 import { Suspense } from 'react'
 
 export default async function CreateChallanPage() {
-  const [nextChallanNumber, inventory, customers, letterheads] = await Promise.all([
+  const [nextChallanNumber, inventory, customers, letterheads, tenant] = await Promise.all([
     getNextChallanNumber(),
     getInventory(),
     getCustomers(),
-    getLetterheads()
+    getLetterheads(),
+    getTenant(),
   ])
 
   // Filter only items with stock > 0
@@ -39,6 +42,8 @@ export default async function CreateChallanPage() {
           inventory={availableInventory}
           customers={customers}
           letterheads={letterheads}
+          saveWalkinCustomers={tenant?.save_walkin_customers === true}
+          inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
         />
       </Suspense>
     </div>

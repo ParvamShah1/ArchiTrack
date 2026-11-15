@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { Download, Share2, FileText, X, ChevronDown, ChevronUp, Search } from 'lucide-react'
 import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
@@ -54,6 +54,18 @@ export default function ShareSitePdfButton({ site, tenant }) {
   const [deselected, setDeselected] = useState(() => new Set())
   const [productsOpen, setProductsOpen] = useState(false)
   const [search, setSearch] = useState('')
+
+  // The Products section sits at the bottom of a scrolling modal, so expanding
+  // it used to render the list below the fold. Bring the whole section into
+  // view (only as far as needed) once it has rendered.
+  const productsRef = useRef(null)
+  useEffect(() => {
+    if (!productsOpen) return
+    const frame = requestAnimationFrame(() => {
+      productsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [productsOpen])
 
   const allEntries = useMemo(() => site.laminate_entries || [], [site.laminate_entries])
   const chosenEntries = useMemo(() => allEntries.filter(l => !deselected.has(l.id)), [allEntries, deselected])
@@ -364,7 +376,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
             </div>
 
             {allEntries.length > 0 && (
-              <div className={`border rounded-xl mb-6 ${noneChosen ? 'border-red-300 dark:border-red-500/50' : 'border-neutral-200 dark:border-neutral-800'}`}>
+              <div ref={productsRef} className={`border rounded-xl mb-6 scroll-mb-4 ${noneChosen ? 'border-red-300 dark:border-red-500/50' : 'border-neutral-200 dark:border-neutral-800'}`}>
                 <button
                   type="button"
                   onClick={() => setProductsOpen(v => !v)}

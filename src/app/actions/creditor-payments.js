@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 
@@ -13,6 +14,8 @@ async function verifyManagerRole() {
 }
 
 export async function recordCreditorPayment(creditorId, amount, paymentDate, paymentMethod, notes = null) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   await verifyManagerRole()
 
   const supabase = await createClient()
@@ -108,6 +111,8 @@ export async function getCreditorPayments(creditorId, filters = {}) {
 }
 
 export async function deleteCreditorPayment(paymentId) {
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
   await verifyManagerRole()
 
   const supabase = await createClient()

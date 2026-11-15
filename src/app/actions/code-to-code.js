@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 
 const REVALIDATE_PATH = '/dashboard/code-to-code'
@@ -63,6 +64,8 @@ export async function getPanelsPage({ page = 1, search = '', pageSize = PANELS_P
 }
 
 export async function createPanel(formData) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -95,6 +98,8 @@ export async function createPanel(formData) {
 }
 
 export async function updatePanel(id, formData) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -130,6 +135,8 @@ export async function updatePanel(id, formData) {
 }
 
 export async function deletePanel(id) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -168,6 +175,8 @@ export async function getCodeOrders() {
 }
 
 export async function createCodeOrder({ creditorId, creditorName, items }) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -191,6 +200,8 @@ export async function createCodeOrder({ creditorId, creditorName, items }) {
 }
 
 export async function deleteCodeOrder(id) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -367,6 +378,8 @@ function parseImportPrice(value) {
 }
 
 export async function importPanels(rows, { dryRun = false } = {}) {
+  const featureOff = await featureOffError('code_to_code')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

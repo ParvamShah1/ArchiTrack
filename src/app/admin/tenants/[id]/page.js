@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { getTenantAdmin } from '@/app/actions/admin'
 import MembersManager from './members-manager'
 import ActivationToggle from './activation-toggle'
+import FeaturesManager from './features-manager'
 
 export default async function AdminTenantDetailPage({ params }) {
   const { id } = await params
@@ -47,6 +48,11 @@ export default async function AdminTenantDetailPage({ params }) {
         tenantId={tenant.id}
         tenantName={tenant.name}
         initialActive={tenant.is_active !== false}
+      />
+
+      <FeaturesManager
+        tenantId={tenant.id}
+        initialDisabled={tenant.disabled_features || []}
       />
 
       <MembersManager tenantId={tenant.id} initialMembers={members} />
