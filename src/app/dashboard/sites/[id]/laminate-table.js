@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import EditLaminateModal from './edit-laminate-modal'
 import { PhotoViewer, laminatePhotoPaths } from './laminate-photo'
+import { formatLaminateRate } from '@/lib/laminate-rate'
 
 export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   const router = useRouter()
@@ -128,7 +129,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                         <div className="flex items-center justify-between gap-3">
                           <p className="text-xs text-neutral-500 dark:text-neutral-400">
                             {formatDate(laminate.date)}
-                            {laminate.rate != null && <span> · Rate ₹{Number(laminate.rate).toLocaleString('en-IN')}</span>}
+                            {formatLaminateRate(laminate) && <span> · Rate {formatLaminateRate(laminate)}</span>}
                           </p>
                           {laminatePhotoPaths(laminate).length > 0 && (
                             <button
@@ -176,7 +177,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             </td>
                             <td className="px-4 py-3 text-right">
                               <p className="text-sm text-neutral-600 dark:text-neutral-400 tabular-nums">
-                                {laminate.rate != null ? `₹${Number(laminate.rate).toLocaleString('en-IN')}` : '—'}
+                                {formatLaminateRate(laminate) || '—'}
                               </p>
                             </td>
                             <td className="px-4 py-3">

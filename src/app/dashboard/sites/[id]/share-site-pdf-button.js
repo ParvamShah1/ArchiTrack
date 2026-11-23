@@ -5,12 +5,13 @@ import { Download, Share2, FileText, X, ChevronDown, ChevronUp, Search } from 'l
 import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
 import { laminatePhotoUrl, laminatePhotoPaths } from './laminate-photo'
+import { formatLaminateRate } from '@/lib/laminate-rate'
 
 const COLUMNS = [
   { key: 'room', label: 'Room', weight: 1 },
   { key: 'model_name', label: 'Model', weight: 1.3 },
   { key: 'description', label: 'Description', weight: 1.8 },
-  { key: 'rate', label: 'Rate', weight: 0.8 },
+  { key: 'rate', label: 'Rate', weight: 1 },
   { key: 'date', label: 'Date', weight: 0.9 },
   { key: 'notes', label: 'Notes', weight: 1.6 },
 ]
@@ -106,7 +107,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
   function cellValue(laminate, key) {
     if (key === 'date') return laminate.date ? formatDate(laminate.date) : '—'
     // "Rs" instead of ₹ — jsPDF's built-in fonts have no rupee glyph
-    if (key === 'rate') return laminate.rate != null ? `Rs ${Number(laminate.rate).toLocaleString('en-IN')}` : '—'
+    if (key === 'rate') return formatLaminateRate(laminate, 'Rs ') || '—'
     return laminate[key] ? String(laminate[key]) : '—'
   }
 

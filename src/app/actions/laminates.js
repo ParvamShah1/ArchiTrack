@@ -7,6 +7,14 @@ import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { randomUUID } from 'crypto'
+import { parseRateNumber } from '@/lib/laminate-rate'
+
+// Rate is typed freely ("120/sqft"): keep the text as typed, plus its number
+// part in the numeric `rate` column for older app builds.
+function rateFields(formData) {
+  const text = String(formData.get('rate') ?? '').trim().slice(0, 60)
+  return { rate: parseRateNumber(text), rate_text: text || null }
+}
 
 const PHOTO_BUCKET = 'laminate-photos'
 
@@ -90,7 +98,7 @@ export async function createLaminate(siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
-    rate: parseFloat(formData.get('rate')) || null,
+    ...rateFields(formData),
     photo_paths: photoPaths.length > 0 ? photoPaths : null,
     photo_path: photoPaths[0] || null,
   }
@@ -136,7 +144,7 @@ export async function updateLaminate(id, siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
-    rate: parseFloat(formData.get('rate')) || null,
+    ...rateFields(formData),
   }
 
   // keep_photo_paths: existing photos the user kept (JSON array). Absent →

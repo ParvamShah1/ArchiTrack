@@ -1,0 +1,34 @@
+// Site laminate rate: typed freely ("120/sqft", "1250 per sheet", "as discussed").
+// rate_text = exactly what was typed (shown and printed); rate = its number
+// part, kept so older app builds and any numeric use still work.
+
+/** Number part of a typed rate: "₹1,250/sheet" → 1250, "as discussed" → null. */
+export function parseRateNumber(text) {
+  const m = String(text ?? '').replace(/,/g, '').match(/\d+(?:\.\d+)?/)
+  return m ? parseFloat(m[0]) : null
+}
+
+/**
+ * The rate exactly as typed, or '' if none. Falls back to the number when the
+ * typed text no longer matches it (an older app build changed only the number).
+ */
+export function rateInputValue(laminate) {
+  const text = laminate?.rate_text?.trim()
+  const num = laminate?.rate == null ? null : Number(laminate.rate)
+  if (text && parseRateNumber(text) === num) return text
+  return num == null ? '' : String(num)
+}
+
+/**
+ * Rate for display/PDF, or null if none. Starts with a digit → currency
+ * prefixed ("120/sqft" → "₹120/sqft"); otherwise shown as typed.
+ * `currency` is 'Rs ' for the PDF (its font has no ₹).
+ */
+export function formatLaminateRate(laminate, currency = '₹') {
+  let value = rateInputValue(laminate)
+  if (!value) return null
+  // The PDF font has no ₹ glyph — print a typed ₹ as "Rs"
+  if (currency !== '₹') value = value.replace(/₹\s*/g, currency)
+  if (/^\d+(\.\d+)?$/.test(value)) return `${currency}${Number(value).toLocaleString('en-IN')}`
+  return /^\d/.test(value) ? `${currency}${value}` : value
+}
