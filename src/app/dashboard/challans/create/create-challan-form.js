@@ -13,9 +13,11 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
 import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
+import SalespersonPicker from '@/components/salesperson-picker'
+import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -42,6 +44,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [phone, setPhone] = useState('')
   const [additionalPhone, setAdditionalPhone] = useState('')
   const [salesperson, setSalesperson] = useState('')
+  // Picked salesperson(s) when the Salespersons feature is on; `salesperson`
+  // then only holds an old typed name that isn't matched yet.
+  const [salespersonIds, setSalespersonIds] = useState(salespersonsEnabled ? [] : [])
 
   const [date, setDate] = useState(todayLocal)
   const [items, setItems] = useState([])
@@ -49,6 +54,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [focusItemId, setFocusItemId] = useState(null)
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
+  // GST type: 'split' = CGST + SGST, 'igst' = IGST (inter-state). The switch
+  // shows when the business enabled IGST, or this bill already uses it.
+  const [taxMode, setTaxMode] = useState('split')
+  const [igstPercentage, setIgstPercentage] = useState(0)
 
   const [transportCharges, setTransportCharges] = useState(0)
   const [labourCharges, setLabourCharges] = useState(0)
@@ -93,6 +102,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
+    setSalespersonIds([])
     setSiteProducts([])
     getRateHistory(customerId || null).then(setRateHistory)
 
@@ -120,7 +130,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       const site = sites.find(s => s.id === siteId)
       if (site) {
           setSiteAddress(`${site.flat_number}, ${site.address}`)
-          setSalesperson(site.salesperson || '')
+          setSalesperson(salespersonsEnabled && site.salesperson_ids?.length ? '' : (site.salesperson || ''))
+          setSalespersonIds(site.salesperson_ids || [])
 
           // Fetch the site's laminate entries so they can be added as items
           const laminates = await getLaminatesBySite(siteId)
@@ -128,6 +139,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       } else {
           setSiteAddress('')
           setSalesperson('')
+          setSalespersonIds([])
       }
   }
 
@@ -313,12 +325,25 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   // The print-side "Disc. Rate" column only applies when a line has a discount
   const hasItemDiscount = items.some(it => parseFloat(it.discount_value) > 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
-  const cgstAmount = (taxBase * cgstPercentage) / 100
-  const sgstAmount = (taxBase * sgstPercentage) / 100
+  const isIgst = taxMode === 'igst'
+  const showTaxMode = igstEnabled || isIgst
+  // Switching carries the rate across: 9% + 9% ⇄ 18% IGST
+  function changeTaxMode(mode) {
+    if (mode === taxMode) return
+    if (mode === 'igst' && !igstPercentage) setIgstPercentage(cgstPercentage + sgstPercentage)
+    if (mode === 'split' && !cgstPercentage && !sgstPercentage && igstPercentage) {
+      setCgstPercentage(igstPercentage / 2)
+      setSgstPercentage(igstPercentage / 2)
+    }
+    setTaxMode(mode)
+  }
+  const cgstAmount = isIgst ? 0 : (taxBase * cgstPercentage) / 100
+  const sgstAmount = isIgst ? 0 : (taxBase * sgstPercentage) / 100
+  const igstAmount = isIgst ? (taxBase * igstPercentage) / 100 : 0
   // Grand total is rounded to the nearest rupee; roundOff is the shown adjustment.
   // Lumpsum discount is the last line on the bill, so it comes off the grand
   // total after charges and tax. Clamped so the bill can't go negative.
-  const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
   const appliedDiscount = Math.min(Math.max(lumpsumDiscount, 0), grossTotal)
   const rawTotal = grossTotal - appliedDiscount
   const total = Math.round(rawTotal)
@@ -352,6 +377,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
     formData.append('salesperson', salesperson)
+    if (salespersonsEnabled) {
+      salespersonIds.forEach(id => formData.append('salesperson_ids', id))
+      formData.append('salesperson_legacy', salesperson)
+    }
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
     formData.append('letterhead_id', letterheadId)
     formData.append('challan_number', challanNumber)
@@ -361,8 +390,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     // one at save time, which is what keeps the series free of skipped numbers.
     formData.append('prefilled_challan_number', nextChallanNumber || '')
     formData.append('date', date)
-    formData.append('cgst_percentage', cgstPercentage)
-    formData.append('sgst_percentage', sgstPercentage)
+    formData.append('cgst_percentage', isIgst ? 0 : cgstPercentage)
+    formData.append('sgst_percentage', isIgst ? 0 : sgstPercentage)
+    formData.append('igst_percentage', isIgst ? igstPercentage : 0)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
     formData.append('lumpsum_discount', lumpsumDiscount)
@@ -558,18 +588,34 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         </div>
 
         {/* Salesperson (auto-filled from site, editable) */}
-        <div>
+        {salespersonsEnabled ? (
+          <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
-            <input
-                type="text"
-                value={salesperson}
-                onChange={(e) => setSalesperson(e.target.value)}
-                placeholder="Auto-filled from site or type manually"
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            <SalespersonPicker
+              salespersons={salespersons}
+              value={salespersonIds}
+              onChange={setSalespersonIds}
+              legacyText={salesperson}
+              onLegacyChange={setSalesperson}
+              canAdd={canAddSalesperson}
             />
-        </div>
+          </div>
+        ) : (
+          <div>
+              <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                  Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              </label>
+              <input
+                  type="text"
+                  value={salesperson}
+                  onChange={(e) => setSalesperson(e.target.value)}
+                  placeholder="Auto-filled from site or type manually"
+                  className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+          </div>
+        )}
 
         {!isWalkin && (
           <>
@@ -859,38 +905,65 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                 <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
               </div>
 
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={cgstPercentage}
-                    onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
-                    placeholder="0"
-                  />
+              {showTaxMode && (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-neutral-600 dark:text-neutral-400">GST type</span>
+                  <TaxModeSwitch value={taxMode} onChange={changeTaxMode} />
                 </div>
-                <span>₹{cgstAmount.toFixed(2)}</span>
-              </div>
-
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={sgstPercentage}
-                    onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
-                    placeholder="0"
-                  />
+              )}
+              {isIgst ? (
+                <div className="flex justify-between items-center text-sm gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-neutral-600 dark:text-neutral-400">IGST %</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={igstPercentage}
+                      onChange={(e) => setIgstPercentage(parseFloat(e.target.value) || 0)}
+                      className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                      placeholder="0"
+                    />
+                  </div>
+                  <span>₹{igstAmount.toFixed(2)}</span>
                 </div>
-                <span>₹{sgstAmount.toFixed(2)}</span>
-              </div>
 
+              ) : (
+                <>
+                  <div className="flex justify-between items-center text-sm gap-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={cgstPercentage}
+                        onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                        placeholder="0"
+                      />
+                    </div>
+                    <span>₹{cgstAmount.toFixed(2)}</span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-sm gap-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={sgstPercentage}
+                        onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand"
+                        placeholder="0"
+                      />
+                    </div>
+                    <span>₹{sgstAmount.toFixed(2)}</span>
+                  </div>
+
+                </>
+              )}
               <div className="flex justify-between items-center text-sm gap-4">
                 <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
                 <div className="flex items-center gap-2">
@@ -1191,52 +1264,90 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                   </td>
                   <td></td>
                 </tr>
-                <tr>
-                  <td colSpan="3" className="px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={cgstPercentage}
-                        onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                        className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
-                        placeholder="0"
-                      />
-                    </div>
-                  </td>
-                  <td className="px-4 py-2 text-right text-sm">
-                    CGST ({cgstPercentage}%)
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    ₹{cgstAmount.toFixed(2)}
-                  </td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td colSpan="3" className="px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={sgstPercentage}
-                        onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                        className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
-                        placeholder="0"
-                      />
-                    </div>
-                  </td>
-                  <td className="px-4 py-2 text-right text-sm">
-                    SGST ({sgstPercentage}%)
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    ₹{sgstAmount.toFixed(2)}
-                  </td>
-                  <td></td>
-                </tr>
+                {showTaxMode && (
+                  <tr>
+                    <td colSpan="6" className="px-4 py-2">
+                      <div className="flex items-center justify-end gap-3 text-sm">
+                        <span className="text-neutral-600 dark:text-neutral-400">GST type</span>
+                        <TaxModeSwitch value={taxMode} onChange={changeTaxMode} />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                {isIgst ? (
+                  <tr>
+                    <td colSpan="3" className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm text-neutral-600 dark:text-neutral-400">IGST %</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={igstPercentage}
+                          onChange={(e) => setIgstPercentage(parseFloat(e.target.value) || 0)}
+                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                          placeholder="0"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-right text-sm">
+                      IGST ({igstPercentage}%)
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      ₹{igstAmount.toFixed(2)}
+                    </td>
+                    <td></td>
+                  </tr>
+                ) : (
+                  <>
+                    <tr>
+                      <td colSpan="3" className="px-4 py-2">
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={cgstPercentage}
+                            onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
+                            className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                            placeholder="0"
+                          />
+                        </div>
+                      </td>
+                      <td className="px-4 py-2 text-right text-sm">
+                        CGST ({cgstPercentage}%)
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        ₹{cgstAmount.toFixed(2)}
+                      </td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td colSpan="3" className="px-4 py-2">
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={sgstPercentage}
+                            onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
+                            className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center"
+                            placeholder="0"
+                          />
+                        </div>
+                      </td>
+                      <td className="px-4 py-2 text-right text-sm">
+                        SGST ({sgstPercentage}%)
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        ₹{sgstAmount.toFixed(2)}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </>
+                )}
                 <tr>
                   <td colSpan="3" className="px-4 py-2">
                     <div className="flex items-center gap-2">

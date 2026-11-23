@@ -4,20 +4,25 @@ import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import { getSalespersons } from '@/app/actions/salespersons'
+import { getUserRole } from '@/app/actions/auth'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { Suspense } from 'react'
 import CreateQuotationForm from './create-quotation-form'
 
 export default async function CreateQuotationPage() {
-  const [nextNumber, inventory, customers, letterheads, tenant] = await Promise.all([
+  const [nextNumber, inventory, customers, letterheads, tenant, role] = await Promise.all([
     getNextQuotationNumber(),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
+    getUserRole(),
   ])
   const customersEnabled = isFeatureEnabled(tenant, 'customers')
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   // Inventory dropdown shows items with stock > 0 (a quotation doesn't lock stock, but
   // surfacing items with at least some stock keeps the picker meaningful)
@@ -46,6 +51,10 @@ export default async function CreateQuotationPage() {
           customers={customers}
           customersEnabled={customersEnabled}
           inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
+          igstEnabled={tenant?.enable_igst === true}
+          salespersonsEnabled={salespersonsOn}
+          salespersons={salespersons}
+          canAddSalesperson={role === 'owner'}
         />
       </Suspense>
     </div>

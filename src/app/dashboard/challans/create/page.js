@@ -4,19 +4,24 @@ import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import { getSalespersons } from '@/app/actions/salespersons'
+import { getUserRole } from '@/app/actions/auth'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import CreateChallanForm from './create-challan-form'
 import { Suspense } from 'react'
 
 export default async function CreateChallanPage() {
-  const [nextChallanNumber, inventory, customers, letterheads, tenant] = await Promise.all([
+  const [nextChallanNumber, inventory, customers, letterheads, tenant, role] = await Promise.all([
     getNextChallanNumber(),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
+    getUserRole(),
   ])
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   // Filter only items with stock > 0
   const availableInventory = inventory.filter(item => item.quantity > 0)
@@ -44,6 +49,10 @@ export default async function CreateChallanPage() {
           letterheads={letterheads}
           saveWalkinCustomers={tenant?.save_walkin_customers === true}
           inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
+          igstEnabled={tenant?.enable_igst === true}
+          salespersonsEnabled={salespersonsOn}
+          salespersons={salespersons}
+          canAddSalesperson={role === 'owner'}
         />
       </Suspense>
     </div>

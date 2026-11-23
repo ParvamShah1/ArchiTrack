@@ -4,6 +4,8 @@ import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import { getSalespersons } from '@/app/actions/salespersons'
+import { getUserRole } from '@/app/actions/auth'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -12,13 +14,16 @@ import { notFound } from 'next/navigation'
 
 export default async function EditChallanPage({ params }) {
   const { id } = await params
-  const [challan, inventory, customers, letterheads, tenant] = await Promise.all([
+  const [challan, inventory, customers, letterheads, tenant, role] = await Promise.all([
     getChallan(id),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
+    getUserRole(),
   ])
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   if (!challan) {
     notFound()
@@ -61,6 +66,10 @@ export default async function EditChallanPage({ params }) {
         letterheads={letterheads}
         saveWalkinCustomers={tenant?.save_walkin_customers === true}
         inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
+        igstEnabled={tenant?.enable_igst === true}
+        salespersonsEnabled={salespersonsOn}
+        salespersons={salespersons}
+        canAddSalesperson={role === 'owner'}
         challan={challan}
         inventory={availableInventory}
         customers={customers}

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Package, FileText, FileSpreadsheet, Users, Building2,
-  Code2, Settings, ChevronsLeft, ChevronsRight,
+  Code2, Settings, ChevronsLeft, ChevronsRight, UserCheck,
   Menu, X, Wallet, ShoppingBag, LogOut
 } from 'lucide-react'
 import ThemeToggle from '@/components/theme-toggle'
@@ -23,16 +23,17 @@ const LINKS = [
   { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet, feature: 'creditors' },
   { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases' },
   { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code' },
+  { href: '/dashboard/salespersons', label: 'Salespersons', icon: UserCheck, ownerOnly: true, feature: 'salespersons' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, disabledFeatures = [] }) {
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, disabledFeatures = [], enabledFeatures = [] }) {
   // Hide owner-only links from staff, and sections the super admin switched off
   const visibleLinks = LINKS.filter(l =>
     (!l.ownerOnly || role === 'owner') &&
-    (!l.feature || isFeatureEnabled({ disabled_features: disabledFeatures }, l.feature))
+    (!l.feature || isFeatureEnabled({ disabled_features: disabledFeatures, enabled_features: enabledFeatures }, l.feature))
   )
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
