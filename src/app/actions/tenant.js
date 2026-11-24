@@ -278,6 +278,40 @@ export async function updateSignedChallanTracking(enabled) {
   return { success: true }
 }
 
+// Per-tenant opt-in: star partly paid walk-in receipts on the Challans page.
+export async function updatePendingReceiptHighlight(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change feature settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update({ highlight_pending_receipts: enabled })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  return { success: true }
+}
+
 // Per-tenant opt-in: link walk-in receipts to customer records (see
 // lib/walkin-customers.js). Owner-only, like the other feature switches.
 export async function updateWalkinCustomerSaving(enabled) {

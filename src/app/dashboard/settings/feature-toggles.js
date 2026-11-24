@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { updateSignedChallanTracking, updateWalkinCustomerSaving, updateSalespersonsFeature } from '@/app/actions/tenant'
+import { updateSignedChallanTracking, updateWalkinCustomerSaving, updateSalespersonsFeature, updatePendingReceiptHighlight } from '@/app/actions/tenant'
 import { isFeatureEnabled } from '@/lib/features'
-import { FileCheck, UserPlus, UserCheck } from 'lucide-react'
+import { FileCheck, UserPlus, UserCheck, Star } from 'lucide-react'
 import SettingsRow from './settings-row'
 
 function Toggle({ checked, onChange, disabled }) {
@@ -33,19 +33,22 @@ export default function FeatureToggles({ tenant }) {
   const [saving, setSaving] = useState(false)
   const [trackSigned, setTrackSigned] = useState(tenant?.track_signed_challans === true)
   const [saveWalkins, setSaveWalkins] = useState(tenant?.save_walkin_customers === true)
+  const [highlightPending, setHighlightPending] = useState(tenant?.highlight_pending_receipts === true)
   const salespersonsInitial = isFeatureEnabled(tenant, 'salespersons')
   const [useSalespersons, setUseSalespersons] = useState(salespersonsInitial)
 
   const trackSignedDirty = trackSigned !== (tenant?.track_signed_challans === true)
   const saveWalkinsDirty = saveWalkins !== (tenant?.save_walkin_customers === true)
+  const highlightPendingDirty = highlightPending !== (tenant?.highlight_pending_receipts === true)
   const salespersonsDirty = useSalespersons !== salespersonsInitial
-  const dirty = trackSignedDirty || saveWalkinsDirty || salespersonsDirty
+  const dirty = trackSignedDirty || saveWalkinsDirty || highlightPendingDirty || salespersonsDirty
 
   async function handleSave() {
     setSaving(true)
     const results = await Promise.all([
       trackSignedDirty ? updateSignedChallanTracking(trackSigned) : null,
       saveWalkinsDirty ? updateWalkinCustomerSaving(saveWalkins) : null,
+      highlightPendingDirty ? updatePendingReceiptHighlight(highlightPending) : null,
       salespersonsDirty ? updateSalespersonsFeature(useSalespersons) : null,
     ])
     setSaving(false)
@@ -87,6 +90,19 @@ export default function FeatureToggles({ tenant }) {
           </div>
         </div>
         <Toggle checked={saveWalkins} onChange={setSaveWalkins} disabled={saving} />
+      </div>
+
+      <div className="flex items-center gap-4 py-4 border-t border-neutral-200 dark:border-neutral-800">
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-neutral-100 dark:bg-white/5 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
+          <Star size={18} />
+        </div>
+        <div className="flex-1">
+          <div className="font-medium text-neutral-900 dark:text-neutral-100">Highlight receipts with pending payments</div>
+          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            Shows a red star on walk-in receipts in the Challans list when the amount paid is less than the total
+          </div>
+        </div>
+        <Toggle checked={highlightPending} onChange={setHighlightPending} disabled={saving} />
       </div>
 
       <div className="flex items-center gap-4 py-4 border-t border-neutral-200 dark:border-neutral-800">
