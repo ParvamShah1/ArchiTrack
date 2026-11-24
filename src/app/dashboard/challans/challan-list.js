@@ -8,16 +8,14 @@ import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 import SearchInput from '@/app/components/search-input'
 
-// Walk-in receipt with payment pending → star: marked "payment pending" on its
-// form, or only part paid at the counter (advance above zero, below total).
-// The hover text shows the amount still due when part was paid.
+// Walk-in receipt only part paid at the counter (advance above zero, below
+// total) → star; the hover text shows the amount still due.
 function PendingStar({ challan }) {
   if (!challan.is_walkin) return null
   const paid = Number(challan.advance_paid) || 0
   const due = (Number(challan.total_amount) || 0) - paid
-  const partlyPaid = paid > 0 && due > 0.005
-  if (!challan.payment_pending && !partlyPaid) return null
-  const label = partlyPaid ? `Payment pending: ₹${due.toFixed(2)} due` : 'Payment pending'
+  if (!(paid > 0 && due > 0.005)) return null
+  const label = `Payment pending: ₹${due.toFixed(2)} due`
   return (
     <span title={label} aria-label={label} className="inline-flex align-middle ml-1.5 text-red-500">
       <Star size={15} fill="currentColor" />
