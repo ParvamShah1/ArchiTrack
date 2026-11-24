@@ -17,6 +17,7 @@ export default async function ChallansPage({ searchParams }) {
   ])
 
   const trackSignedChallans = tenant?.track_signed_challans === true
+  const highlightPendingReceipts = tenant?.highlight_pending_receipts === true
 
   const { data: challans, count, pageSize } = challansResult
 
@@ -72,6 +73,7 @@ export default async function ChallansPage({ searchParams }) {
           totalCount={count}
           pageSize={pageSize}
           trackSignedChallans={trackSignedChallans}
+          highlightPendingReceipts={highlightPendingReceipts}
           hasSearch={!!search}
         />
       )}

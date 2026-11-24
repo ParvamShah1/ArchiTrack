@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
+import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
@@ -46,7 +47,7 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE,
   let query = supabase
     .from('challans')
     .select(
-      'id, challan_number, customer_name, salesperson, customer_id, date, total_amount, is_walkin, signed_copy_received, created_at, challan_items(count)',
+      'id, challan_number, customer_name, salesperson, customer_id, date, total_amount, advance_paid, is_walkin, signed_copy_received, created_at, challan_items(count)',
       { count: 'estimated' }
     )
     .eq('tenant_id', tenantId)
@@ -100,7 +101,8 @@ export async function getChallan(id) {
     return null
   }
 
-  return data
+  // Linked salespersons print with their current names from the list
+  return attachSalespersonNames(supabase, tenantId, data)
 }
 
 // Get several challans (with items) by id — used for the combined PDF
@@ -126,7 +128,7 @@ export async function getChallansByIds(ids) {
     return []
   }
 
-  return data
+  return attachSalespersonNames(supabase, tenantId, data)
 }
 
 // Get next challan number (race-safe via DB function)
@@ -175,8 +177,10 @@ export async function createChallan(formData) {
     const items = JSON.parse(itemsJson)
 
     // Get tax, transport, and labour values
-    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
-    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    // IGST (inter-state) replaces CGST + SGST — never both on one bill
+    const igstPercentage = Math.max(parseFloat(formData.get('igst_percentage')) || 0, 0)
+    const cgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('cgst_percentage')) || 0)
+    const sgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('sgst_percentage')) || 0)
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
@@ -191,11 +195,12 @@ export async function createChallan(formData) {
       : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    const igstAmount = (taxBase * igstPercentage) / 100
 
     // Whole-bill discount is the LAST line on the bill, so it comes off the grand
     // total after charges and tax — it does not change the GST base. Clamped to the
     // pre-discount total so the challan can never go negative.
-    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
     const lumpsumDiscount = Math.min(
       Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
       grossTotal
@@ -231,6 +236,9 @@ export async function createChallan(formData) {
     const siteAddressInHindi = formData.get('site_address_in_hindi') === 'true'
     const siteAddressHi = siteAddressInHindi ? await transliterateToHindi(siteAddress) : null
 
+    // Salesperson: picked from the list when the feature is on, else typed text
+    const salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData)
+
     // Create challan
     const challanRow = {
       tenant_id: tenantId,
@@ -242,13 +250,15 @@ export async function createChallan(formData) {
       site_address_in_hindi: siteAddressInHindi,
       phone: formData.get('phone'),
       additional_phone: formData.get('additional_phone'),
-      salesperson: formData.get('salesperson')?.trim() || null,
+      ...salespersonFields,
       date: formData.get('date'),
       subtotal: subtotal,
       cgst_percentage: cgstPercentage,
       sgst_percentage: sgstPercentage,
       cgst_amount: cgstAmount,
       sgst_amount: sgstAmount,
+      igst_percentage: igstPercentage,
+      igst_amount: igstAmount,
       transport_charges: transportCharges,
       labour_charges: labourCharges,
       lumpsum_discount: lumpsumDiscount,
@@ -474,8 +484,10 @@ export async function updateChallan(challanId, formData) {
     }
 
     // 3. Calculate new totals
-    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
-    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    // IGST (inter-state) replaces CGST + SGST — never both on one bill
+    const igstPercentage = Math.max(parseFloat(formData.get('igst_percentage')) || 0, 0)
+    const cgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('cgst_percentage')) || 0)
+    const sgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('sgst_percentage')) || 0)
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
@@ -487,8 +499,9 @@ export async function updateChallan(challanId, formData) {
       : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    const igstAmount = (taxBase * igstPercentage) / 100
     // Whole-bill discount comes off the grand total, after tax (see createChallan).
-    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
     const lumpsumDiscount = Math.min(
       Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
       grossTotal
@@ -568,6 +581,9 @@ export async function updateChallan(challanId, formData) {
         : existingChallan.site_address_hi
     }
 
+    // Salesperson: picked from the list when the feature is on, else typed text
+    const salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData)
+
     // 4. Update challan record
     const { error: updateError } = await supabase
       .from('challans')
@@ -583,13 +599,15 @@ export async function updateChallan(challanId, formData) {
         site_address_in_hindi: siteAddressInHindi,
         phone: formData.get('phone'),
         additional_phone: formData.get('additional_phone'),
-        salesperson: formData.get('salesperson')?.trim() || null,
+        ...salespersonFields,
         date: formData.get('date'),
         subtotal,
         cgst_percentage: cgstPercentage,
         sgst_percentage: sgstPercentage,
         cgst_amount: cgstAmount,
         sgst_amount: sgstAmount,
+        igst_percentage: igstPercentage,
+        igst_amount: igstAmount,
         transport_charges: transportCharges,
         labour_charges: labourCharges,
         lumpsum_discount: lumpsumDiscount,

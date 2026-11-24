@@ -275,6 +275,7 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
     + (Number(quotation.labour_charges) || 0)
     + (Number(quotation.cgst_amount) || 0)
     + (Number(quotation.sgst_amount) || 0)
+    + (Number(quotation.igst_amount) || 0)
     - lumpsumDiscount
   const roundOff = (Number(quotation.total_amount) || 0) - rawTotal
   const showHeader = tenant?.show_header_on_quotation !== false
@@ -453,6 +454,17 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.sgst_amount || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
+            {/* IGST (inter-state; replaces CGST + SGST) */}
+            {quotation.igst_percentage > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  IGST ({quotation.igst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.igst_amount || 0).toFixed(2)}
                 </td>
               </tr>
             )}

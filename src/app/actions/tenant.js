@@ -278,6 +278,40 @@ export async function updateSignedChallanTracking(enabled) {
   return { success: true }
 }
 
+// Per-tenant opt-in: star partly paid walk-in receipts on the Challans page.
+export async function updatePendingReceiptHighlight(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change feature settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update({ highlight_pending_receipts: enabled })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  return { success: true }
+}
+
 // Per-tenant opt-in: link walk-in receipts to customer records (see
 // lib/walkin-customers.js). Owner-only, like the other feature switches.
 export async function updateWalkinCustomerSaving(enabled) {
@@ -311,5 +345,91 @@ export async function updateWalkinCustomerSaving(enabled) {
   revalidatePath('/dashboard/settings')
   revalidatePath('/dashboard/challans', 'layout')
   revalidatePath('/dashboard/customers')
+  return { success: true }
+}
+
+// Salespersons feature (salesperson list, pick-from-list, statistics).
+// Owner switches it on/off from Settings → Challans & Receipts → Optional
+// features. Stored in tenants.enabled_features; a DB trigger ignores changes
+// to that column from logged-in users, so after the owner check the update
+// goes through the service role.
+export async function updateSalespersonsFeature(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change feature settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const service = createServiceClient()
+  const { data: tenant, error: readError } = await service
+    .from('tenants')
+    .select('enabled_features')
+    .eq('id', tenantId)
+    .single()
+  if (readError) return { error: readError.message }
+
+  const current = Array.isArray(tenant.enabled_features) ? tenant.enabled_features : []
+  const next = enabled
+    ? [...new Set([...current, 'salespersons'])]
+    : current.filter(k => k !== 'salespersons')
+
+  const { error } = await service
+    .from('tenants')
+    .update({ enabled_features: next })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard', 'layout')
+  return { success: true }
+}
+
+// "Enable IGST" (Settings → Business): shows a CGST + SGST / IGST choice on
+// challans and quotations, for businesses that sell inter-state. Owner only.
+export async function updateIgstSetting(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change business settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update({ enable_igst: enabled })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  revalidatePath('/dashboard/quotations', 'layout')
   return { success: true }
 }

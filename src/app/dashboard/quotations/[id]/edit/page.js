@@ -4,6 +4,8 @@ import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import { getSalespersons } from '@/app/actions/salespersons'
+import { getUserRole } from '@/app/actions/auth'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -12,14 +14,17 @@ import EditQuotationForm from './edit-quotation-form'
 
 export default async function EditQuotationPage({ params }) {
   const { id } = await params
-  const [quotation, inventory, customers, letterheads, tenant] = await Promise.all([
+  const [quotation, inventory, customers, letterheads, tenant, role] = await Promise.all([
     getQuotation(id),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
+    getUserRole(),
   ])
   const customersEnabled = isFeatureEnabled(tenant, 'customers')
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   if (!quotation) notFound()
 
@@ -60,6 +65,10 @@ export default async function EditQuotationPage({ params }) {
         initialSites={sites}
         customersEnabled={customersEnabled}
         inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
+        igstEnabled={tenant?.enable_igst === true}
+        salespersonsEnabled={salespersonsOn}
+        salespersons={salespersons}
+        canAddSalesperson={role === 'owner'}
       />
     </div>
   )

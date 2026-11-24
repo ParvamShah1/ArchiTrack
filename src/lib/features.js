@@ -23,6 +23,15 @@ export const FEATURES = [
 
 export const FEATURE_KEYS = FEATURES.map(f => f.key)
 
+// Optional extras that are OFF by default; the business owner switches them on
+// in Settings → Challans & Receipts → Optional features (stored in
+// tenants.enabled_features, written server-side after an owner check).
+export const OPTIONAL_FEATURES = [
+  { key: 'salespersons', label: 'Salespersons', href: '/dashboard/salespersons', description: 'Salesperson list, pick-from-list on sites/challans/quotations, and salesperson-wise statistics.' },
+]
+
+export const OPTIONAL_FEATURE_KEYS = OPTIONAL_FEATURES.map(f => f.key)
+
 /**
  * Why `key` can't be switched off given the current off-list, or null if it
  * can. E.g. Customers needs Challans and Sites off first.
@@ -53,8 +62,15 @@ export function staffLandingPath(tenant) {
   return key ? FEATURES.find(f => f.key === key).href : null
 }
 
-/** True unless the super admin switched this section off for the tenant. */
+/**
+ * Core sections: true unless the super admin switched it off.
+ * Optional extras: true only if the super admin switched it on.
+ */
 export function isFeatureEnabled(tenant, key) {
+  if (OPTIONAL_FEATURE_KEYS.includes(key)) {
+    const on = tenant?.enabled_features
+    return Array.isArray(on) && on.includes(key)
+  }
   const off = tenant?.disabled_features
   return !(Array.isArray(off) && off.includes(key))
 }

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
+import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
@@ -50,7 +51,8 @@ export async function getSitesByCustomer(customerId, sortOrder = 'desc') {
     return []
   }
 
-  return data
+  // Linked salespersons show with their current names from the list
+  return attachSalespersonNames(supabase, tenantId, data)
 }
 
 // Get single site with all details
@@ -75,7 +77,7 @@ export async function getSite(id) {
     return null
   }
 
-  return data
+  return attachSalespersonNames(supabase, tenantId, data)
 }
 
 // Create new site
@@ -85,12 +87,20 @@ export async function createSite(customerId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  // Salesperson: picked from the list when the feature is on, else typed text
+  let salespersonFields
+  try {
+    salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData)
+  } catch (err) {
+    return { error: err.message }
+  }
+
   const siteData = {
     tenant_id: tenantId,
     customer_id: customerId,
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
-    salesperson: formData.get('salesperson')?.trim() || null,
+    ...salespersonFields,
     owner_name: formData.get('owner_name')?.trim() || null,
     owner_phone: formData.get('owner_phone')?.trim() || null,
     additional_details: formData.get('additional_details')?.trim() || null,
@@ -122,10 +132,18 @@ export async function updateSite(id, formData) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
+  // Salesperson: picked from the list when the feature is on, else typed text
+  let salespersonFields
+  try {
+    salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData)
+  } catch (err) {
+    return { error: err.message }
+  }
+
   const siteData = {
     address: formData.get('address'),
     flat_number: formData.get('flat_number'),
-    salesperson: formData.get('salesperson')?.trim() || null,
+    ...salespersonFields,
     owner_name: formData.get('owner_name')?.trim() || null,
     owner_phone: formData.get('owner_phone')?.trim() || null,
     additional_details: formData.get('additional_details')?.trim() || null,

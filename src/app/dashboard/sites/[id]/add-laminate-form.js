@@ -208,16 +208,16 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
           {/* Rate */}
           <div>
             <label htmlFor="rate" className="block text-sm font-medium mb-2">
-              Rate (₹) <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              Rate <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
             <input
-              type="number"
+              type="text"
               id="rate"
               name="rate"
-              min="0"
-              step="0.01"
+              maxLength={60}
+              autoComplete="off"
               className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              placeholder="e.g., 1250"
+              placeholder="e.g., 120/sqft or 1250 per sheet"
             />
           </div>
         </div>

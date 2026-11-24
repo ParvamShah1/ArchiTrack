@@ -375,6 +375,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
     + (Number(challan.labour_charges) || 0)
     + (Number(challan.cgst_amount) || 0)
     + (Number(challan.sgst_amount) || 0)
+    + (Number(challan.igst_amount) || 0)
     - lumpsumDiscount
   const roundOff = (Number(challan.total_amount) || 0) - rawTotal
 
@@ -569,6 +570,17 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {money(`₹${(challan.sgst_amount || 0).toFixed(2)}`)}
+                </td>
+              </tr>
+            )}
+            {/* IGST (inter-state; replaces CGST + SGST) */}
+            {challan.igst_percentage > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  IGST ({challan.igst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {money(`₹${(challan.igst_amount || 0).toFixed(2)}`)}
                 </td>
               </tr>
             )}

@@ -5,6 +5,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
+import { salespersonFieldsFromForm, resolveSalespersonIds } from '@/lib/salespersons'
 import { normalizeRateUnit, parseArea, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
@@ -167,8 +168,13 @@ export async function createQuotation(formData) {
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
 
-    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
-    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    // IGST (inter-state) replaces CGST + SGST — never both on one bill
+
+    const igstPercentage = Math.max(parseFloat(formData.get('igst_percentage')) || 0, 0)
+
+    const cgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('cgst_percentage')) || 0)
+
+    const sgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('sgst_percentage')) || 0)
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
@@ -196,9 +202,10 @@ export async function createQuotation(formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    const igstAmount = (taxBase * igstPercentage) / 100
     // Whole-bill discount is the LAST line on the bill, so it comes off the grand
     // total after charges and tax — it does not change the GST base.
-    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
     const lumpsumDiscount = Math.min(
       Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
       grossTotal
@@ -207,9 +214,13 @@ export async function createQuotation(formData) {
     // the print derives the round-off adjustment from these stored components.
     const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
+    // Salesperson ids when the feature is on (quotations have no text column)
+    const salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData, { hasTextColumn: false })
+
     const { data: quotation, error: qErr } = await supabase
       .from('quotations')
       .insert([{
+        ...salespersonFields,
         tenant_id: tenantId,
         quotation_number: quotationNumber,
         customer_name: formData.get('customer_name'),
@@ -224,6 +235,8 @@ export async function createQuotation(formData) {
         sgst_percentage: sgstPercentage,
         cgst_amount: cgstAmount,
         sgst_amount: sgstAmount,
+        igst_percentage: igstPercentage,
+        igst_amount: igstAmount,
         transport_charges: transportCharges,
         labour_charges: labourCharges,
         lumpsum_discount: lumpsumDiscount,
@@ -280,8 +293,13 @@ export async function updateQuotation(quotationId, formData) {
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
 
-    const cgstPercentage = parseFloat(formData.get('cgst_percentage')) || 0
-    const sgstPercentage = parseFloat(formData.get('sgst_percentage')) || 0
+    // IGST (inter-state) replaces CGST + SGST — never both on one bill
+
+    const igstPercentage = Math.max(parseFloat(formData.get('igst_percentage')) || 0, 0)
+
+    const cgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('cgst_percentage')) || 0)
+
+    const sgstPercentage = igstPercentage > 0 ? 0 : (parseFloat(formData.get('sgst_percentage')) || 0)
     const transportCharges = parseFloat(formData.get('transport_charges')) || 0
     const labourCharges = parseFloat(formData.get('labour_charges')) || 0
     const taxIncludesCharges = formData.get('tax_includes_charges') === 'true'
@@ -310,9 +328,10 @@ export async function updateQuotation(quotationId, formData) {
     const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
     const cgstAmount = (taxBase * cgstPercentage) / 100
     const sgstAmount = (taxBase * sgstPercentage) / 100
+    const igstAmount = (taxBase * igstPercentage) / 100
     // Whole-bill discount is the LAST line on the bill, so it comes off the grand
     // total after charges and tax — it does not change the GST base.
-    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+    const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
     const lumpsumDiscount = Math.min(
       Math.max(parseFloat(formData.get('lumpsum_discount')) || 0, 0),
       grossTotal
@@ -321,9 +340,13 @@ export async function updateQuotation(quotationId, formData) {
     // the print derives the round-off adjustment from these stored components.
     const totalAmount = Math.round(grossTotal - lumpsumDiscount)
 
+    // Salesperson ids when the feature is on (quotations have no text column)
+    const salespersonFields = await salespersonFieldsFromForm(supabase, tenantId, formData, { hasTextColumn: false })
+
     const { error: uErr } = await supabase
       .from('quotations')
       .update({
+        ...salespersonFields,
         customer_name: formData.get('customer_name'),
         customer_id: formData.get('customer_id') || null,
         site_id: formData.get('site_id') || null,
@@ -336,6 +359,8 @@ export async function updateQuotation(quotationId, formData) {
         sgst_percentage: sgstPercentage,
         cgst_amount: cgstAmount,
         sgst_amount: sgstAmount,
+        igst_percentage: igstPercentage,
+        igst_amount: igstAmount,
         transport_charges: transportCharges,
         labour_charges: labourCharges,
         lumpsum_discount: lumpsumDiscount,
@@ -453,9 +478,21 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     }
   }
 
+  // Carry the quotation's salesperson(s) over to the challan
+  let salespersonFields = {}
+  if (quotation.salesperson_ids?.length) {
+    try {
+      const { ids, text } = await resolveSalespersonIds(supabase, tenantId, quotation.salesperson_ids)
+      salespersonFields = { salesperson_ids: ids, salesperson: text }
+    } catch {
+      salespersonFields = {}
+    }
+  }
+
   const { data: challan, error: cErr } = await supabase
     .from('challans')
     .insert([{
+      ...salespersonFields,
       tenant_id: tenantId,
       challan_number: challanNumber,
       customer_name: quotation.customer_name,
@@ -470,6 +507,8 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       sgst_percentage: quotation.sgst_percentage,
       cgst_amount: quotation.cgst_amount,
       sgst_amount: quotation.sgst_amount,
+      igst_percentage: quotation.igst_percentage || 0,
+      igst_amount: quotation.igst_amount || 0,
       transport_charges: quotation.transport_charges,
       labour_charges: quotation.labour_charges,
       lumpsum_discount: quotation.lumpsum_discount || 0,
