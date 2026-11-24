@@ -2,11 +2,30 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Eye, Edit, Trash2, CheckCircle2, Clock } from 'lucide-react'
+import { Eye, Edit, Trash2, CheckCircle2, Clock, Star } from 'lucide-react'
 import { deleteChallan, setSignedCopyReceived } from '@/app/actions/challans'
 import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 import SearchInput from '@/app/components/search-input'
+
+// Walk-in receipt where only part was paid at the counter: amount still due, else 0.
+function walkinDue(challan) {
+  if (!challan.is_walkin) return 0
+  const paid = Number(challan.advance_paid) || 0
+  const due = (Number(challan.total_amount) || 0) - paid
+  return paid > 0 && due > 0.005 ? due : 0
+}
+
+function PendingStar({ challan }) {
+  const due = walkinDue(challan)
+  if (!due) return null
+  const label = `Payment pending: ₹${due.toFixed(2)} due`
+  return (
+    <span title={label} aria-label={label} className="inline-flex align-middle ml-1.5 text-red-500">
+      <Star size={15} fill="currentColor" />
+    </span>
+  )
+}
 
 export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize, trackSignedChallans, hasSearch }) {
   const canEdit = userRole !== 'viewer'
@@ -55,7 +74,7 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
             <div key={challan.id} className="p-4 space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-mono font-semibold">#{challan.challan_number}</p>
+                  <p className="font-mono font-semibold">#{challan.challan_number}<PendingStar challan={challan} /></p>
                   <p className="text-neutral-900 dark:text-neutral-100 truncate">
                     {challan.customer_name}
                     {challan.is_walkin && (
@@ -148,7 +167,7 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
             ) : (
             challans.map((challan) => (
               <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
-                <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}</td>
+                <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}<PendingStar challan={challan} /></td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   {challan.customer_name}
                   {challan.is_walkin && (
