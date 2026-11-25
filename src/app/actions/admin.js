@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { findAuthUserByEmail, sendInvite, attachMembership } from '@/lib/auth-invites'
-import { FEATURE_KEYS, cannotDisableReason } from '@/lib/features'
+import { FEATURE_KEYS, ADMIN_OPTIONAL_FEATURES, cannotDisableReason } from '@/lib/features'
 
 /**
  * Check whether the currently-signed-in user is a super admin.
@@ -382,6 +382,37 @@ export async function setTenantFeatures(tenantId, disabledFeatures) {
     .update({ disabled_features: clean })
     .eq('id', tenantId)
 
+  if (error) return { error: error.message }
+
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  revalidatePath('/dashboard', 'layout')
+  return { success: true }
+}
+
+// Switch one admin-only optional feature (e.g. wholesale 'item_aliases') on or
+// off for a business. Read-modify-write so owner-switched extras in the same
+// column (Salespersons) are kept as they are.
+export async function setTenantOptionalFeature(tenantId, key, enabled) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+  if (!ADMIN_OPTIONAL_FEATURES.some(f => f.key === key)) return { error: 'Unknown feature' }
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const service = createServiceClient()
+  const { data: tenant, error: readError } = await service
+    .from('tenants')
+    .select('enabled_features')
+    .eq('id', tenantId)
+    .single()
+  if (readError) return { error: readError.message }
+
+  const current = Array.isArray(tenant.enabled_features) ? tenant.enabled_features : []
+  const next = enabled ? [...new Set([...current, key])] : current.filter(k => k !== key)
+
+  const { error } = await service
+    .from('tenants')
+    .update({ enabled_features: next })
+    .eq('id', tenantId)
   if (error) return { error: error.message }
 
   revalidatePath(`/admin/tenants/${tenantId}`)

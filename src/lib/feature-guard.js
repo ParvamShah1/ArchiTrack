@@ -4,9 +4,9 @@
 
 import { redirect } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
-import { FEATURES, isFeatureEnabled } from '@/lib/features'
+import { FEATURES, OPTIONAL_FEATURES, isFeatureEnabled } from '@/lib/features'
 
-const labelOf = (key) => FEATURES.find(f => f.key === key)?.label || key
+const labelOf = (key) => [...FEATURES, ...OPTIONAL_FEATURES].find(f => f.key === key)?.label || key
 
 /**
  * For server actions: returns an error message if the feature is switched off

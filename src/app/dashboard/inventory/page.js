@@ -1,17 +1,22 @@
 import Link from 'next/link'
-import { Package } from 'lucide-react'
+import { Package, Tags } from 'lucide-react'
 import { getInventory } from '@/app/actions/inventory'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import InitializeInventoryButton from './initialize-inventory-button'
 
 export default async function InventoryPage() {
-  const [inventory, productTypes, userRole] = await Promise.all([
+  const [inventory, productTypes, userRole, tenant] = await Promise.all([
     getInventory(),
     getProductTypes(),
     getUserRole(),
+    getTenant(),
   ])
   const isViewer = userRole === 'viewer'
+  // Item names (wholesale feature): owner/manager manage them here
+  const showItemNames = isFeatureEnabled(tenant, 'item_aliases') && (userRole === 'owner' || userRole === 'manager')
 
   const hasNoInventory = inventory.length === 0
 
@@ -30,7 +35,17 @@ export default async function InventoryPage() {
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your product inventory by type</p>
           </div>
 
-          {hasNoInventory && !isViewer && <InitializeInventoryButton />}
+          <div className="flex flex-wrap gap-2">
+            {showItemNames && (
+              <Link
+                href="/dashboard/inventory/item-names"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
+              >
+                <Tags size={18} /> Item names
+              </Link>
+            )}
+            {hasNoInventory && !isViewer && <InitializeInventoryButton />}
+          </div>
         </div>
       </div>
 

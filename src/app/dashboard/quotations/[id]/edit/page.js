@@ -66,6 +66,7 @@ export default async function EditQuotationPage({ params }) {
         customersEnabled={customersEnabled}
         inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
         igstEnabled={tenant?.enable_igst === true}
+        itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
         salespersonsEnabled={salespersonsOn}
         salespersons={salespersons}
         canAddSalesperson={role === 'owner'}

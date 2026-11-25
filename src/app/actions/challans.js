@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
+import { learnItemNames } from '@/lib/item-names'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -365,6 +366,9 @@ export async function createChallan(formData) {
       return { error: itemsError.message }
     }
 
+    // Names typed on stock lines become suggestions next time (Item names feature)
+    await learnItemNames(supabase, tenantId, items)
+
     // Batch-deduct inventory: fetch all affected rows once, compute deltas, then upsert
     const inventoryDeductions = items.filter(i => i.inventory_id)
     if (inventoryDeductions.length > 0) {
@@ -650,6 +654,9 @@ export async function updateChallan(challanId, formData) {
     if (newItemsError) {
       return { error: newItemsError.message }
     }
+
+    // Names typed on stock lines become suggestions next time (Item names feature)
+    await learnItemNames(supabase, tenantId, newItems)
 
     // 6. Batch-deduct inventory for the new items
     const newDeductions = newItems.filter(i => i.inventory_id)
