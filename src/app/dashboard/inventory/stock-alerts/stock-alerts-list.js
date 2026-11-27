@@ -114,7 +114,7 @@ function POCell({ alert }) {
   const [error, setError] = useState('')
   if (alert.po) {
     return (
-      <Link href={`/dashboard/inventory/purchase-orders/${alert.po.poId}`} className="text-sm text-brand hover:underline">
+      <Link href={`/dashboard/purchases/orders/${alert.po.poId}`} className="text-sm text-brand hover:underline">
         {poStatusText(alert.po)}
       </Link>
     )

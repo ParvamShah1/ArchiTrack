@@ -48,7 +48,7 @@ export default async function InventoryPage() {
           <div className="flex flex-wrap gap-2">
             {showPurchaseOrders && (
               <Link
-                href="/dashboard/inventory/purchase-orders"
+                href="/dashboard/purchases/orders"
                 className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
               >
                 <ClipboardList size={18} /> Purchase orders

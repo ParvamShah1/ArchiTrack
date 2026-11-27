@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, Sparkles, ChevronRight, X } from 'lucide-react'
+import { Plus, Sparkles, ChevronRight, X, Truck } from 'lucide-react'
 import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
 import { PO_STATUS, poDate } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
 import { makePOsFromLowStock, setPOAutoCreate, createPurchaseOrder } from '@/app/actions/purchase-orders'
+
+const BASE = '/dashboard/purchases/orders'
 
 const TABS = [
   { key: 'drafts', label: 'Drafts' },
@@ -16,7 +18,7 @@ const TABS = [
   { key: 'done', label: 'Done' },
 ]
 
-export default function POList({ tab, orders, counts, companies, isOwner, autoCreate, stockAlertsOn }) {
+export default function POList({ tab, orders, counts, creditors, isOwner, autoCreate, stockAlertsOn }) {
   const router = useRouter()
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState('')
@@ -64,6 +66,12 @@ export default function POList({ tab, orders, counts, companies, isOwner, autoCr
               <Sparkles size={18} /> {busy === 'make' ? 'Making…' : 'Make PO from low stock'}
             </button>
           )}
+          <Link
+            href={`${BASE}/suppliers`}
+            className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5"
+          >
+            <Truck size={18} /> Suppliers
+          </Link>
         </div>
         {stockAlertsOn && (
           <label className={`inline-flex items-center gap-3 min-h-[44px] px-1 text-sm ${isOwner ? '' : 'opacity-70'}`}>
@@ -117,7 +125,7 @@ export default function POList({ tab, orders, counts, companies, isOwner, autoCr
                 <Link href={`/dashboard/inventory/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-4 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-neutral-900 dark:text-neutral-100 flex items-center gap-2 flex-wrap">
-                      {o.poNumber} · {o.companyName}
+                      {o.poNumber} · <span className={o.noSupplier && o.status === 'draft' ? 'text-amber-600 dark:text-amber-400' : ''}>{o.supplierName}</span>
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${PO_STATUS[o.status]?.className}`}>
                         {PO_STATUS[o.status]?.label}
                       </span>
@@ -138,24 +146,24 @@ export default function POList({ tab, orders, counts, companies, isOwner, autoCr
         )}
       </div>
 
-      {newOpen && <NewPOModal companies={companies} onClose={() => setNewOpen(false)} />}
+      {newOpen && <NewPOModal creditors={creditors} onClose={() => setNewOpen(false)} />}
     </div>
   )
 }
 
-function NewPOModal({ companies, onClose }) {
+function NewPOModal({ creditors, onClose }) {
   const router = useRouter()
-  const [companyId, setCompanyId] = useState('')
+  const [creditorId, setCreditorId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function create() {
     setBusy(true)
     setError('')
-    const r = await createPurchaseOrder(companyId)
+    const r = await createPurchaseOrder(creditorId)
     setBusy(false)
     if (r.error) return setError(r.error)
-    router.push(`/dashboard/inventory/purchase-orders/${r.id}`)
+    router.push(`${BASE}/${r.id}`)
   }
 
   return (
@@ -163,23 +171,29 @@ function NewPOModal({ companies, onClose }) {
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
           <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">New PO</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">Pick the factory. If it already has a draft, you&apos;ll continue that one.</p>
+          <p className="text-sm text-neutral-500 mt-0.5">Pick the supplier. If they already have a draft, you&apos;ll continue that one.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5">
           <X size={20} />
         </button>
       </div>
-      <SearchableSelect
-        options={companies.map(c => ({ value: c.id, label: `${c.name} (${c.product_type})` }))}
-        value={companyId}
-        onChange={setCompanyId}
-        placeholder="Choose a factory / company…"
-        searchInPanel
-      />
+      {creditors.length === 0 ? (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          Add your suppliers in <Link href="/dashboard/creditors" className="text-brand underline">Creditors</Link> first.
+        </p>
+      ) : (
+        <SearchableSelect
+          options={creditors.map(c => ({ value: c.id, label: c.name }))}
+          value={creditorId}
+          onChange={setCreditorId}
+          placeholder="Choose a supplier…"
+          searchInPanel
+        />
+      )}
       {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-5">
         <button type="button" onClick={onClose} className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium">Cancel</button>
-        <button type="button" onClick={create} disabled={!companyId || busy} className="px-5 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50">
+        <button type="button" onClick={create} disabled={!creditorId || busy} className="px-5 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50">
           {busy ? 'Opening…' : 'Continue'}
         </button>
       </div>

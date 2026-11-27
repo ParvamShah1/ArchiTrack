@@ -12,7 +12,7 @@ export default function DeletePurchaseButton({ purchaseId, purchaseNumber, credi
   async function handleClick() {
     const num = purchaseNumber ? `#${purchaseNumber}` : ''
     const ctx = creditorName ? `${creditorName} (${date})` : 'this purchase'
-    if (!confirm(`Delete purchase ${num} from ${ctx}? This cannot be undone.`)) return
+    if (!confirm(`Delete purchase ${num} from ${ctx}? This cannot be undone. If this bill added items to stock, they are taken back out of stock.`)) return
 
     setIsDeleting(true)
     const result = await deletePurchase(purchaseId)

@@ -8,24 +8,30 @@ import { todayLocal, autoGrowTextarea } from '@/lib/utils'
 import { Plus, Trash2, Package } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import { useStockOptions, AddFromStock, StockLineNote, stockLine } from '@/components/purchases/stock-picker'
 
-export default function CreatePurchaseForm({ creditors }) {
+export default function CreatePurchaseForm({ creditors, stockEnabled = false, prefill = null }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [selectedCreditorId, setSelectedCreditorId] = useState('')
+  // Receiving goods from a PO: supplier fixed, pending lines pre-filled
+  const [selectedCreditorId, setSelectedCreditorId] = useState(prefill?.po?.creditor_id || '')
   const [products, setProducts] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(false)
 
   const [date, setDate] = useState(todayLocal)
   const [purchaseNumber, setPurchaseNumber] = useState('')
-  const [items, setItems] = useState([])
+  const [items, setItems] = useState(() => (prefill?.lines || []).map((l, i) => {
+    const q = Number(l.quantity) || 0
+    const r = l.rate === '' || l.rate == null ? '' : Number(l.rate)
+    return { id: `po-${i}`, creditor_product_id: null, inventory_id: l.inventory_id, po_item_id: l.po_item_id, description: l.description, quantity: q, rate: r, amount: q * (Number(r) || 0) }
+  }))
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
   const [transportCharges, setTransportCharges] = useState(0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(false)
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(prefill?.po ? `Against ${prefill.po.po_number}` : '')
 
   useEffect(() => {
     let cancelled = false
@@ -94,6 +100,11 @@ export default function CreatePurchaseForm({ creditors }) {
     setItems(prev => prev.filter(item => item.id !== id))
   }
 
+  const stockOptions = useStockOptions(stockEnabled)
+  function addStockItem(option) {
+    if (option) setItems(prev => [...prev, stockLine(option)])
+  }
+
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges : subtotal
   const cgstAmount = (taxBase * cgstPercentage) / 100
@@ -133,6 +144,8 @@ export default function CreatePurchaseForm({ creditors }) {
     formData.append('notes', notes)
     formData.append('items', JSON.stringify(items.map(it => ({
       creditor_product_id: it.creditor_product_id,
+      inventory_id: it.inventory_id || null,
+      po_item_id: it.po_item_id || null,
       description: it.description,
       quantity: it.quantity,
       rate: it.rate,
@@ -143,7 +156,7 @@ export default function CreatePurchaseForm({ creditors }) {
       alert('Error: ' + result.error)
       setIsSubmitting(false)
     } else {
-      router.push('/dashboard/purchases')
+      router.push(result.poId ? `/dashboard/purchases/orders/${result.poId}` : '/dashboard/purchases')
     }
   }
 
@@ -167,6 +180,7 @@ export default function CreatePurchaseForm({ creditors }) {
           <SearchableSelect
             value={selectedCreditorId}
             onChange={handleCreditorChange}
+            disabled={!!prefill?.po}
             required
             placeholder="Search creditor..."
             options={creditors.map(c => ({ value: c.id, label: c.name }))}
@@ -202,6 +216,9 @@ export default function CreatePurchaseForm({ creditors }) {
 
       {/* Add product row */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        {stockEnabled && (
+          <AddFromStock options={stockOptions} disabled={!selectedCreditorId} onPick={addStockItem} />
+        )}
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             Add Product
@@ -267,6 +284,7 @@ export default function CreatePurchaseForm({ creditors }) {
                       className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                       required
                     />
+                    <StockLineNote item={item} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -288,6 +306,7 @@ export default function CreatePurchaseForm({ creditors }) {
                         min="0"
                         step="0.01"
                         value={item.rate}
+                        placeholder={stockEnabled ? 'Later' : undefined}
                         onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                       />
@@ -336,6 +355,7 @@ export default function CreatePurchaseForm({ creditors }) {
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                           required
                         />
+                        <StockLineNote item={item} />
                       </td>
                       <td className="px-4 py-3">
                         <input
@@ -354,6 +374,7 @@ export default function CreatePurchaseForm({ creditors }) {
                           min="0"
                           step="0.01"
                           value={item.rate}
+                          placeholder={stockEnabled ? 'Later' : undefined}
                           onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
                         />

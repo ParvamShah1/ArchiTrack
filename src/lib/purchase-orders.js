@@ -28,23 +28,44 @@ export function poDate(iso) {
 }
 
 /**
- * The WhatsApp message for a PO, in the code-to-code order style. `lines` are
- * the ticked lines: [{ description, quantity }].
+ * The WhatsApp message for a PO, in the code-to-code order style, with the
+ * lines grouped by product type. `lines` are the ticked lines:
+ * [{ description, productType, quantity }].
  */
 export function poMessage({ businessName, po, lines, notes }) {
   const date = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
   let m = `*From:* ${businessName || 'Business'}\n`
-  m += `*To:* ${po.company_name || 'Supplier'}\n`
+  m += `*To:* ${poSupplierName(po)}\n`
   m += `*PO:* ${po.po_number}\n`
-  m += `Date: ${date}\n\n`
-  m += `*Order*\n`
-  lines.forEach((l, i) => {
-    m += `${i + 1}. ${l.description} - Qty: ${fmt(l.quantity)}\n`
-  })
+  m += `Date: ${date}\n`
+  let n = 0
+  for (const [type, group] of groupByType(lines)) {
+    m += `\n*${type}*\n`
+    for (const l of group) m += `${++n}. ${l.description} - Qty: ${fmt(l.quantity)}\n`
+  }
   m += `\n*Total Items: ${lines.length}*`
   m += `\n*Total Quantity: ${fmt(lines.reduce((s, l) => s + Number(l.quantity || 0), 0))}*`
   if (notes?.trim()) m += `\n\n*Note:* ${notes.trim()}`
   return m
+}
+
+/** [[productType, lines[]], …] in first-seen order of type, lines kept in order. */
+export function groupByType(lines) {
+  const groups = new Map()
+  for (const l of lines) {
+    const t = l.productType || 'Other'
+    if (!groups.has(t)) groups.set(t, [])
+    groups.get(t).push(l)
+  }
+  return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+}
+
+/** Who a PO goes to: its supplier; older sent POs show their company; else "Supplier not set". */
+export function poSupplierName(po) {
+  const name = po?.creditor_name || po?.creditorName
+  if (name) return name
+  if (po?.status && po.status !== 'draft' && po?.company_name) return po.company_name
+  return 'Supplier not set'
 }
 
 function fmt(n) {

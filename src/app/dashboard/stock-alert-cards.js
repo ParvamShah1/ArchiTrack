@@ -94,10 +94,10 @@ function PendingCard({ orders }) {
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-blue-500" />
-          Pending from factories
+          Pending from suppliers
           <span className="text-neutral-500 font-normal">({formatQty(total)})</span>
         </p>
-        <Link href="/dashboard/inventory/purchase-orders?tab=sent" className="text-xs text-brand hover:opacity-80 transition-opacity">
+        <Link href="/dashboard/purchases/orders?tab=sent" className="text-xs text-brand hover:opacity-80 transition-opacity">
           View POs
         </Link>
       </div>
@@ -107,8 +107,8 @@ function PendingCard({ orders }) {
         <ul className="space-y-2.5">
           {orders.slice(0, SHOWN).map(o => (
             <li key={o.id} className="text-sm">
-              <Link href={`/dashboard/inventory/purchase-orders/${o.id}`} className="flex items-baseline justify-between gap-3 hover:opacity-80">
-                <span className="truncate text-neutral-800 dark:text-neutral-200">{o.poNumber} · {o.companyName}</span>
+              <Link href={`/dashboard/purchases/orders/${o.id}`} className="flex items-baseline justify-between gap-3 hover:opacity-80">
+                <span className="truncate text-neutral-800 dark:text-neutral-200">{o.poNumber} · {o.supplierName}</span>
                 <span className="shrink-0 tabular-nums">
                   <span className="font-semibold text-blue-600 dark:text-blue-400">{formatQty(o.pending)}</span>
                   <span className="text-neutral-400"> of {formatQty(o.ordered)}</span>

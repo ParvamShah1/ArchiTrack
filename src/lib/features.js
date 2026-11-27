@@ -33,7 +33,7 @@ export const OPTIONAL_FEATURES = [
   { key: 'salespersons', label: 'Salespersons', href: '/dashboard/salespersons', description: 'Salesperson list, pick-from-list on sites/challans/quotations, and salesperson-wise statistics.' },
   { key: 'item_aliases', label: 'Item names', href: '/dashboard/inventory/item-names', admin: true, group: 'wholesale', description: 'Bill one stock item under different names. The salesperson picks the name on each challan/quotation line; stock stays on the real item.' },
   { key: 'stock_alerts', label: 'Stock alerts', href: '/dashboard/inventory/stock-alerts', admin: true, group: 'wholesale', description: 'Low-stock level per item, with Out of stock and Low stock lists on the dashboard and in Inventory.' },
-  { key: 'purchase_orders', label: 'Purchase orders', href: '/dashboard/inventory/purchase-orders', admin: true, group: 'wholesale', description: 'POs to factories, sent like code-to-code orders. Goods received against a PO go straight into stock; low-stock items can be added to draft POs automatically.' },
+  { key: 'purchase_orders', label: 'Purchase orders', href: '/dashboard/purchases/orders', admin: true, group: 'wholesale', description: 'Purchase orders to suppliers (creditors), one WhatsApp message per supplier. Receiving goods records the purchase bill and adds the stock; low-stock items can go into draft POs automatically.' },
 ]
 
 export const ADMIN_OPTIONAL_FEATURES = OPTIONAL_FEATURES.filter(f => f.admin)

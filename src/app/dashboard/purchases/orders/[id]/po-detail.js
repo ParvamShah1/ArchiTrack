@@ -1,22 +1,23 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { X, Send, PackageCheck, Ban, Lock, Plus } from 'lucide-react'
-import Modal from '@/components/modal'
+import { X, Send, PackageCheck, Ban, Lock, Plus, FileText } from 'lucide-react'
 import SearchableSelect from '@/components/searchable-select'
-import { PO_STATUS, PO_NOTES_MAX, poDate, poMessage, parsePOQuantity } from '@/lib/purchase-orders'
+import { PO_STATUS, PO_NOTES_MAX, poDate, poMessage, parsePOQuantity, groupByType, poSupplierName } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
+import { formatDate } from '@/lib/utils'
 import {
   updatePOItem,
   removePOItem,
   updatePONotes,
   sendPurchaseOrder,
-  receiveGoods,
   closePurchaseOrder,
   cancelPurchaseOrder,
   addPOItem,
-  getPOCompanyItems,
+  getPOItemOptions,
+  setPOSupplier,
 } from '@/app/actions/purchase-orders'
 
 const inputClass =
@@ -30,19 +31,20 @@ function openWhatsApp(text) {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
 }
 
-export default function PODetail({ po, items: initialItems, receipts, warehouses, businessName }) {
+export default function PODetail({ po, items: initialItems, bills, receipts, creditors, businessName }) {
   const router = useRouter()
   const [items, setItems] = useState(initialItems)
   const [notes, setNotes] = useState(po.notes || '')
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
-  const [receiveOpen, setReceiveOpen] = useState(false)
 
   const isDraft = po.status === 'draft'
   const isOpenSent = po.status === 'sent' || po.status === 'partly_received'
   const ticked = items.filter(i => i.selected)
   const pendingTotal = ticked.reduce((s, i) => s + Math.max(0, i.quantity - i.received), 0)
   const anyReceived = items.some(i => i.received > 0)
+  const supplierName = poSupplierName(po)
+  const needsSupplier = isDraft && !po.creditor_id
 
   function patchItem(id, patch) {
     setItems(prev => prev.map(i => (i.id === id ? { ...i, ...patch } : i)))
@@ -54,9 +56,20 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
     if (r.error) setError(r.error)
   }
 
+  async function changeSupplier(creditorId) {
+    if (!creditorId || creditorId === po.creditor_id) return
+    setBusy('supplier')
+    setError('')
+    const r = await setPOSupplier(po.id, creditorId)
+    setBusy(null)
+    if (r.error) return setError(r.error)
+    if (r.merged) router.push(`/dashboard/purchases/orders/${r.id}`)
+    else router.refresh()
+  }
+
   async function send() {
+    if (needsSupplier) return setError('Choose the supplier first')
     if (ticked.length === 0) return setError('Tick at least one item to order')
-    if (ticked.some(i => !(i.quantity > 0))) return setError('Every ticked item needs a quantity')
     setError('')
     // Open WhatsApp first (in the tap) so the browser doesn't block it
     openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))
@@ -66,10 +79,6 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
     setBusy(null)
     if (r.error) return setError(`WhatsApp opened, but the PO wasn't marked sent: ${r.error}`)
     router.refresh()
-  }
-
-  function resend() {
-    openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))
   }
 
   async function run(name, fn, confirmText) {
@@ -87,22 +96,38 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand flex items-center gap-3 flex-wrap">
             {po.po_number}
             <span className={`inline-flex px-2.5 py-1 rounded-full text-sm font-medium ${status?.className}`}>{status?.label}</span>
           </h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-            To <b className="text-neutral-900 dark:text-neutral-100">{po.company_name || 'No company'}</b>
-            {po.sent_at ? ` · sent ${poDate(po.sent_at)}` : ` · started ${poDate(po.created_at)}`}
-            {po.auto_created && isDraft && ' · made automatically'}
-          </p>
+          {isDraft ? (
+            <div className="mt-2 max-w-sm">
+              <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">
+                Supplier {needsSupplier && <span className="text-amber-600 dark:text-amber-400">— choose one to send</span>}
+              </label>
+              <SearchableSelect
+                options={creditors.map(c => ({ value: c.id, label: c.name }))}
+                value={po.creditor_id || ''}
+                onChange={changeSupplier}
+                placeholder="Choose a supplier…"
+                disabled={busy === 'supplier'}
+                searchInPanel
+              />
+            </div>
+          ) : (
+            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
+              To <b className="text-neutral-900 dark:text-neutral-100">{supplierName}</b>
+              {po.sent_at && ` · sent ${poDate(po.sent_at)}`}
+            </p>
+          )}
+          {isDraft && po.auto_created && <p className="text-xs text-neutral-500 mt-1">Made automatically from low stock</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {isDraft && (
             <>
-              <button type="button" onClick={send} disabled={!!busy || ticked.length === 0} className={btnBrand}>
+              <button type="button" onClick={send} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnBrand}>
                 <Send size={18} /> {busy === 'send' ? 'Sending…' : 'Send on WhatsApp'}
               </button>
               <button
@@ -117,10 +142,12 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
           )}
           {isOpenSent && (
             <>
-              <button type="button" onClick={() => setReceiveOpen(true)} disabled={!!busy} className={btnBrand}>
-                <PackageCheck size={18} /> Receive goods
-              </button>
-              <button type="button" onClick={resend} className={btnOutline}>
+              {po.creditor_id ? (
+                <Link href={`/dashboard/purchases/create?po=${po.id}`} className={btnBrand}>
+                  <PackageCheck size={18} /> Receive goods
+                </Link>
+              ) : null}
+              <button type="button" onClick={() => openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))} className={btnOutline}>
                 <Send size={18} /> Send again
               </button>
               {anyReceived ? (
@@ -135,7 +162,7 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
               ) : (
                 <button
                   type="button"
-                  onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), `Cancel ${po.po_number}? Tell the factory too.`)}
+                  onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), `Cancel ${po.po_number}? Tell the supplier too.`)}
                   disabled={!!busy}
                   className={btnOutline}
                 >
@@ -149,7 +176,7 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      {/* Lines */}
+      {/* Lines, grouped by product type */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
         <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 flex justify-between gap-3">
           <span>
@@ -162,21 +189,26 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
         {items.length === 0 ? (
           <p className="px-5 py-10 text-center text-neutral-500">No items yet — add some below.</p>
         ) : (
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {items.map(i => (
-              isDraft
-                ? <DraftLine key={i.id} item={i} onPatch={(p) => patchItem(i.id, p)} onRemoved={() => setItems(prev => prev.filter(x => x.id !== i.id))} onError={setError} />
-                : <SentLine key={i.id} item={i} />
-            ))}
-          </ul>
+          groupByType(items).map(([type, group]) => (
+            <div key={type}>
+              <p className="px-4 sm:px-5 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500 bg-neutral-50/60 dark:bg-white/[0.02]">{type}</p>
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {group.map(i => (
+                  isDraft
+                    ? <DraftLine key={i.id} item={i} onPatch={(p) => patchItem(i.id, p)} onRemoved={() => setItems(prev => prev.filter(x => x.id !== i.id))} onError={setError} />
+                    : <SentLine key={i.id} item={i} />
+                ))}
+              </ul>
+            </div>
+          ))
         )}
-        {isDraft && <AddLine companyId={po.company_id} onAdded={() => router.refresh()} />}
+        {isDraft && <AddLine poId={po.id} onAdded={() => router.refresh()} />}
       </div>
 
       {/* Notes */}
       {(isDraft || isOpenSent || po.notes) && (
         <div>
-          <label className="block text-sm font-medium mb-1">Note for the factory</label>
+          <label className="block text-sm font-medium mb-1">Note for the supplier</label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -190,33 +222,33 @@ export default function PODetail({ po, items: initialItems, receipts, warehouses
         </div>
       )}
 
-      {/* Delivery history */}
-      {receipts.length > 0 && (
+      {/* Goods received: purchase bills made from this PO (and older direct receipts) */}
+      {(bills.length > 0 || receipts.length > 0) && (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
           <p className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm font-medium">Goods received</p>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
+            {bills.map(b => (
+              <li key={b.id}>
+                <Link href={`/dashboard/purchases/${b.id}`} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-white/5">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <FileText size={16} className="shrink-0 text-neutral-400" />
+                    <span className="truncate">Purchase bill {b.number ? `#${b.number}` : ''} · {formatDate(b.date)}</span>
+                    {b.ratesPending && (
+                      <span className="shrink-0 inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400">Rates pending</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">₹{b.total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                </Link>
+              </li>
+            ))}
             {receipts.map(r => (
               <li key={r.id} className="px-4 sm:px-5 py-2.5 flex justify-between gap-3">
                 <span className="truncate">{items.find(i => i.id === r.itemId)?.description || 'Item'}</span>
-                <span className="shrink-0 text-neutral-500">
-                  <b className="text-neutral-900 dark:text-neutral-100">+{formatQty(r.quantity)}</b>
-                  {warehouses.length > 1 && r.warehouseName && ` · ${r.warehouseName}`}
-                  {` · ${poDate(r.receivedAt)}`}
-                </span>
+                <span className="shrink-0 text-neutral-500"><b className="text-neutral-900 dark:text-neutral-100">+{formatQty(r.quantity)}</b> · {poDate(r.receivedAt)}</span>
               </li>
             ))}
           </ul>
         </div>
-      )}
-
-      {receiveOpen && (
-        <ReceiveModal
-          po={po}
-          items={ticked.filter(i => i.received < i.quantity).concat(ticked.filter(i => i.received >= i.quantity))}
-          warehouses={warehouses}
-          onClose={() => setReceiveOpen(false)}
-          onDone={() => { setReceiveOpen(false); router.refresh() }}
-        />
       )}
     </div>
   )
@@ -318,7 +350,7 @@ function SentLine({ item }) {
   )
 }
 
-function AddLine({ companyId, onAdded }) {
+function AddLine({ poId, onAdded }) {
   const [options, setOptions] = useState(null)
   const [pick, setPick] = useState('')
   const [qty, setQty] = useState('')
@@ -327,14 +359,14 @@ function AddLine({ companyId, onAdded }) {
 
   useEffect(() => {
     let live = true
-    getPOCompanyItems(companyId).then(r => { if (live) setOptions(r) })
+    getPOItemOptions().then(r => { if (live) setOptions(r) })
     return () => { live = false }
-  }, [companyId])
+  }, [])
 
   async function add() {
     setBusy(true)
     setError('')
-    const r = await addPOItem(pick, qty)
+    const r = await addPOItem(pick, qty, poId)
     setBusy(false)
     if (r.error) return setError(r.error)
     setPick('')
@@ -351,7 +383,7 @@ function AddLine({ companyId, onAdded }) {
             options={(options || []).map(o => ({ value: o.inventoryId, label: `${o.name}  (stock ${formatQty(o.stock)})` }))}
             value={pick}
             onChange={setPick}
-            placeholder={options ? 'Search this factory\'s items…' : 'Loading items…'}
+            placeholder={options ? 'Search any stock item…' : 'Loading items…'}
             disabled={!options}
           />
         </div>
@@ -369,98 +401,5 @@ function AddLine({ companyId, onAdded }) {
       </div>
       {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>
-  )
-}
-
-function ReceiveModal({ po, items, warehouses, onClose, onDone }) {
-  const defaultWh = warehouses.find(w => w.isDefault) || warehouses[0]
-  const [warehouseId, setWarehouseId] = useState(defaultWh?.id || '')
-  const [rows, setRows] = useState(() =>
-    Object.fromEntries(items.map(i => {
-      const pending = Math.max(0, i.quantity - i.received)
-      return [i.id, { ticked: pending > 0, qty: pending > 0 ? String(pending) : '' }]
-    }))
-  )
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  function setRow(id, patch) {
-    setRows(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }))
-  }
-
-  const lines = items.filter(i => rows[i.id]?.ticked).map(i => ({ itemId: i.id, quantity: rows[i.id].qty }))
-  const invalid = lines.some(l => parsePOQuantity(l.quantity) === undefined)
-
-  async function save() {
-    setBusy(true)
-    setError('')
-    const r = await receiveGoods(po.id, lines, warehouses.length > 1 ? warehouseId : null)
-    setBusy(false)
-    if (r.error) return setError(r.error)
-    onDone()
-  }
-
-  return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Receive goods · {po.po_number}</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">Tick what arrived and how much. It&apos;s added to stock straight away.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5">
-          <X size={20} />
-        </button>
-      </div>
-
-      {warehouses.length > 1 && (
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Into warehouse</label>
-          <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className={inputClass}>
-            {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
-        </div>
-      )}
-
-      <ul className="divide-y divide-neutral-200 dark:divide-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-xl">
-        {items.map(i => {
-          const pending = Math.max(0, i.quantity - i.received)
-          const row = rows[i.id]
-          return (
-            <li key={i.id} className="px-3 py-2.5 flex items-center gap-3">
-              <input
-                type="checkbox"
-                checked={row.ticked}
-                onChange={(e) => setRow(i.id, { ticked: e.target.checked, qty: e.target.checked && !row.qty ? String(pending || '') : row.qty })}
-                aria-label={`Received ${i.description}`}
-                className="w-5 h-5 shrink-0 accent-[var(--color-brand)]"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{i.description}</p>
-                <p className="text-xs text-neutral-500">
-                  {pending > 0 ? `${formatQty(pending)} pending of ${formatQty(i.quantity)}` : `All ${formatQty(i.quantity)} received`}
-                </p>
-              </div>
-              <input
-                inputMode="decimal"
-                value={row.qty}
-                onChange={(e) => setRow(i.id, { qty: e.target.value, ticked: e.target.value.trim() !== '' })}
-                placeholder="0"
-                aria-label={`Quantity received of ${i.description}`}
-                className="w-20 px-3 py-2 text-base text-right border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-            </li>
-          )
-        })}
-      </ul>
-
-      {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
-
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-5">
-        <button type="button" onClick={onClose} className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium">Cancel</button>
-        <button type="button" onClick={save} disabled={busy || lines.length === 0 || invalid} className={btnBrand}>
-          {busy ? 'Saving…' : `Add ${lines.length} item${lines.length === 1 ? '' : 's'} to stock`}
-        </button>
-      </div>
-    </Modal>
   )
 }

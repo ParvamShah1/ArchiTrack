@@ -7,9 +7,10 @@ import { getCreditorProducts } from '@/app/actions/creditors'
 import { Plus, Trash2, Package } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
+import { useStockOptions, AddFromStock, StockLineNote, stockLine } from '@/components/purchases/stock-picker'
 import { autoGrowTextarea } from '@/lib/utils'
 
-export default function EditPurchaseForm({ purchase, creditors, initialProducts }) {
+export default function EditPurchaseForm({ purchase, creditors, initialProducts, stockEnabled = false }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -25,9 +26,12 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
     (purchase.items || []).map((it) => ({
       id: it.id,
       creditor_product_id: it.creditor_product_id,
+      inventory_id: it.inventory_id || null,
+      po_item_id: it.po_item_id || null,
       description: it.description,
       quantity: Number(it.quantity),
-      rate: Number(it.rate),
+      // a bill saved with "rates later" shows blank rates again
+      rate: purchase.rates_pending && it.inventory_id && Number(it.rate) === 0 ? '' : Number(it.rate),
       amount: Number(it.amount),
     }))
   )
@@ -107,6 +111,11 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
     setItems(prev => prev.filter(item => item.id !== id))
   }
 
+  const stockOptions = useStockOptions(stockEnabled)
+  function addStockItem(option) {
+    if (option) setItems(prev => [...prev, stockLine(option)])
+  }
+
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges : subtotal
   const cgstAmount = (taxBase * cgstPercentage) / 100
@@ -146,6 +155,8 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
     formData.append('notes', notes)
     formData.append('items', JSON.stringify(items.map(it => ({
       creditor_product_id: it.creditor_product_id,
+      inventory_id: it.inventory_id || null,
+      po_item_id: it.po_item_id || null,
       description: it.description,
       quantity: it.quantity,
       rate: it.rate,
@@ -213,6 +224,9 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        {stockEnabled && (
+          <AddFromStock options={stockOptions} disabled={!selectedCreditorId} onPick={addStockItem} />
+        )}
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
             Add Product
@@ -271,6 +285,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
                       className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                       required
                     />
+                    <StockLineNote item={item} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -292,6 +307,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
                         min="0"
                         step="0.01"
                         value={item.rate}
+                        placeholder={stockEnabled ? 'Later' : undefined}
                         onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                       />
@@ -339,6 +355,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                           required
                         />
+                        <StockLineNote item={item} />
                       </td>
                       <td className="px-4 py-3">
                         <input
@@ -357,6 +374,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts 
                           min="0"
                           step="0.01"
                           value={item.rate}
+                          placeholder={stockEnabled ? 'Later' : undefined}
                           onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
                         />

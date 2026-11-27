@@ -7,17 +7,25 @@ import { getUserRole } from './auth'
 import { featureOffError } from '@/lib/feature-guard'
 import { isFeatureEnabled } from '@/lib/features'
 import { productKey, realItemName } from '@/lib/item-name-key'
-import { parsePOQuantity, OPEN_STATUSES, PO_NOTES_MAX } from '@/lib/purchase-orders'
+import { loadStockOptions } from '@/lib/stock-options'
+import { parsePOQuantity, OPEN_STATUSES, PO_NOTES_MAX, poSupplierName } from '@/lib/purchase-orders'
 
 // Purchase orders (feature 'purchase_orders', switched on per business by the
-// super admin). A PO goes to a factory (the items' company) and is sent as a
-// WhatsApp message like a code-to-code order; goods received against it are
-// added to stock (database function po_receive). Owner/manager only.
+// super admin), part of Purchases. A PO goes to a SUPPLIER (a creditor) and
+// holds all their items across brands; it's sent as one WhatsApp message.
+// Goods are received by recording a purchase bill from the PO — the bill's
+// stock-linked lines add to stock and to the PO's received quantities
+// (database trigger purchase_items_stock). Owner/manager only.
+//
+// Supplier of an item: its company's supplier, else its product type's
+// (Purchase orders → Suppliers). Items with neither go to a "Supplier not
+// set" draft, which needs a supplier before it can be sent.
 //
 // With "Create POs automatically" on (tenants.po_auto_create, needs Stock
-// alerts), out-of-stock / low-stock items are put into each factory's draft
-// whenever the dashboard, Inventory, Stock alerts or Purchase orders pages
-// load. With it off, "Make PO from low stock" does the same on demand.
+// alerts), low / out-of-stock items are put into their supplier's draft
+// whenever the dashboard, Inventory, Stock alerts or Purchase orders pages load.
+
+const BASE = '/dashboard/purchases/orders'
 
 async function context() {
   const off = (await featureOffError('inventory')) || (await featureOffError('purchase_orders'))
@@ -31,7 +39,7 @@ async function context() {
 
 function revalidate(id) {
   revalidatePath('/dashboard', 'layout')
-  if (id) revalidatePath(`/dashboard/inventory/purchase-orders/${id}`)
+  if (id) revalidatePath(`${BASE}/${id}`)
 }
 
 async function loadPO(ctx, id) {
@@ -49,14 +57,19 @@ function touch(ctx, id) {
   return ctx.supabase.from('purchase_orders').update({ updated_at: new Date().toISOString() }).eq('tenant_id', ctx.tenantId).eq('id', id)
 }
 
+function skip(ctx, keys) {
+  if (!keys.length) return null
+  return ctx.supabase.from('po_skipped').upsert(
+    keys.map(k => ({ tenant_id: ctx.tenantId, product_key: k })),
+    { onConflict: 'tenant_id,product_key', ignoreDuplicates: true }
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Automatic drafts
 // ---------------------------------------------------------------------------
 
-/**
- * Runs the automatic fill when this business has "Create POs automatically" on
- * (and Stock alerts on). Called by pages on load; never throws.
- */
+/** Runs the automatic fill when "Create POs automatically" is on. Called by pages on load; never throws. */
 export async function autoFillPurchaseOrders() {
   try {
     const tenant = await getTenant()
@@ -71,7 +84,7 @@ export async function autoFillPurchaseOrders() {
   }
 }
 
-/** "Make PO from low stock": every alert item not on an open PO goes into its factory's draft. */
+/** "Make PO from low stock": every alert item not on an open PO goes into its supplier's draft. */
 export async function makePOsFromLowStock() {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
@@ -88,13 +101,64 @@ export async function setPOAutoCreate(enabled) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   if (ctx.role !== 'owner') return { error: 'Only the owner can change this' }
-  const { error } = await ctx.supabase
-    .from('tenants')
-    .update({ po_auto_create: !!enabled })
-    .eq('id', ctx.tenantId)
+  const { error } = await ctx.supabase.from('tenants').update({ po_auto_create: !!enabled }).eq('id', ctx.tenantId)
   if (error) return { error: error.message }
   if (enabled) await ctx.supabase.rpc('po_auto_fill', { p_tenant: ctx.tenantId, p_auto: true })
   revalidate()
+  return { success: true }
+}
+
+// ---------------------------------------------------------------------------
+// Suppliers (which creditor supplies which product type / company)
+// ---------------------------------------------------------------------------
+
+export async function getPOCreditors() {
+  const ctx = await context()
+  if (ctx.error) return []
+  const { data } = await ctx.supabase.from('creditors').select('id, name, phone').eq('tenant_id', ctx.tenantId).order('name')
+  return data || []
+}
+
+/** { productTypes: [{ id, name, supplierId }], companies: [{ id, name, productType, supplierId }], creditors } */
+export async function getSupplierSetup() {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error, productTypes: [], companies: [], creditors: [] }
+  const [{ data: types }, { data: cos }, { data: creditors }] = await Promise.all([
+    ctx.supabase.from('product_types').select('id, name, supplier_id, sort_order').eq('tenant_id', ctx.tenantId).order('sort_order').order('name'),
+    ctx.supabase.from('companies').select('id, name, product_type, supplier_id').eq('tenant_id', ctx.tenantId).order('name'),
+    ctx.supabase.from('creditors').select('id, name').eq('tenant_id', ctx.tenantId).order('name'),
+  ])
+  return {
+    productTypes: (types || []).map(t => ({ id: t.id, name: t.name, supplierId: t.supplier_id })),
+    companies: (cos || []).map(c => ({ id: c.id, name: c.name, productType: c.product_type, supplierId: c.supplier_id })),
+    creditors: creditors || [],
+  }
+}
+
+async function checkCreditor(ctx, creditorId) {
+  if (!creditorId) return true
+  const { data } = await ctx.supabase.from('creditors').select('id').eq('tenant_id', ctx.tenantId).eq('id', creditorId).maybeSingle()
+  return !!data
+}
+
+export async function setProductTypeSupplier(productTypeId, creditorId) {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error }
+  if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
+  const { error } = await ctx.supabase.from('product_types').update({ supplier_id: creditorId || null }).eq('tenant_id', ctx.tenantId).eq('id', productTypeId)
+  if (error) return { error: error.message }
+  revalidatePath(`${BASE}/suppliers`)
+  return { success: true }
+}
+
+/** A company's own supplier (overrides its product type's); null = use the product type's. */
+export async function setCompanySupplier(companyId, creditorId) {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error }
+  if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
+  const { error } = await ctx.supabase.from('companies').update({ supplier_id: creditorId || null }).eq('tenant_id', ctx.tenantId).eq('id', companyId)
+  if (error) return { error: error.message }
+  revalidatePath(`${BASE}/suppliers`)
   return { success: true }
 }
 
@@ -116,7 +180,7 @@ export async function getPurchaseOrders(tab = 'drafts') {
 
   const { data, error } = await ctx.supabase
     .from('purchase_orders')
-    .select('id, po_number, company_id, company_name, status, auto_created, sent_at, closed_at, created_at, updated_at, purchase_order_items(quantity, received, selected)')
+    .select('id, po_number, creditor_id, creditor_name, company_name, status, auto_created, sent_at, closed_at, created_at, updated_at, purchase_order_items(quantity, received, selected)')
     .eq('tenant_id', ctx.tenantId)
     .in('status', statuses)
     .order(tab === 'done' ? 'updated_at' : 'created_at', { ascending: false })
@@ -133,27 +197,52 @@ export async function getPurchaseOrders(tab = 'drafts') {
 
   const orders = (data || []).map(po => {
     const lines = (po.purchase_order_items || []).filter(l => l.selected)
-    const ordered = lines.reduce((s, l) => s + Number(l.quantity), 0)
-    const received = lines.reduce((s, l) => s + Math.min(Number(l.received), Number(l.quantity)), 0)
     return {
       id: po.id,
       poNumber: po.po_number,
-      companyName: po.company_name || 'No company',
+      supplierName: poSupplierName(po),
+      noSupplier: !po.creditor_id,
       status: po.status,
       autoCreated: po.auto_created,
       sentAt: po.sent_at,
-      closedAt: po.closed_at,
       createdAt: po.created_at,
       lineCount: lines.length,
       allLines: (po.purchase_order_items || []).length,
-      ordered,
-      received,
+      ordered: lines.reduce((s, l) => s + Number(l.quantity), 0),
+      received: lines.reduce((s, l) => s + Math.min(Number(l.received), Number(l.quantity)), 0),
     }
   })
   return { orders, counts }
 }
 
-/** One PO with its lines (current stock and level on each) and delivery log. */
+/** Current total stock (all warehouses) and level per product key. */
+async function stockAndLevels(ctx, items) {
+  const keys = [...new Set(items.map(i => i.product_key))]
+  const stock = {}
+  const levels = {}
+  if (!keys.length) return { stock, levels }
+  const companyIds = [...new Set(items.map(i => i.company_id).filter(Boolean))]
+  const queries = []
+  if (companyIds.length) {
+    queries.push(ctx.supabase.from('inventory').select('product_type, company_id, grade, measurement, thickness, quantity')
+      .eq('tenant_id', ctx.tenantId).in('company_id', companyIds).limit(10000))
+  }
+  if (items.some(i => !i.company_id)) {
+    queries.push(ctx.supabase.from('inventory').select('product_type, company_id, grade, measurement, thickness, quantity')
+      .eq('tenant_id', ctx.tenantId).is('company_id', null).limit(5000))
+  }
+  for (const { data } of await Promise.all(queries)) {
+    for (const r of data || []) {
+      const k = productKey(r)
+      if (keys.includes(k)) stock[k] = (stock[k] || 0) + (Number(r.quantity) || 0)
+    }
+  }
+  const { data: lv } = await ctx.supabase.from('stock_levels').select('product_key, low_level').eq('tenant_id', ctx.tenantId).in('product_key', keys)
+  for (const r of lv || []) levels[r.product_key] = Number(r.low_level)
+  return { stock, levels }
+}
+
+/** One PO with its lines (current stock and level on each), its purchase bills and older receipts. */
 export async function getPurchaseOrder(id) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
@@ -165,33 +254,12 @@ export async function getPurchaseOrder(id) {
   }
   if (!po) return { error: 'Purchase order not found' }
 
-  const [{ data: items }, { data: receipts }] = await Promise.all([
-    ctx.supabase.from('purchase_order_items').select('*').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('description'),
-    ctx.supabase.from('purchase_order_receipts').select('id, item_id, quantity, received_at, warehouse:warehouses(name)').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('received_at', { ascending: false }),
+  const [{ data: items }, { data: bills }, { data: receipts }] = await Promise.all([
+    ctx.supabase.from('purchase_order_items').select('*').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('product_type').order('description'),
+    ctx.supabase.from('purchases').select('id, purchase_number, date, total_amount, rates_pending, created_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('created_at', { ascending: false }),
+    ctx.supabase.from('purchase_order_receipts').select('id, item_id, quantity, received_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('received_at', { ascending: false }),
   ])
-
-  // Current total stock (all warehouses) and level for each line's product
-  const keys = [...new Set((items || []).map(i => i.product_key))]
-  const stock = {}
-  const levels = {}
-  if (keys.length && po.company_id !== undefined) {
-    let q = ctx.supabase
-      .from('inventory')
-      .select('product_type, company_id, grade, measurement, thickness, quantity')
-      .eq('tenant_id', ctx.tenantId)
-    q = po.company_id ? q.eq('company_id', po.company_id) : q.is('company_id', null)
-    const { data: inv } = await q.limit(5000)
-    for (const r of inv || []) {
-      const k = productKey(r)
-      if (keys.includes(k)) stock[k] = (stock[k] || 0) + (Number(r.quantity) || 0)
-    }
-    const { data: lv } = await ctx.supabase
-      .from('stock_levels')
-      .select('product_key, low_level')
-      .eq('tenant_id', ctx.tenantId)
-      .in('product_key', keys)
-    for (const r of lv || []) levels[r.product_key] = Number(r.low_level)
-  }
+  const { stock, levels } = await stockAndLevels(ctx, items || [])
 
   return {
     po,
@@ -199,6 +267,7 @@ export async function getPurchaseOrder(id) {
       id: i.id,
       key: i.product_key,
       inventoryId: i.inventory_id,
+      productType: i.product_type,
       description: i.description,
       quantity: Number(i.quantity),
       received: Number(i.received),
@@ -206,74 +275,65 @@ export async function getPurchaseOrder(id) {
       stock: stock[i.product_key] ?? null,
       lowLevel: levels[i.product_key] ?? null,
     })),
-    receipts: (receipts || []).map(r => ({
-      id: r.id,
-      itemId: r.item_id,
-      quantity: Number(r.quantity),
-      receivedAt: r.received_at,
-      warehouseName: r.warehouse?.name || null,
+    bills: (bills || []).map(b => ({
+      id: b.id,
+      number: b.purchase_number,
+      date: b.date,
+      total: Number(b.total_amount),
+      ratesPending: b.rates_pending,
     })),
+    receipts: (receipts || []).map(r => ({ id: r.id, itemId: r.item_id, quantity: Number(r.quantity), receivedAt: r.received_at })),
   }
 }
 
-/** Companies for "New PO". */
-export async function getPOCompanies() {
+/** Every stock product, for adding lines to a PO. */
+export async function getPOItemOptions() {
   const ctx = await context()
   if (ctx.error) return []
-  const { data } = await ctx.supabase
-    .from('companies')
-    .select('id, name, product_type')
-    .eq('tenant_id', ctx.tenantId)
-    .order('name')
-  return data || []
-}
-
-/** One option per product of a company, for adding lines to its PO. */
-export async function getPOCompanyItems(companyId) {
-  const ctx = await context()
-  if (ctx.error) return []
-  let q = ctx.supabase
-    .from('inventory')
-    .select('id, product_type, company_id, grade, measurement, thickness, quantity, created_at, company:companies(name)')
-    .eq('tenant_id', ctx.tenantId)
-    .order('created_at')
-  q = companyId ? q.eq('company_id', companyId) : q.is('company_id', null)
-  const { data } = await q.limit(5000)
-  const byKey = new Map()
-  for (const r of data || []) {
-    const k = productKey(r)
-    const cur = byKey.get(k)
-    if (cur) cur.stock += Number(r.quantity) || 0
-    else byKey.set(k, { inventoryId: r.id, key: k, name: realItemName(r), stock: Number(r.quantity) || 0 })
-  }
-  return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return loadStockOptions(ctx.supabase, ctx.tenantId)
 }
 
 // ---------------------------------------------------------------------------
 // Drafts
 // ---------------------------------------------------------------------------
 
-/** "New PO" for a factory: its open draft (created if there is none). */
-export async function createPurchaseOrder(companyId) {
+/** "New PO" for a supplier: its open draft (created if there is none). */
+export async function createPurchaseOrder(creditorId) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
-  if (companyId) {
-    const { data: co } = await ctx.supabase.from('companies').select('id').eq('tenant_id', ctx.tenantId).eq('id', companyId).maybeSingle()
-    if (!co) return { error: 'Company not found' }
-  }
-  const { data, error } = await ctx.supabase.rpc('po_draft_for', { p_tenant: ctx.tenantId, p_company: companyId || null, p_auto: false })
+  if (!creditorId || !(await checkCreditor(ctx, creditorId))) return { error: 'Choose a supplier' }
+  const { data, error } = await ctx.supabase.rpc('po_supplier_draft', { p_tenant: ctx.tenantId, p_creditor: creditorId, p_auto: false })
   if (error) return { error: error.message }
   revalidate()
   return { success: true, id: data }
 }
 
-/** Add an inventory item to its factory's draft (Stock alerts "Add to PO", or the PO page). */
-export async function addPOItem(inventoryId, quantityText) {
+/** Give a draft its supplier (merges into that supplier's draft if one is open). */
+export async function setPOSupplier(poId, creditorId) {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error }
+  if (!creditorId) return { error: 'Choose a supplier' }
+  const { data, error } = await ctx.supabase.rpc('po_set_supplier', { p_tenant: ctx.tenantId, p_po: poId, p_creditor: creditorId })
+  if (error) return { error: error.message }
+  revalidate(data)
+  return { success: true, id: data, merged: data !== poId }
+}
+
+/**
+ * Add a stock item to a draft: to `poId` if given (the PO page), else to the
+ * item's supplier's draft (Stock alerts "Add to PO").
+ */
+export async function addPOItem(inventoryId, quantityText, poId = null) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   const quantity = parsePOQuantity(quantityText)
   if (quantity === undefined) return { error: 'Enter a quantity above 0' }
-  const { data, error } = await ctx.supabase.rpc('po_add_item', { p_tenant: ctx.tenantId, p_inventory: inventoryId, p_quantity: quantity })
+  const { data, error } = await ctx.supabase.rpc('po_add_line', {
+    p_tenant: ctx.tenantId,
+    p_inventory: inventoryId,
+    p_quantity: quantity,
+    p_po: poId || null,
+  })
   if (error) return { error: error.message }
   revalidate(data)
   return { success: true, poId: data }
@@ -317,7 +377,7 @@ export async function removePOItem(itemId) {
   if (ctx.error) return { error: ctx.error }
   const { it, error: bad } = await draftLine(ctx, itemId)
   if (bad) return { error: bad }
-  await ctx.supabase.from('po_skipped').upsert([{ tenant_id: ctx.tenantId, product_key: it.product_key }], { onConflict: 'tenant_id,product_key', ignoreDuplicates: true })
+  await skip(ctx, [it.product_key])
   const { error } = await ctx.supabase.from('purchase_order_items').delete().eq('tenant_id', ctx.tenantId).eq('id', itemId)
   if (error) return { error: error.message }
   await touch(ctx, it.po_id)
@@ -340,16 +400,14 @@ export async function updatePONotes(poId, notes) {
   return { success: true }
 }
 
-/**
- * Draft → Sent. Unticked lines are dropped (and not added back automatically
- * until restocked). The caller has already opened the WhatsApp message.
- */
+/** Draft → Sent. Unticked lines are dropped (and not added back automatically until restocked). */
 export async function sendPurchaseOrder(poId) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   const po = await loadPO(ctx, poId).catch(() => null)
   if (!po) return { error: 'Purchase order not found' }
   if (po.status !== 'draft') return { error: 'This PO was already sent' }
+  if (!po.creditor_id) return { error: 'Choose the supplier first' }
 
   const { data: items, error } = await ctx.supabase
     .from('purchase_order_items')
@@ -362,10 +420,7 @@ export async function sendPurchaseOrder(poId) {
 
   const unticked = (items || []).filter(i => !i.selected)
   if (unticked.length) {
-    await ctx.supabase.from('po_skipped').upsert(
-      unticked.map(i => ({ tenant_id: ctx.tenantId, product_key: i.product_key })),
-      { onConflict: 'tenant_id,product_key', ignoreDuplicates: true }
-    )
+    await skip(ctx, unticked.map(i => i.product_key))
     const { error: delErr } = await ctx.supabase.from('purchase_order_items').delete().eq('tenant_id', ctx.tenantId).in('id', unticked.map(i => i.id))
     if (delErr) return { error: delErr.message }
   }
@@ -386,31 +441,61 @@ export async function sendPurchaseOrder(poId) {
 // Sent POs
 // ---------------------------------------------------------------------------
 
-/** Goods arrived: lines [{ itemId, quantity }] go into stock in the chosen warehouse. */
-export async function receiveGoods(poId, lines, warehouseId = null) {
+/**
+ * What "Receive goods" pre-fills on the purchase bill: the supplier and every
+ * line still pending, with the quantity pending and the last rate paid to this
+ * supplier for the item (blank if never bought).
+ */
+export async function getPOReceivePrefill(poId) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
-  if (!Array.isArray(lines)) return { error: 'Nothing to receive' }
-  const payload = []
-  for (const l of lines) {
-    const text = String(l?.quantity ?? '').trim()
-    if (!text || Number(text) === 0) continue
-    const q = parsePOQuantity(text)
-    if (q === undefined) return { error: 'Quantities must be numbers above 0' }
-    payload.push({ item_id: l.itemId, quantity: q })
-  }
-  if (payload.length === 0) return { error: 'Enter the quantity received on at least one item' }
+  const po = await loadPO(ctx, poId).catch(() => null)
+  if (!po) return { error: 'Purchase order not found' }
+  if (!['sent', 'partly_received'].includes(po.status)) return { error: 'Goods can only be received on a sent PO' }
+  if (!po.creditor_id) return { error: 'This PO has no supplier' }
 
-  const { data, error } = await ctx.supabase.rpc('po_receive', {
-    p_tenant: ctx.tenantId,
-    p_po: poId,
-    p_lines: payload,
-    p_warehouse: warehouseId || null,
-  })
-  if (error) return { error: error.message }
-  revalidate(poId)
-  revalidatePath('/dashboard/inventory', 'layout')
-  return { success: true, status: data }
+  const { data: items } = await ctx.supabase
+    .from('purchase_order_items')
+    .select('id, product_key, product_type, company_id, grade, measurement, thickness, quantity, received, selected')
+    .eq('tenant_id', ctx.tenantId)
+    .eq('po_id', poId)
+    .eq('selected', true)
+  const pending = (items || []).filter(i => Number(i.received) < Number(i.quantity))
+  if (!pending.length) return { error: 'Everything on this PO has been received' }
+
+  // Stock row each line goes into (default warehouse) and its name
+  const options = await loadStockOptions(ctx.supabase, ctx.tenantId)
+  const byKey = new Map(options.map(o => [o.key, o]))
+
+  // Last rate paid to this supplier per stock row
+  const invIds = pending.map(i => byKey.get(i.product_key)?.inventoryId).filter(Boolean)
+  const lastRate = {}
+  if (invIds.length) {
+    const { data: past } = await ctx.supabase
+      .from('purchase_items')
+      .select('inventory_id, rate, created_at, purchase:purchases!inner(creditor_id)')
+      .eq('tenant_id', ctx.tenantId)
+      .eq('purchase.creditor_id', po.creditor_id)
+      .in('inventory_id', invIds)
+      .gt('rate', 0)
+      .order('created_at', { ascending: false })
+      .limit(1000)
+    for (const r of past || []) if (!(r.inventory_id in lastRate)) lastRate[r.inventory_id] = Number(r.rate)
+  }
+
+  const lines = []
+  for (const i of pending) {
+    const opt = byKey.get(i.product_key)
+    if (!opt) continue
+    lines.push({
+      inventory_id: opt.inventoryId,
+      po_item_id: i.id,
+      description: opt.name || realItemName(i),
+      quantity: Number(i.quantity) - Number(i.received),
+      rate: lastRate[opt.inventoryId] ?? '',
+    })
+  }
+  return { po: { id: po.id, po_number: po.po_number, creditor_id: po.creditor_id, creditor_name: po.creditor_name }, lines }
 }
 
 /** The rest isn't coming: close the PO so those items can be ordered again. */
@@ -431,10 +516,7 @@ export async function closePurchaseOrder(poId) {
   return { success: true }
 }
 
-/**
- * Cancel a draft or a sent PO nothing was received on. A cancelled draft's
- * items aren't added back automatically until restocked.
- */
+/** Cancel a draft or a sent PO nothing was received on. A cancelled draft's items aren't re-added automatically until restocked. */
 export async function cancelPurchaseOrder(poId) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
@@ -442,18 +524,9 @@ export async function cancelPurchaseOrder(poId) {
   if (!po) return { error: 'Purchase order not found' }
   if (!['draft', 'sent'].includes(po.status)) return { error: 'This PO can no longer be cancelled' }
 
-  const { data: items } = await ctx.supabase
-    .from('purchase_order_items')
-    .select('product_key, received')
-    .eq('tenant_id', ctx.tenantId)
-    .eq('po_id', poId)
+  const { data: items } = await ctx.supabase.from('purchase_order_items').select('product_key, received').eq('tenant_id', ctx.tenantId).eq('po_id', poId)
   if ((items || []).some(i => Number(i.received) > 0)) return { error: 'Goods were received on this PO — close it instead' }
-  if (po.status === 'draft' && items?.length) {
-    await ctx.supabase.from('po_skipped').upsert(
-      items.map(i => ({ tenant_id: ctx.tenantId, product_key: i.product_key })),
-      { onConflict: 'tenant_id,product_key', ignoreDuplicates: true }
-    )
-  }
+  if (po.status === 'draft') await skip(ctx, (items || []).map(i => i.product_key))
   const now = new Date().toISOString()
   const { error } = await ctx.supabase
     .from('purchase_orders')
@@ -470,10 +543,7 @@ export async function cancelPurchaseOrder(poId) {
 // For Stock alerts and the dashboard
 // ---------------------------------------------------------------------------
 
-/**
- * Open-PO status per product key: { [key]: { poId, poNumber, status, sentAt, quantity, received } }.
- * A sent PO wins over a draft. {} when the feature is off.
- */
+/** Open-PO status per product key: { [key]: { poId, poNumber, status, sentAt, quantity, received } }. A sent PO wins over a draft. */
 export async function getOpenPOStatus(keys) {
   if (!Array.isArray(keys) || keys.length === 0) return {}
   const ctx = await context()
@@ -483,7 +553,7 @@ export async function getOpenPOStatus(keys) {
   for (let i = 0; i < keys.length; i += 200) {
     const { data } = await ctx.supabase
       .from('purchase_order_items')
-      .select('product_key, quantity, received, selected, po:purchase_orders!inner(id, po_number, status, sent_at)')
+      .select('product_key, quantity, received, po:purchase_orders!inner(id, po_number, status, sent_at)')
       .eq('tenant_id', ctx.tenantId)
       .in('product_key', keys.slice(i, i + 200))
       .in('po.status', OPEN_STATUSES)
@@ -504,13 +574,13 @@ export async function getOpenPOStatus(keys) {
   return out
 }
 
-/** Sent POs still waiting for goods, for the dashboard: [{ id, poNumber, companyName, sentAt, pending, ordered }]. */
+/** Sent POs still waiting for goods: [{ id, poNumber, supplierName, sentAt, pending, ordered }]. */
 export async function getPendingDeliveries() {
   const ctx = await context()
   if (ctx.error) return null
   const { data, error } = await ctx.supabase
     .from('purchase_orders')
-    .select('id, po_number, company_name, status, sent_at, purchase_order_items(quantity, received, selected)')
+    .select('id, po_number, creditor_name, company_name, status, sent_at, purchase_order_items(quantity, received, selected)')
     .eq('tenant_id', ctx.tenantId)
     .in('status', ['sent', 'partly_received'])
     .order('sent_at', { ascending: true })
@@ -518,8 +588,14 @@ export async function getPendingDeliveries() {
   if (error) return []
   return (data || []).map(po => {
     const lines = (po.purchase_order_items || []).filter(l => l.selected)
-    const ordered = lines.reduce((s, l) => s + Number(l.quantity), 0)
-    const pending = lines.reduce((s, l) => s + Math.max(0, Number(l.quantity) - Number(l.received)), 0)
-    return { id: po.id, poNumber: po.po_number, companyName: po.company_name || 'No company', status: po.status, sentAt: po.sent_at, ordered, pending }
+    return {
+      id: po.id,
+      poNumber: po.po_number,
+      supplierName: poSupplierName(po),
+      status: po.status,
+      sentAt: po.sent_at,
+      ordered: lines.reduce((s, l) => s + Number(l.quantity), 0),
+      pending: lines.reduce((s, l) => s + Math.max(0, Number(l.quantity) - Number(l.received)), 0),
+    }
   })
 }

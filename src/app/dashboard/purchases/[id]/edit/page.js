@@ -3,14 +3,18 @@ import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { getPurchase } from '@/app/actions/purchases'
 import { getCreditors, getCreditorProducts } from '@/app/actions/creditors'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 import EditPurchaseForm from './edit-purchase-form'
 
 export default async function EditPurchasePage({ params }) {
   const { id } = await params
-  const [purchase, creditors] = await Promise.all([
+  const [purchase, creditors, tenant] = await Promise.all([
     getPurchase(id),
     getCreditors(),
+    getTenant(),
   ])
+  const stockEnabled = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory')
 
   if (!purchase) notFound()
 
@@ -40,6 +44,7 @@ export default async function EditPurchasePage({ params }) {
         purchase={purchase}
         creditors={creditors}
         initialProducts={initialProducts}
+        stockEnabled={stockEnabled}
       />
     </div>
   )
