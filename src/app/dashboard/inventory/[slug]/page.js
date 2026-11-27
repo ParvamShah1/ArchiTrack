@@ -5,6 +5,9 @@ import { getProductConfig } from '@/app/actions/product-config'
 import { getUserRole } from '@/app/actions/auth'
 import { getWarehouses } from '@/app/actions/warehouses'
 import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
+import { getStockLevelMap } from '@/app/actions/stock-levels'
+import { productKey } from '@/lib/item-name-key'
 import Link from 'next/link'
 import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -74,6 +77,23 @@ export default async function ProductInventoryPage({ params }) {
     bucket.companies[companyId].items.push(item)
   }
 
+  // Stock alerts (wholesale feature): levels per product and the total stock of
+  // each product over all warehouses, to colour low / out-of-stock cells.
+  let stockLevels = null
+  let stockTotals = null
+  if (isFeatureEnabled(tenant, 'stock_alerts')) {
+    stockLevels = await getStockLevelMap()
+    if (stockLevels && Object.keys(stockLevels).length) {
+      stockTotals = {}
+      for (const item of filteredInventory) {
+        const k = productKey(item)
+        if (k in stockLevels) stockTotals[k] = (stockTotals[k] || 0) + (Number(item.quantity) || 0)
+      }
+    } else {
+      stockLevels = null
+    }
+  }
+
   const measurements = config?.measurements || []
   const thicknesses = config?.thicknesses || []
   const grades = config?.grades || []
@@ -121,6 +141,8 @@ export default async function ProductInventoryPage({ params }) {
         slug={slug}
         isViewer={isViewer}
         tenant={tenant}
+        stockLevels={stockLevels}
+        stockTotals={stockTotals}
       />
     </div>
   )

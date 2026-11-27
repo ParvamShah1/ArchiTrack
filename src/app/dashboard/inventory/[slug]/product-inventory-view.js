@@ -13,7 +13,7 @@ import TransferStockModal from './transfer-stock-modal'
  * With a single warehouse the warehouse UI is hidden and the page looks as it
  * did before warehouses existed.
  */
-export default function ProductInventoryView({ warehouses = [], groupedData, measurements, thicknesses, grades, productType, slug, isViewer, tenant }) {
+export default function ProductInventoryView({ warehouses = [], groupedData, measurements, thicknesses, grades, productType, slug, isViewer, tenant, stockLevels = null, stockTotals = null }) {
   const multiWarehouse = warehouses.length > 1
   const defaultWarehouse = warehouses.find(w => w.is_default) || warehouses[0]
 
@@ -174,6 +174,8 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
           grades={grades}
           productType={productType}
           isViewer={isViewer}
+          stockLevels={stockLevels}
+          stockTotals={stockTotals}
         />
       )}
 

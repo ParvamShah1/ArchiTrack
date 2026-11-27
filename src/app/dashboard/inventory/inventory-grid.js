@@ -4,6 +4,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { updateInventoryItem } from '@/app/actions/inventory'
 import { useRouter } from 'next/navigation'
 import { getInventoryDims } from '@/lib/inventory-dims'
+import { productKey } from '@/lib/item-name-key'
+import { stockStatus, formatQty } from '@/lib/stock-levels'
+
+// Stock alerts: cell colours for tracked items (total over all warehouses)
+const STATUS_CELL = { out: 'bg-red-50 dark:bg-red-500/10', low: 'bg-amber-50 dark:bg-amber-500/10' }
+const STATUS_TEXT = { out: 'text-red-600 dark:text-red-400', low: 'text-amber-600 dark:text-amber-400' }
 
 /**
  * Detects which 2 dimensions are configured from items and renders a rows × columns grid.
@@ -11,7 +17,7 @@ import { getInventoryDims } from '@/lib/inventory-dims'
  * If only 1 dimension → simple card grid.
  * If 2 dimensions → table with rows × columns.
  */
-export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer }) {
+export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer, stockLevels = null, stockTotals = null }) {
   const [isEditing, setIsEditing] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
@@ -22,6 +28,25 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
     () => getInventoryDims(items, { measurements, thicknesses, grades }),
     [items, measurements, thicknesses, grades]
   )
+
+  // Low / out-of-stock status per item id (only with stock alerts on and a level set)
+  const alertById = useMemo(() => {
+    const m = new Map()
+    if (!stockLevels) return m
+    for (const item of items) {
+      const k = productKey(item)
+      const level = stockLevels[k]
+      const total = stockTotals?.[k] ?? item.quantity
+      const status = stockStatus(total, level)
+      if (status) {
+        m.set(item.id, {
+          status,
+          title: `${status === 'out' ? 'Out of stock' : 'Low stock'}: ${formatQty(total)} in stock (all warehouses), level ${formatQty(level)}`,
+        })
+      }
+    }
+    return m
+  }, [items, stockLevels, stockTotals])
 
   // Build a key for each item based on its dimension values
   function itemKey(item) {
@@ -117,8 +142,9 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
           {axis.values.map(val => {
             const data = quantities[val]
+            const alert = data && alertById.get(data.id)
             return (
-              <div key={val} className="border border-neutral-200 dark:border-neutral-800 rounded-lg p-3">
+              <div key={val} title={alert?.title} className={`border border-neutral-200 dark:border-neutral-800 rounded-lg p-3 ${alert ? STATUS_CELL[alert.status] : ''}`}>
                 <div className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">{val}</div>
                 {isEditing ? (
                   <input
@@ -129,7 +155,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                     className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 ) : (
-                  <div className="text-2xl font-bold text-brand">{data?.quantity || 0}</div>
+                  <div className={`text-2xl font-bold ${alert ? STATUS_TEXT[alert.status] : 'text-brand'}`}>{data?.quantity || 0}</div>
                 )}
               </div>
             )
@@ -169,8 +195,9 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                 {colAxis.values.map(col => {
                   const key = `${row}|${col}`
                   const data = quantities[key]
+                  const alert = data && alertById.get(data.id)
                   return (
-                    <td key={col} className="p-4 text-center border-b border-neutral-200 dark:border-neutral-800">
+                    <td key={col} title={alert?.title} className={`p-4 text-center border-b border-neutral-200 dark:border-neutral-800 ${alert ? STATUS_CELL[alert.status] : ''}`}>
                       {isEditing ? (
                         <input
                           type="number"
@@ -180,7 +207,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                           className="w-20 px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       ) : (
-                        <span className={`font-semibold text-lg ${data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
+                        <span className={`font-semibold text-lg ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
                           {data?.quantity || 0}
                         </span>
                       )}

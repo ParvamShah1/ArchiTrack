@@ -1,8 +1,10 @@
 import Link from 'next/link'
-import { Package, Tags } from 'lucide-react'
+import { Package, Tags, Gauge, AlertTriangle, ChevronRight, ClipboardList } from 'lucide-react'
 import { getInventory } from '@/app/actions/inventory'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
+import { getStockAlerts } from '@/app/actions/stock-levels'
+import { autoFillPurchaseOrders } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import InitializeInventoryButton from './initialize-inventory-button'
@@ -16,7 +18,15 @@ export default async function InventoryPage() {
   ])
   const isViewer = userRole === 'viewer'
   // Item names (wholesale feature): owner/manager manage them here
-  const showItemNames = isFeatureEnabled(tenant, 'item_aliases') && (userRole === 'owner' || userRole === 'manager')
+  const canManage = userRole === 'owner' || userRole === 'manager'
+  const showItemNames = isFeatureEnabled(tenant, 'item_aliases') && canManage
+  // Stock alerts (wholesale feature): owner/manager set levels and see the counts here
+  const showStockAlerts = isFeatureEnabled(tenant, 'stock_alerts') && canManage
+  const showPurchaseOrders = isFeatureEnabled(tenant, 'purchase_orders') && canManage
+  if (showPurchaseOrders) await autoFillPurchaseOrders()
+  const alerts = showStockAlerts ? await getStockAlerts() : null
+  const outCount = alerts?.out.length || 0
+  const lowCount = alerts?.low.length || 0
 
   const hasNoInventory = inventory.length === 0
 
@@ -36,6 +46,22 @@ export default async function InventoryPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {showPurchaseOrders && (
+              <Link
+                href="/dashboard/inventory/purchase-orders"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
+              >
+                <ClipboardList size={18} /> Purchase orders
+              </Link>
+            )}
+            {showStockAlerts && (
+              <Link
+                href="/dashboard/inventory/stock-levels"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
+              >
+                <Gauge size={18} /> Stock levels
+              </Link>
+            )}
             {showItemNames && (
               <Link
                 href="/dashboard/inventory/item-names"
@@ -48,6 +74,21 @@ export default async function InventoryPage() {
           </div>
         </div>
       </div>
+
+      {showStockAlerts && (outCount > 0 || lowCount > 0) && (
+        <Link
+          href="/dashboard/inventory/stock-alerts"
+          className="mb-6 flex items-center gap-3 px-4 sm:px-5 min-h-[56px] py-3 rounded-2xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/15 transition-colors"
+        >
+          <AlertTriangle size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="flex-1 text-sm sm:text-base text-neutral-900 dark:text-neutral-100">
+            {outCount > 0 && <><b className="text-red-600 dark:text-red-400">{outCount}</b> out of stock</>}
+            {outCount > 0 && lowCount > 0 && <span className="text-neutral-400"> · </span>}
+            {lowCount > 0 && <><b className="text-amber-700 dark:text-amber-400">{lowCount}</b> low stock</>}
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-neutral-400" />
+        </Link>
+      )}
 
       {productTypes.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
