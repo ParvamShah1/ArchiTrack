@@ -5,6 +5,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
+import { learnItemNames } from '@/lib/item-names'
+import { realItemName } from '@/lib/item-name-key'
 import { salespersonFieldsFromForm, resolveSalespersonIds } from '@/lib/salespersons'
 import { normalizeRateUnit, parseArea, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
@@ -19,17 +21,31 @@ const PAGE_SIZE = 50
 // The per-piece amount is scaled by the rate unit's factor derived from the
 // description: sqft → area (8×4), rft → length (8ft), cft → W×T×L÷144
 // (2×0.5 ... 8ft). Mirrors the form-side math exactly (perPieceFactor).
-function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit, description) {
+// Stock lines size from their inventory row first (the line may be billed under
+// another name with no size in it — Item names feature), like the form does.
+function computeItemAmount(quantity, rate, discountType, discountValue, rateUnit, description, inv = null) {
   const q = parseFloat(quantity) || 0
   const r = parseFloat(rate) || 0
   const d = parseFloat(discountValue) || 0
   const effRate = discountType === 'percentage'
     ? Math.max(0, r * (1 - d / 100))
     : Math.max(0, r - d)
-  const area = parseArea(description)
-  const wood = parseWood(description)
+  const area = parseArea(inv?.measurement) || parseArea(description)
+  const wood = parseWood(description) || (inv ? parseWood(realItemName(inv)) : null)
   const perUnit = effRate * perPieceFactor({ rate_unit: rateUnit, area, wood })
   return q * perUnit
+}
+
+// Inventory rows (with company name) for the stock lines of a quotation
+async function inventoryForItems(supabase, tenantId, items) {
+  const ids = [...new Set(items.map(i => i.inventory_id).filter(Boolean))]
+  if (ids.length === 0) return new Map()
+  const { data } = await supabase
+    .from('inventory')
+    .select('id, product_type, grade, measurement, thickness, company:companies(name)')
+    .eq('tenant_id', tenantId)
+    .in('id', ids)
+  return new Map((data || []).map(i => [i.id, i]))
 }
 
 // ---- Per-line photos -------------------------------------------------------
@@ -181,9 +197,10 @@ export async function createQuotation(formData) {
     const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
     const includePhotos = formData.get('include_photos') === 'true'
 
+    const invById = await inventoryForItems(supabase, tenantId, items)
     const itemRows = items.map((item) => {
       const rateUnit = normalizeRateUnit(item.rate_unit)
-      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description, invById.get(item.inventory_id))
       return {
         tenant_id: tenantId,
         photo_path: includePhotos && item.photo_path ? item.photo_path : null,
@@ -272,6 +289,9 @@ export async function createQuotation(formData) {
       return { error: iErr.message }
     }
 
+    // Names typed on stock lines become suggestions next time (Item names feature)
+    await learnItemNames(supabase, tenantId, itemRows)
+
     revalidatePath('/dashboard/quotations')
     return { success: true, quotationId: quotation.id }
   } catch (error) {
@@ -306,9 +326,10 @@ export async function updateQuotation(quotationId, formData) {
     const showDiscountedRate = formData.get('show_discounted_rate') === 'true'
     const includePhotos = formData.get('include_photos') === 'true'
 
+    const invById = await inventoryForItems(supabase, tenantId, items)
     const itemRows = items.map((item) => {
       const rateUnit = normalizeRateUnit(item.rate_unit)
-      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description)
+      const amount = computeItemAmount(item.quantity, item.rate, item.discount_type, item.discount_value, rateUnit, item.description, invById.get(item.inventory_id))
       return {
         tenant_id: tenantId,
         quotation_id: quotationId,
@@ -397,6 +418,7 @@ export async function updateQuotation(quotationId, formData) {
     await supabase.from('quotation_items').delete().eq('quotation_id', quotationId).eq('tenant_id', tenantId)
     const { error: iErr } = await supabase.from('quotation_items').insert(itemRows)
     if (iErr) return { error: iErr.message }
+    await learnItemNames(supabase, tenantId, itemRows)
 
     const stillUsed = new Set(itemRows.map(r => r.photo_path).filter(Boolean))
     await removeStoragePaths(oldOwned.filter(p => !stillUsed.has(p)))

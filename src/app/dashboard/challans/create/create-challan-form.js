@@ -13,11 +13,12 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
 import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
+import { useItemNames } from '@/components/item-names/use-item-names'
 import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -156,23 +157,34 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     return qty * perUnit
   }
 
+  // Item names: stock lines print the name picked for this customer
+  const itemNames = useItemNames({
+    enabled: itemNamesEnabled && inventoryEnabled,
+    customerId: isWalkin ? walkinCustomerId : selectedCustomerId,
+    inventory,
+    setItems,
+  })
+
   // Add item from inventory
-  function addInventoryItem(inventoryId) {
+  function addInventoryItem(value) {
+    const { inventoryId, pickedName } = itemNames.parsePick(value)
     const inventoryItem = inventory.find(i => i.id === inventoryId)
     if (!inventoryItem) return
 
     // Build description
-    const description = [inventoryItem.company?.name, inventoryItem.product_type, inventoryItem.grade, inventoryItem.measurement, inventoryItem.thickness].filter(Boolean).join(' ')
+    const realName = [inventoryItem.company?.name, inventoryItem.product_type, inventoryItem.grade, inventoryItem.measurement, inventoryItem.thickness].filter(Boolean).join(' ')
+    const { description, nameSource } = itemNames.startName(inventoryItem, pickedName)
 
     const newItem = {
       id: Date.now(),
       inventory_id: inventoryItem.id,
       description,
+      nameSource,
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
       area: parseArea(inventoryItem.measurement),
-      wood: parseWood(description),
+      wood: parseWood(description) || parseWood(realName),
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
@@ -188,6 +200,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       newItem.amount = computeAmount(newItem)
     }
 
+    // No name to start with → put the cursor in the name box (its list opens)
+    if (!description) setFocusItemId(newItem.id)
     setItems([...items, newItem])
   }
 
@@ -292,7 +306,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         if (field === 'description') {
           const inv = updated.inventory_id ? inventory.find(i => i.id === updated.inventory_id) : null
           updated.area = parseArea(inv?.measurement) || parseArea(value)
-          updated.wood = parseWood(value)
+          updated.wood = parseWood(value) || (inv ? parseWood(itemNames.realName(inv)) : null)
+          // Edited by hand → no longer follows the customer's last-billed name
+          if (updated.nameSource) updated.nameSource = 'typed'
           updated.rate_unit = resolveRateUnit(updated.rate_unit, updated)
         }
 
@@ -315,10 +331,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
   // Show the warehouse on each pick only when the business runs more than one
   const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
-  const inventoryOptions = inventory.map(item => ({
-    value: item.id,
-    label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
-  }))
+  const inventoryLabel = (item) => [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryOptions = [
+    ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
+    // Other names find the item too (only once something is typed)
+    ...itemNames.searchOptions(inventoryLabel),
+  ]
 
   // Calculate totals
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
@@ -355,6 +373,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
 
     if (items.length === 0) {
       alert('Please add at least one item')
+      return
+    }
+    if (itemNames.enabled && items.some(it => it.inventory_id && !String(it.description || '').trim())) {
+      alert('Pick or type the name to print for every stock item')
       return
     }
 
@@ -727,9 +749,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     {item.inventory_id ? (
                       <div>
                         <DescriptionSuggest
+                          inputRef={(el) => focusNewItem(el, item.id)}
                           value={item.description}
                           onChange={(v) => updateItem(item.id, 'description', v)}
-                          onPick={() => {}}
+                          onPick={(s) => updateItem(item.id, 'description', s.description)}
+                          suggestions={itemNames.lineSuggestions(item)}
+                          showAllOnFocus={itemNames.enabled}
+                          placeholder={itemNames.enabled ? 'Pick or type the name to print' : undefined}
+                          caption={itemNames.stockCaption(item)}
+                          // Empty name is caught on save with a clear message (the hidden
+                          // mobile/desktop copy would block the browser's own check silently)
+                          required={!(itemNames.enabled && item.inventory_id)}
                           onInput={autoGrowTextarea}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                         />
@@ -1080,9 +1110,17 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         {item.inventory_id ? (
                           <div>
                             <DescriptionSuggest
+                              inputRef={(el) => focusNewItem(el, item.id)}
                               value={item.description}
                               onChange={(v) => updateItem(item.id, 'description', v)}
-                              onPick={() => {}}
+                              onPick={(s) => updateItem(item.id, 'description', s.description)}
+                              suggestions={itemNames.lineSuggestions(item)}
+                              showAllOnFocus={itemNames.enabled}
+                              placeholder={itemNames.enabled ? 'Pick or type the name to print' : undefined}
+                              caption={itemNames.stockCaption(item)}
+                              // Empty name is caught on save with a clear message (the hidden
+                              // mobile/desktop copy would block the browser's own check silently)
+                              required={!(itemNames.enabled && item.inventory_id)}
                               onInput={autoGrowTextarea}
                               className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden"
                             />

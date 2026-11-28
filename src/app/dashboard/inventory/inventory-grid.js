@@ -3,7 +3,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { updateInventoryItem } from '@/app/actions/inventory'
 import { useRouter } from 'next/navigation'
+import { Search } from 'lucide-react'
 import { getInventoryDims } from '@/lib/inventory-dims'
+import { productKey } from '@/lib/item-name-key'
+import { stockStatus, formatQty } from '@/lib/stock-levels'
+
+// Stock alerts: cell colours for tracked items (total over all warehouses)
+const STATUS_CELL = { out: 'bg-red-50 dark:bg-red-500/10', low: 'bg-amber-50 dark:bg-amber-500/10' }
+const STATUS_TEXT = { out: 'text-red-600 dark:text-red-400', low: 'text-amber-600 dark:text-amber-400' }
 
 /**
  * Detects which 2 dimensions are configured from items and renders a rows × columns grid.
@@ -11,17 +18,41 @@ import { getInventoryDims } from '@/lib/inventory-dims'
  * If only 1 dimension → simple card grid.
  * If 2 dimensions → table with rows × columns.
  */
-export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer }) {
+export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer, stockLevels = null, stockTotals = null }) {
   const [isEditing, setIsEditing] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  // Card view search / filter / sort (shown when a company has many values,
+  // e.g. 80 design codes as grades)
+  const [query, setQuery] = useState('')
+  const [show, setShow] = useState('all') // all | in | low | out
+  const [sortBy, setSortBy] = useState('name') // name | stock
   const router = useRouter()
 
   const dims = useMemo(
     () => getInventoryDims(items, { measurements, thicknesses, grades }),
     [items, measurements, thicknesses, grades]
   )
+
+  // Low / out-of-stock status per item id (only with stock alerts on and a level set)
+  const alertById = useMemo(() => {
+    const m = new Map()
+    if (!stockLevels) return m
+    for (const item of items) {
+      const k = productKey(item)
+      const level = stockLevels[k]
+      const total = stockTotals?.[k] ?? item.quantity
+      const status = stockStatus(total, level)
+      if (status) {
+        m.set(item.id, {
+          status,
+          title: `${status === 'out' ? 'Out of stock' : 'Low stock'}: ${formatQty(total)} in stock (all warehouses), level ${formatQty(level)}`,
+        })
+      }
+    }
+    return m
+  }, [items, stockLevels, stockTotals])
 
   // Build a key for each item based on its dimension values
   function itemKey(item) {
@@ -111,15 +142,81 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
     const axis = dims[0]
     if (!axis) return <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">No inventory items</p>
 
+    const many = axis.values.length > 12
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const loose = query.replace(/\s+/g, '').toLowerCase()
+    let values = axis.values.filter(val => {
+      if (!many) return true
+      const v = String(val).toLowerCase()
+      if (words.length && !(words.every(w => v.includes(w)) || (loose && v.replace(/\s+/g, '').includes(loose)))) return false
+      const data = quantities[val]
+      if (show === 'in') return (data?.quantity || 0) > 0
+      if (show === 'low' || show === 'out') return alertById.get(data?.id)?.status === show
+      return true
+    })
+    if (many && sortBy === 'stock') {
+      values = [...values].sort((a, b) => (quantities[a]?.quantity || 0) - (quantities[b]?.quantity || 0))
+    }
+
     return (
       <div>
         {editButtons}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {axis.values.map(val => {
+        {many && (
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
+            <div className="relative flex-1">
+              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Search ${axis.label.toLowerCase()}…`}
+                className="w-full pl-10 pr-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                ['all', 'All'],
+                ['in', 'In stock'],
+                ...(stockLevels ? [['low', 'Low'], ['out', 'Out of stock']] : []),
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setShow(key)}
+                  className={`px-3 min-h-[40px] rounded-lg text-sm font-medium border transition-colors ${
+                    show === key
+                      ? 'bg-brand text-brand-contrast border-brand'
+                      : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/5'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort"
+                className="px-3 min-h-[40px] text-sm border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900"
+              >
+                <option value="name">Sort: {axis.label}</option>
+                <option value="stock">Sort: lowest stock</option>
+              </select>
+            </div>
+          </div>
+        )}
+        {many && (
+          <p className="text-sm text-neutral-500 mb-3">
+            {values.length === axis.values.length ? `${axis.values.length} ${axis.label.toLowerCase()}` : `Showing ${values.length} of ${axis.values.length}`}
+          </p>
+        )}
+        {values.length === 0 && <p className="text-center text-neutral-500 py-8">Nothing matches</p>}
+        <div className={many ? 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3'}>
+          {values.map(val => {
             const data = quantities[val]
+            const alert = data && alertById.get(data.id)
             return (
-              <div key={val} className="border border-neutral-200 dark:border-neutral-800 rounded-lg p-3">
-                <div className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">{val}</div>
+              <div key={val} title={alert?.title} className={`border border-neutral-200 dark:border-neutral-800 rounded-lg ${many ? 'p-2.5' : 'p-3'} ${alert ? STATUS_CELL[alert.status] : ''}`}>
+                <div className={`${many ? 'text-xs mb-1 truncate' : 'text-sm mb-2'} font-medium text-neutral-600 dark:text-neutral-400`}>{val}</div>
                 {isEditing ? (
                   <input
                     type="number"
@@ -129,7 +226,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                     className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 ) : (
-                  <div className="text-2xl font-bold text-brand">{data?.quantity || 0}</div>
+                  <div className={`${many ? 'text-xl' : 'text-2xl'} font-bold ${alert ? STATUS_TEXT[alert.status] : 'text-brand'}`}>{data?.quantity || 0}</div>
                 )}
               </div>
             )
@@ -169,8 +266,9 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                 {colAxis.values.map(col => {
                   const key = `${row}|${col}`
                   const data = quantities[key]
+                  const alert = data && alertById.get(data.id)
                   return (
-                    <td key={col} className="p-4 text-center border-b border-neutral-200 dark:border-neutral-800">
+                    <td key={col} title={alert?.title} className={`p-4 text-center border-b border-neutral-200 dark:border-neutral-800 ${alert ? STATUS_CELL[alert.status] : ''}`}>
                       {isEditing ? (
                         <input
                           type="number"
@@ -180,7 +278,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                           className="w-20 px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       ) : (
-                        <span className={`font-semibold text-lg ${data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
+                        <span className={`font-semibold text-lg ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
                           {data?.quantity || 0}
                         </span>
                       )}

@@ -29,14 +29,18 @@ export default function SearchableSelect({
   // Word-order-independent search: every typed word must appear somewhere in
   // the label ("gurjan posh" finds "POSH GURJAN 2DC PLY"). Falls back to a
   // spacing-insensitive match so "2dcply" still finds "2DC PLY".
+  //
+  // Options may carry `searchText` (matched instead of the label) and
+  // `searchOnly` (hidden until something is typed) — e.g. an item's other
+  // names, which should find it without doubling the browse list.
   const q = query.trim().toLowerCase()
   const filtered = q
     ? options.filter(o => {
-        const label = o.label.toLowerCase()
+        const label = (o.searchText ?? o.label).toLowerCase()
         if (q.split(/\s+/).every(word => label.includes(word))) return true
         return label.replace(/\s+/g, '').includes(q.replace(/\s+/g, ''))
       })
-    : options
+    : options.filter(o => !o.searchOnly)
 
   useEffect(() => {
     function handleClickOutside(e) {

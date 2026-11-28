@@ -50,6 +50,7 @@ export default async function CreateChallanPage() {
           saveWalkinCustomers={tenant?.save_walkin_customers === true}
           inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
           igstEnabled={tenant?.enable_igst === true}
+          itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
           salespersonsEnabled={salespersonsOn}
           salespersons={salespersons}
           canAddSalesperson={role === 'owner'}

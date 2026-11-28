@@ -7,6 +7,7 @@ import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, staffLandingPath } from '@/lib/features'
 import DashboardReports, { DashboardReportsSkeleton } from './dashboard-reports'
 import CodeToCodeInsights, { CodeToCodeInsightsSkeleton } from './code-to-code-insights'
+import StockAlertCards, { StockAlertCardsSkeleton } from './stock-alert-cards'
 
 const inr = (n) => {
   if (n == null) return '—'
@@ -24,6 +25,8 @@ export default async function DashboardPage() {
   const codeToCodeOn = isFeatureEnabled(tenant, 'code_to_code')
   const customersOn = isFeatureEnabled(tenant, 'customers')
   const inventoryOn = isFeatureEnabled(tenant, 'inventory')
+  const stockAlertsOn = inventoryOn && isFeatureEnabled(tenant, 'stock_alerts')
+  const purchaseOrdersOn = inventoryOn && isFeatureEnabled(tenant, 'purchase_orders')
   if (role && role !== 'owner') {
     const landing = staffLandingPath(tenant)
     if (landing) redirect(landing)
@@ -99,6 +102,13 @@ export default async function DashboardPage() {
           subClass="text-brand"
         />}
       </div>
+
+      {/* Out of stock / Low stock (wholesale feature) */}
+      {(stockAlertsOn || purchaseOrdersOn) && (
+        <Suspense fallback={<StockAlertCardsSkeleton />}>
+          <StockAlertCards purchaseOrdersOn={purchaseOrdersOn} />
+        </Suspense>
+      )}
 
       {/* Sales Overview + Recent Challans — both come from challans */}
       {challansOn && (

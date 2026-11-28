@@ -23,12 +23,20 @@ export const FEATURES = [
 
 export const FEATURE_KEYS = FEATURES.map(f => f.key)
 
-// Optional extras that are OFF by default; the business owner switches them on
-// in Settings → Challans & Receipts → Optional features (stored in
-// tenants.enabled_features, written server-side after an owner check).
+// Optional extras that are OFF by default (stored in tenants.enabled_features,
+// written server-side only — a DB trigger ignores changes from logged-in users).
+//   - no `admin`: the business owner switches it in Settings → Challans &
+//     Receipts → Optional features
+//   - `admin: true`: only the super admin switches it, at /admin/tenants/[id]
+//     (features for particular clients, e.g. wholesale)
 export const OPTIONAL_FEATURES = [
   { key: 'salespersons', label: 'Salespersons', href: '/dashboard/salespersons', description: 'Salesperson list, pick-from-list on sites/challans/quotations, and salesperson-wise statistics.' },
+  { key: 'item_aliases', label: 'Item names', href: '/dashboard/inventory/item-names', admin: true, group: 'wholesale', description: 'Bill one stock item under different names. The salesperson picks the name on each challan/quotation line; stock stays on the real item.' },
+  { key: 'stock_alerts', label: 'Stock alerts', href: '/dashboard/inventory/stock-alerts', admin: true, group: 'wholesale', description: 'Low-stock level per item, with Out of stock and Low stock lists on the dashboard and in Inventory.' },
+  { key: 'purchase_orders', label: 'Purchase orders', href: '/dashboard/purchases/orders', admin: true, group: 'wholesale', description: 'Purchase orders to suppliers (creditors), one WhatsApp message per supplier. Receiving goods records the purchase bill and adds the stock; low-stock items can go into draft POs automatically.' },
 ]
+
+export const ADMIN_OPTIONAL_FEATURES = OPTIONAL_FEATURES.filter(f => f.admin)
 
 export const OPTIONAL_FEATURE_KEYS = OPTIONAL_FEATURES.map(f => f.key)
 
