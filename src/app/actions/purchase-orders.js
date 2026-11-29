@@ -286,11 +286,34 @@ export async function getPurchaseOrder(id) {
   }
 }
 
-/** Every stock product, for adding lines to a PO. */
-export async function getPOItemOptions() {
+/**
+ * (companyId, productType) → the supplier (creditor id) set for that item, or
+ * null. Same rule as the database's po_supplier_for: the company's supplier,
+ * else the product type's.
+ */
+async function supplierLookup(ctx) {
+  const [{ data: cos }, { data: types }] = await Promise.all([
+    ctx.supabase.from('companies').select('id, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
+    ctx.supabase.from('product_types').select('name, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
+  ])
+  const byCompany = new Map((cos || []).map(c => [c.id, c.supplier_id]))
+  const byType = new Map((types || []).map(t => [String(t.name || '').trim().toLowerCase(), t.supplier_id]))
+  return (companyId, productType) =>
+    (companyId && byCompany.get(companyId)) || byType.get(String(productType || '').trim().toLowerCase()) || null
+}
+
+/**
+ * Stock products that can be added to a PO: only the PO's supplier's items
+ * (Purchase orders → Suppliers). A draft with no supplier yet gets everything.
+ */
+export async function getPOItemOptions(poId) {
   const ctx = await context()
   if (ctx.error) return []
-  return loadStockOptions(ctx.supabase, ctx.tenantId)
+  const options = await loadStockOptions(ctx.supabase, ctx.tenantId)
+  const po = poId ? await loadPO(ctx, poId).catch(() => null) : null
+  if (!po?.creditor_id) return options
+  const supplierOf = await supplierLookup(ctx)
+  return options.filter(o => supplierOf(o.companyId, o.productType) === po.creditor_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +351,19 @@ export async function addPOItem(inventoryId, quantityText, poId = null) {
   if (ctx.error) return { error: ctx.error }
   const quantity = parsePOQuantity(quantityText)
   if (quantity === undefined) return { error: 'Enter a quantity above 0' }
+  if (poId) {
+    // Only this PO's supplier's items go on it
+    const [po, { data: inv }] = await Promise.all([
+      loadPO(ctx, poId).catch(() => null),
+      ctx.supabase.from('inventory').select('company_id, product_type').eq('tenant_id', ctx.tenantId).eq('id', inventoryId).maybeSingle(),
+    ])
+    if (po?.creditor_id && inv) {
+      const s = (await supplierLookup(ctx))(inv.company_id, inv.product_type)
+      if (s !== po.creditor_id) {
+        return { error: s ? 'This item comes from a different supplier — add it to that supplier\'s PO' : 'This item has no supplier set — set it in Purchase orders → Suppliers first' }
+      }
+    }
+  }
   const { data, error } = await ctx.supabase.rpc('po_add_line', {
     p_tenant: ctx.tenantId,
     p_inventory: inventoryId,

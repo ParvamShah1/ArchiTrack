@@ -58,6 +58,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       return {
         id: Date.now() + index,
         inventory_id: item.inventory_id,
+        // Line made from a customer's pending item — kept so it still counts as delivered
+        pending_item_id: item.pending_item_id || null,
         description: item.description,
         quantity: item.quantity,
         rate: item.rate || 0,
@@ -139,7 +141,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
-    setSalespersonIds([])
+    // Switching customer picks that customer's own salesperson
+    setSalespersonIds((salespersonsEnabled && customerId && customers.find(c => c.id === customerId)?.salesperson_ids) || [])
     setSiteProducts([])
     getRateHistory(customerId || null).then(setRateHistory)
 
@@ -451,6 +454,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     formData.append('notes', internalNotes.trim())
     formData.append('items', JSON.stringify(items.map(item => ({
       inventory_id: item.inventory_id,
+      pending_item_id: item.pending_item_id || null,
       description: item.description,
       quantity: item.quantity,
       rate: item.rate,

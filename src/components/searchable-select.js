@@ -55,8 +55,15 @@ export default function SearchableSelect({
 
   useEffect(() => {
     if (!open || !listRef.current) return
-    const el = listRef.current.querySelector(`[data-index="${highlightIndex}"]`)
-    if (el) el.scrollIntoView({ block: 'nearest' })
+    const list = listRef.current
+    const el = list.querySelector(`[data-index="${highlightIndex}"]`)
+    if (!el) return
+    // Scroll only the list itself. scrollIntoView also scrolls any ancestor
+    // (even an overflow-hidden card), which shifted the page under the dropdown.
+    if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop
+    else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight
+    }
   }, [highlightIndex, open])
 
   function openDropdown() {
@@ -229,7 +236,7 @@ export default function SearchableSelect({
         )}
         <ul
           ref={listRef}
-          className="max-h-60 overflow-auto py-1"
+          className="relative max-h-60 overflow-auto py-1"
         >
           {filtered.length === 0 ? (
             <li className="px-4 py-2 text-sm text-neutral-500 dark:text-neutral-400">No matches</li>

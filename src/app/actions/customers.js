@@ -6,6 +6,20 @@ import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
+import { isSalespersonsEnabled, resolveSalespersonIds } from '@/lib/salespersons'
+
+// Salespersons feature: the customer's own salesperson(s), auto-filled wherever
+// the customer is picked. Returns { salesperson_ids } to save, {} when the
+// feature is off, or { error }.
+async function customerSalespersonFields(supabase, tenantId, formData) {
+  if (!(await isSalespersonsEnabled())) return {}
+  try {
+    const { ids } = await resolveSalespersonIds(supabase, tenantId, formData.getAll('salesperson_ids'))
+    return { salesperson_ids: ids }
+  } catch (e) {
+    return { error: e.message }
+  }
+}
 
 // Lightweight list of all customers — used by challan-create / challan-edit dropdowns.
 export async function getCustomers() {
@@ -104,6 +118,9 @@ export async function createCustomer(formData) {
     phone: formData.get('phone'),
     email: formData.get('email') || null,
   }
+  const sp = await customerSalespersonFields(supabase, tenantId, formData)
+  if (sp.error) return { error: sp.error }
+  if (sp.salesperson_ids?.length) customerData.salesperson_ids = sp.salesperson_ids
 
   const { data: customer, error } = await supabase
     .from('customers')
@@ -195,6 +212,9 @@ export async function updateCustomer(id, formData) {
     phone: formData.get('phone'),
     email: formData.get('email') || null,
   }
+  const sp = await customerSalespersonFields(supabase, tenantId, formData)
+  if (sp.error) return { error: sp.error }
+  if (sp.salesperson_ids) customerData.salesperson_ids = sp.salesperson_ids
 
   const { error } = await supabase
     .from('customers')

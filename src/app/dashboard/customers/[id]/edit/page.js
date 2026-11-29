@@ -2,6 +2,11 @@ import { getCustomer, updateCustomer } from '@/app/actions/customers'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
+import { getUserRole } from '@/app/actions/auth'
+import { getSalespersons } from '@/app/actions/salespersons'
+import SalespersonPicker from '@/components/salesperson-picker'
 
 export default async function EditCustomerPage({ params }) {
   const { id } = await params
@@ -10,6 +15,9 @@ export default async function EditCustomerPage({ params }) {
   if (!customer) {
     notFound()
   }
+  const [tenant, role] = await Promise.all([getTenant(), getUserRole()])
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   async function handleUpdate(formData) {
     'use server'
@@ -82,6 +90,19 @@ export default async function EditCustomerPage({ params }) {
               placeholder="customer@example.com"
             />
           </div>
+
+          {/* Salesperson (Salespersons feature) — auto-fills wherever this customer is picked */}
+          {salespersonsOn && (
+            <div>
+              <label className="block text-sm font-medium mb-2">
+                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              </label>
+              <SalespersonPicker salespersons={salespersons} defaultValue={customer.salesperson_ids || []} canAdd={role === 'owner'} />
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                Filled in automatically on this customer&apos;s challans, quotations and new sites. Can still be changed there.
+              </p>
+            </div>
+          )}
 
           {/* Actions */}
           <div className="flex gap-3 pt-4">

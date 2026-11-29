@@ -115,7 +115,7 @@ export default async function NewSitePage({ searchParams }) {
               </label>
               <SalespersonPicker
                 salespersons={salespersons}
-                defaultValue={[]}
+                defaultValue={customer.salesperson_ids || []}
                 canAdd={role === 'owner'}
               />
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site.</p>

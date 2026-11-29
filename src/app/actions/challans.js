@@ -1,12 +1,13 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { getTenantId } from '@/lib/tenant'
+import { getTenant, getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
+import { isPendingItemsEnabled, checkPendingLinks, recordPending } from '@/lib/pending-items'
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 import { learnItemNames } from '@/lib/item-names'
@@ -176,6 +177,7 @@ export async function createChallan(formData) {
     // Parse items from form data
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson)
+    await checkPendingLinks(supabase, tenantId, items)
 
     // Get tax, transport, and labour values
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
@@ -360,6 +362,8 @@ export async function createChallan(formData) {
         discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,
         inventory_id: item.inventory_id || null,
+        // Line made from a customer's pending item (Pending items)
+        ...(item.pending_item_id ? { pending_item_id: item.pending_item_id } : {}),
       })))
 
     if (itemsError) {
@@ -412,6 +416,16 @@ export async function createChallan(formData) {
       }
     }
 
+    // Pending items: what the customer ordered beyond the stock is kept as
+    // pending lines for them (the challan itself only bills what went out).
+    const shortLines = items
+      .filter(i => i.inventory_id && Number(i.pending_quantity) > 0)
+      .map(i => ({ inventory_id: i.inventory_id, quantity: Number(i.pending_quantity) }))
+    if (shortLines.length && isPendingItemsEnabled(await getTenant())) {
+      const pendingErr = await recordPending(supabase, tenantId, { customerId, challanId: challan.id, lines: shortLines })
+      if (pendingErr) console.error('Error saving pending items:', pendingErr)
+    }
+
     revalidatePath('/dashboard/challans')
     revalidatePath('/dashboard')
     if (customerId) {
@@ -438,6 +452,7 @@ export async function updateChallan(challanId, formData) {
     // Parse new items from form data
     const itemsJson = formData.get('items')
     const newItems = JSON.parse(itemsJson)
+    await checkPendingLinks(supabase, tenantId, newItems)
 
     // Get existing challan with items
     const { data: existingChallan, error: fetchError } = await supabase
@@ -649,6 +664,8 @@ export async function updateChallan(challanId, formData) {
         discount_value: parseFloat(item.discount_value) || 0,
         amount: item.amount,
         inventory_id: item.inventory_id || null,
+        // Line made from a customer's pending item (Pending items)
+        ...(item.pending_item_id ? { pending_item_id: item.pending_item_id } : {}),
       })))
 
     if (newItemsError) {

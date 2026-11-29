@@ -176,8 +176,9 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      {/* Lines, grouped by product type */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
+      {/* Lines, grouped by product type. No overflow-hidden here: it would clip
+          the "Add an item" dropdown at the card's edge. */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
         <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 flex justify-between gap-3">
           <span>
             {isDraft
@@ -202,7 +203,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
             </div>
           ))
         )}
-        {isDraft && <AddLine poId={po.id} onAdded={() => router.refresh()} />}
+        {isDraft && <AddLine poId={po.id} hasSupplier={!!po.creditor_id} onAdded={() => router.refresh()} />}
       </div>
 
       {/* Notes */}
@@ -350,7 +351,7 @@ function SentLine({ item }) {
   )
 }
 
-function AddLine({ poId, onAdded }) {
+function AddLine({ poId, hasSupplier, onAdded }) {
   const [options, setOptions] = useState(null)
   const [pick, setPick] = useState('')
   const [qty, setQty] = useState('')
@@ -359,9 +360,9 @@ function AddLine({ poId, onAdded }) {
 
   useEffect(() => {
     let live = true
-    getPOItemOptions().then(r => { if (live) setOptions(r) })
+    getPOItemOptions(poId).then(r => { if (live) setOptions(r) })
     return () => { live = false }
-  }, [])
+  }, [poId])
 
   async function add() {
     setBusy(true)
@@ -375,15 +376,19 @@ function AddLine({ poId, onAdded }) {
   }
 
   return (
-    <div className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-white/[0.02]">
-      <p className="text-sm font-medium mb-2">Add an item</p>
+    <div className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-white/[0.02] rounded-b-2xl">
+      <p className="text-sm font-medium">Add an item</p>
+      <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
+        {hasSupplier ? 'Only this supplier\u2019s items are listed.' : 'Choose the supplier to see only their items.'} Set who supplies what in{' '}
+        <Link href="/dashboard/purchases/orders/suppliers" className="text-brand underline">Suppliers</Link>.
+      </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="flex-1 min-w-0">
           <SearchableSelect
             options={(options || []).map(o => ({ value: o.inventoryId, label: `${o.name}  (stock ${formatQty(o.stock)})` }))}
             value={pick}
             onChange={setPick}
-            placeholder={options ? 'Search any stock item…' : 'Loading items…'}
+            placeholder={!options ? 'Loading items…' : options.length ? 'Search stock item…' : 'No items set for this supplier yet'}
             disabled={!options}
           />
         </div>

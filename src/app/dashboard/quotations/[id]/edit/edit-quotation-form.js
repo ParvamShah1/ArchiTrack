@@ -162,6 +162,8 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       if (customer) {
         setCustomerName(customer.name)
         setPhone(customer.phone || '')
+        // The customer's own salesperson is picked automatically
+        if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
         const customerSites = await getSitesByCustomer(customerId)
         setSites(customerSites)
       }

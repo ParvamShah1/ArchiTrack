@@ -1,13 +1,15 @@
 import Link from 'next/link'
-import { Package, Tags, Gauge, AlertTriangle, ChevronRight, ClipboardList } from 'lucide-react'
+import { Package, Tags, Gauge, AlertTriangle, ChevronRight, ClipboardList, TableProperties } from 'lucide-react'
 import { getInventory } from '@/app/actions/inventory'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { autoFillPurchaseOrders } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
-import { isFeatureEnabled } from '@/lib/features'
+import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
+import { productKey, realItemName } from '@/lib/item-name-key'
 import InitializeInventoryButton from './initialize-inventory-button'
+import InventorySearch from './inventory-search'
 
 export default async function InventoryPage() {
   const [inventory, productTypes, userRole, tenant] = await Promise.all([
@@ -36,6 +38,29 @@ export default async function InventoryPage() {
     countByType[item.product_type] = (countByType[item.product_type] || 0) + item.quantity
   }
 
+  // Master search: one entry per product (company-grouped rows only, like the
+  // product type pages), stock totalled over all warehouses.
+  const slugByType = new Map(productTypes.map(t => [t.name, t.slug]))
+  const searchMap = new Map()
+  const warehouseNames = new Set()
+  for (const item of inventory) {
+    const slug = slugByType.get(item.product_type)
+    if (!item.company_id || !slug) continue
+    const k = productKey(item)
+    let entry = searchMap.get(k)
+    if (!entry) {
+      entry = { key: k, name: realItemName(item), slug, companyId: item.company_id, total: 0, wh: {}, ids: [] }
+      searchMap.set(k, entry)
+    }
+    entry.ids.push(item.id)
+    const qty = Number(item.quantity) || 0
+    entry.total += qty
+    const whName = item.warehouse?.name || 'Main'
+    warehouseNames.add(whName)
+    if (qty) entry.wh[whName] = (entry.wh[whName] || 0) + qty
+  }
+  const searchItems = [...searchMap.values()].map(({ wh, ...e }) => ({ ...e, byWarehouse: Object.entries(wh) }))
+
   return (
     <div>
       <div className="mb-8">
@@ -46,6 +71,15 @@ export default async function InventoryPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {/* Set up items: only useful with a wholesale feature on */}
+            {canManage && hasWholesaleFeature(tenant) && productTypes.length > 0 && (
+              <Link
+                href="/dashboard/inventory/setup"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium hover:bg-brand-dark transition-colors"
+              >
+                <TableProperties size={18} /> Set up items
+              </Link>
+            )}
             {showPurchaseOrders && (
               <Link
                 href="/dashboard/purchases/orders"
@@ -89,6 +123,8 @@ export default async function InventoryPage() {
           <ChevronRight size={20} className="shrink-0 text-neutral-400" />
         </Link>
       )}
+
+      {searchItems.length > 0 && <InventorySearch items={searchItems} multiWarehouse={warehouseNames.size > 1} />}
 
       {productTypes.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">

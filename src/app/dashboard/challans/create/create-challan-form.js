@@ -18,7 +18,7 @@ import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -30,10 +30,11 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [isWalkin, setIsWalkin] = useState(searchParams.get('walkin') === 'true')
 
   // Form fields
-  const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  // `prefill`: delivering a customer's pending items (Pending items → Make challan)
+  const [selectedCustomerId, setSelectedCustomerId] = useState(prefill?.customerId || '')
   // Walk-in receipts: saved customer picked from the suggestions (if any)
   const [walkinCustomerId, setWalkinCustomerId] = useState('')
-  const [customerName, setCustomerName] = useState('')
+  const [customerName, setCustomerName] = useState(prefill?.customerName || '')
 
   const [sites, setSites] = useState([])
   const [selectedSiteId, setSelectedSiteId] = useState('')
@@ -42,15 +43,38 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   // Laminate entries of the selected site, offered as quick-add challan items
   const [siteProducts, setSiteProducts] = useState([])
 
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(prefill?.phone || '')
   const [additionalPhone, setAdditionalPhone] = useState('')
   const [salesperson, setSalesperson] = useState('')
   // Picked salesperson(s) when the Salespersons feature is on; `salesperson`
   // then only holds an old typed name that isn't matched yet.
-  const [salespersonIds, setSalespersonIds] = useState(salespersonsEnabled ? [] : [])
+  const [salespersonIds, setSalespersonIds] = useState(salespersonsEnabled ? (prefill?.salespersonIds || []) : [])
 
   const [date, setDate] = useState(todayLocal)
-  const [items, setItems] = useState([])
+  const [items, setItems] = useState(() => (prefill?.lines || []).map(l => {
+    const inv = inventory.find(i => i.id === l.inventoryId)
+    const description = [inv?.company?.name, inv?.product_type, inv?.grade, inv?.measurement, inv?.thickness].filter(Boolean).join(' ')
+    return {
+      id: `pending-${l.pendingItemId}`,
+      inventory_id: l.inventoryId,
+      pending_item_id: l.pendingItemId,
+      description,
+      quantity: l.quantity,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseArea(inv?.measurement),
+      wood: parseWood(description),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: inv?.quantity ?? l.quantity,
+      warehouseName: inv?.warehouse?.name || null,
+    }
+  }))
+  // Sites of the pre-picked customer
+  useEffect(() => {
+    if (prefill?.customerId) getSitesByCustomer(prefill.customerId).then(r => setSites(r || []))
+  }, [prefill?.customerId])
   // id of a just-added custom item whose description input should grab focus
   const [focusItemId, setFocusItemId] = useState(null)
   const [cgstPercentage, setCgstPercentage] = useState(0)
@@ -94,6 +118,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     return null
   }
 
+  // Salespersons feature: the salesperson(s) saved on a customer
+  function customerSalespersonIds(customerId) {
+    if (!salespersonsEnabled || !customerId) return []
+    return customers.find(c => c.id === customerId)?.salesperson_ids || []
+  }
+
   // Handle Customer Selection
   async function handleCustomerChange(customerId) {
     setSelectedCustomerId(customerId)
@@ -103,7 +133,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
-    setSalespersonIds([])
+    // The customer's own salesperson (set on the customer) is picked automatically
+    setSalespersonIds(customerSalespersonIds(customerId))
     setSiteProducts([])
     getRateHistory(customerId || null).then(setRateHistory)
 
@@ -131,8 +162,18 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       const site = sites.find(s => s.id === siteId)
       if (site) {
           setSiteAddress(`${site.flat_number}, ${site.address}`)
-          setSalesperson(salespersonsEnabled && site.salesperson_ids?.length ? '' : (site.salesperson || ''))
-          setSalespersonIds(site.salesperson_ids || [])
+          // The site's salesperson wins; a site without one keeps the customer's
+          const fromCustomer = customerSalespersonIds(selectedCustomerId)
+          if (site.salesperson_ids?.length) {
+            setSalesperson(salespersonsEnabled ? '' : (site.salesperson || ''))
+            setSalespersonIds(site.salesperson_ids)
+          } else if (site.salesperson || !fromCustomer.length) {
+            setSalesperson(site.salesperson || '')
+            setSalespersonIds([])
+          } else {
+            setSalesperson('')
+            setSalespersonIds(fromCustomer)
+          }
 
           // Fetch the site's laminate entries so they can be added as items
           const laminates = await getLaminatesBySite(siteId)
@@ -140,7 +181,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       } else {
           setSiteAddress('')
           setSalesperson('')
-          setSalespersonIds([])
+          setSalespersonIds(customerSalespersonIds(selectedCustomerId))
       }
   }
 
@@ -301,6 +342,13 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
+        // Pending items: more than the stock → bill what's there, keep the rest pending
+        if (pendingEnabled && field === 'quantity' && item.inventory_id && !item.pending_item_id
+            && item.maxQuantity > 0 && value > item.maxQuantity) {
+          updated.quantity = item.maxQuantity
+          updated.pending = value - item.maxQuantity
+        }
+
         // Re-derive size from the description. Inventory lines keep their own
         // measurement; ones without it (e.g. grade × thickness) take a size typed in.
         if (field === 'description') {
@@ -380,6 +428,11 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       return
     }
 
+    if (pendingEnabled && items.some(it => it.pending > 0) && !(isWalkin ? walkinCustomerId : selectedCustomerId)) {
+      alert('Pick a customer to keep items pending')
+      return
+    }
+
     // Validate inventory quantities
     for (const item of items) {
       if (item.inventory_id && item.quantity > item.maxQuantity) {
@@ -431,7 +484,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       rate_unit: normalizeRateUnit(item.rate_unit),
       discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
       discount_value: item.discount_value,
-      amount: item.amount
+      amount: item.amount,
+      pending_item_id: item.pending_item_id || null,
+      pending_quantity: pendingEnabled && item.inventory_id ? (Number(item.pending) || 0) : 0
     }))))
 
     const result = await createChallan(formData)
@@ -794,6 +849,24 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
+                      {pendingEnabled && item.inventory_id && !item.pending_item_id && (
+                        <label className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                          <span className="whitespace-nowrap">Pending</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={item.pending || ''}
+                            placeholder="0"
+                            aria-label="Pending quantity"
+                            onChange={(e) => updateItem(item.id, 'pending', Math.max(0, parseInt(e.target.value) || 0))}
+                            className="w-full min-w-[56px] px-2 py-1.5 text-base md:text-sm border border-amber-300 dark:border-amber-500/40 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          />
+                        </label>
+                      )}
+                      {item.pending_item_id && (
+                        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">From pending</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
@@ -1151,6 +1224,24 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                           required
                         />
+                        {pendingEnabled && item.inventory_id && !item.pending_item_id && (
+                          <label className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                            <span className="whitespace-nowrap">Pending</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={item.pending || ''}
+                              placeholder="0"
+                              aria-label="Pending quantity"
+                              onChange={(e) => updateItem(item.id, 'pending', Math.max(0, parseInt(e.target.value) || 0))}
+                              className="w-full min-w-[56px] px-2 py-1.5 text-base md:text-sm border border-amber-300 dark:border-amber-500/40 rounded-lg text-center bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            />
+                          </label>
+                        )}
+                        {item.pending_item_id && (
+                          <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">From pending</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 align-top">
                         <div className="flex gap-1 items-center">
