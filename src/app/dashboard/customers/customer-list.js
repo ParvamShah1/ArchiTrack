@@ -145,6 +145,14 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex justify-end gap-2">
+                        {isManager && (
+                          <Link
+                            href={`/dashboard/customers/${customer.id}/payments`}
+                            className="px-3 py-1.5 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
+                          >
+                            Payments
+                          </Link>
+                        )}
                         {!isViewer && (
                           <Link
                             href={`/dashboard/customers/${customer.id}/edit`}
