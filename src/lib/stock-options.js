@@ -23,7 +23,7 @@ export async function loadStockOptions(supabase, tenantId) {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('inventory')
-      .select('id, product_type, company_id, grade, measurement, thickness, quantity, warehouse_id, created_at, company:companies(name)')
+      .select('id, product_type, company_id, grade, measurement, thickness, quantity, warehouse_id, created_at, company:companies(name, show_name_on_items)')
       .eq('tenant_id', tenantId)
       .order('created_at')
       .order('id')

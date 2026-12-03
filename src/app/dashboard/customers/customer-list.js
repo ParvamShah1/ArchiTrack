@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { formatDate, formatPhone } from '@/lib/utils'
+import { customerPlace } from '@/lib/customer-address'
 import DeleteCustomerButton from './delete-button'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
@@ -7,7 +8,7 @@ import Pagination from '@/app/components/pagination'
 export default function CustomerList({ customers, isManager, isViewer, currentPage, totalCount, pageSize, hasSearch }) {
   return (
     <div className="space-y-4">
-      <SearchInput placeholder="Search by name, phone, or email..." />
+      <SearchInput placeholder="Search by name, phone, email, area, city or station..." />
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
         {/* Mobile: stacked cards */}
@@ -25,6 +26,9 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                       <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
                     )}</p>
                     <p className="text-sm text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>
+                    {customerPlace(customer) && (
+                      <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{customerPlace(customer)}</p>
+                    )}
                     {customer.email && (
                       <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{customer.email}</p>
                     )}
@@ -111,6 +115,9 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                       <p className="font-medium text-neutral-900 dark:text-neutral-100">{customer.name}{customer.is_walkin && (
                       <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
                     )}</p>
+                      {customerPlace(customer) && (
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{customerPlace(customer)}</p>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <p className="text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>

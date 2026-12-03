@@ -85,7 +85,7 @@ export async function recordPending(supabase, tenantId, { customerId, challanId 
 
   const { data: inv, error } = await supabase
     .from('inventory')
-    .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name)')
+    .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name, show_name_on_items)')
     .eq('tenant_id', tenantId)
     .in('id', [...new Set(wanted.map(l => l.inventory_id))])
   if (error) return error.message

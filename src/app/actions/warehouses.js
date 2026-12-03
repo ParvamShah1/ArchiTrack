@@ -258,7 +258,7 @@ export async function transferStock({ inventoryId, toWarehouseId, quantity, note
 
   const { data: source, error: sourceError } = await supabase
     .from('inventory')
-    .select('*, company:companies(name)')
+    .select('*, company:companies(name, show_name_on_items)')
     .eq('tenant_id', tenantId)
     .eq('id', inventoryId)
     .single()

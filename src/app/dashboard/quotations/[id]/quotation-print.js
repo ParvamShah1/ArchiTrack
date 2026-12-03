@@ -32,6 +32,22 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
+/**
+ * PDF file name (no extension): "<number>_<customer name>", e.g.
+ * "002_Mr. Lalit Kumar". Characters not allowed in file names are dropped.
+ */
+function quotationFileName(quotation) {
+  const num = String(quotation?.quotation_number || 'quote').trim()
+  const customer = String(quotation?.customer_name || '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '')
+    .slice(0, 60)
+    .trim()
+  return customer ? `${num}_${customer}` : num
+}
+
 export default function QuotationPrint({ quotation, tenant }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
@@ -167,10 +183,10 @@ export default function QuotationPrint({ quotation, tenant }) {
     const pdf = await buildPdf()
     if (!pdf) return
 
-    const num = quotation.quotation_number || 'quote'
-    const filename = `Quotation-${num}.pdf`
+    const name = quotationFileName(quotation)
+    const filename = `${name}.pdf`
     const originalTitle = document.title
-    document.title = `Quotation-${num}`
+    document.title = name
 
     try {
       const blob = pdf.output('blob')
@@ -193,8 +209,7 @@ export default function QuotationPrint({ quotation, tenant }) {
       const pdf = await buildPdf()
       if (!pdf) return
 
-      const num = quotation.quotation_number || 'quote'
-      const filename = `Quotation-${num}.pdf`
+      const filename = `${quotationFileName(quotation)}.pdf`
       const blob = pdf.output('blob')
       const file = new File([blob], filename, { type: 'application/pdf' })
 
@@ -213,6 +228,10 @@ export default function QuotationPrint({ quotation, tenant }) {
   }
 
   function handlePrint() {
+    // "Save as PDF" in the print dialog names the file after the page title
+    const originalTitle = document.title
+    document.title = quotationFileName(quotation)
+    window.addEventListener('afterprint', () => { document.title = originalTitle }, { once: true })
     window.print()
   }
 
@@ -321,6 +340,13 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
         <div className="mb-4 text-xs">
           <span className="font-normal">M/s</span>{' '}
           <span className="font-bold">{quotation.customer_name}</span>
+
+          {quotation.customer_info?.gstin && (
+            <div className="mt-1">
+              <span className="font-normal">GSTIN:</span>{' '}
+              <span className="font-bold font-mono">{quotation.customer_info.gstin}</span>
+            </div>
+          )}
 
           {quotation.site_address && (
             <div className="mt-1">

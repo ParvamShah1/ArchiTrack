@@ -7,6 +7,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
 import { isSalespersonsEnabled, resolveSalespersonIds } from '@/lib/salespersons'
+import { CUSTOMER_ADDRESS_MAX } from '@/lib/customer-address'
+import { parseGstin } from '@/lib/gstin'
 
 // Salespersons feature: the customer's own salesperson(s), auto-filled wherever
 // the customer is picked. Returns { salesperson_ids } to save, {} when the
@@ -22,6 +24,21 @@ async function customerSalespersonFields(supabase, tenantId, formData) {
 }
 
 // Lightweight list of all customers — used by challan-create / challan-edit dropdowns.
+// Address (Area, City, Station) from the customer form. Only fields the form
+// actually has are returned, so a form without them never clears saved values;
+// Station only when the form showed it (wholesale businesses).
+function customerAddressFields(formData) {
+  const mode = formData.get('address_field')
+  if (!mode) return {}
+  const clean = (k) => {
+    const v = String(formData.get(k) ?? '').trim().replace(/\s+/g, ' ')
+    return v ? v.slice(0, CUSTOMER_ADDRESS_MAX) : null
+  }
+  const out = { area: clean('area'), city: clean('city') }
+  if (mode === 'with_station') out.station = clean('station')
+  return out
+}
+
 export async function getCustomers() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -63,7 +80,7 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
     // Strip PostgREST OR/ilike meta chars to keep the query safe
     const cleaned = search.replace(/[%_,()]/g, '').trim()
     if (cleaned) {
-      query = query.or(`name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,email.ilike.%${cleaned}%`)
+      query = query.or(`name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,email.ilike.%${cleaned}%,area.ilike.%${cleaned}%,city.ilike.%${cleaned}%,station.ilike.%${cleaned}%`)
     }
   }
 
@@ -117,6 +134,13 @@ export async function createCustomer(formData) {
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
+    ...customerAddressFields(formData),
+  }
+  // GSTIN (optional): only when the form has the field, so other forms never clear it
+  if (formData.has('gstin')) {
+    const g = parseGstin(formData.get('gstin'))
+    if (g.error) return { error: g.error }
+    customerData.gstin = g.gstin
   }
   const sp = await customerSalespersonFields(supabase, tenantId, formData)
   if (sp.error) return { error: sp.error }
@@ -211,6 +235,13 @@ export async function updateCustomer(id, formData) {
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
+    ...customerAddressFields(formData),
+  }
+  // GSTIN (optional): only when the form has the field, so other forms never clear it
+  if (formData.has('gstin')) {
+    const g = parseGstin(formData.get('gstin'))
+    if (g.error) return { error: g.error }
+    customerData.gstin = g.gstin
   }
   const sp = await customerSalespersonFields(supabase, tenantId, formData)
   if (sp.error) return { error: sp.error }

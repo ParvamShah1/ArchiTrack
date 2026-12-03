@@ -17,6 +17,7 @@ import { useItemNames } from '@/components/item-names/use-item-names'
 import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
+import { realItemName } from '@/lib/item-name-key'
 
 export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null }) {
   const router = useRouter()
@@ -53,7 +54,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [date, setDate] = useState(todayLocal)
   const [items, setItems] = useState(() => (prefill?.lines || []).map(l => {
     const inv = inventory.find(i => i.id === l.inventoryId)
-    const description = [inv?.company?.name, inv?.product_type, inv?.grade, inv?.measurement, inv?.thickness].filter(Boolean).join(' ')
+    const description = realItemName(inv)
     return {
       id: `pending-${l.pendingItemId}`,
       inventory_id: l.inventoryId,
@@ -213,7 +214,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     if (!inventoryItem) return
 
     // Build description
-    const realName = [inventoryItem.company?.name, inventoryItem.product_type, inventoryItem.grade, inventoryItem.measurement, inventoryItem.thickness].filter(Boolean).join(' ')
+    const realName = realItemName(inventoryItem)
     const { description, nameSource } = itemNames.startName(inventoryItem, pickedName)
 
     const newItem = {
@@ -379,7 +380,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
   // Show the warehouse on each pick only when the business runs more than one
   const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
-  const inventoryLabel = (item) => [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryLabel = (item) => realItemName(item) + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
   const inventoryOptions = [
     ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
     // Other names find the item too (only once something is typed)

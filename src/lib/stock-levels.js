@@ -2,7 +2,7 @@
 // Plain module — no server imports.
 //
 //   Out of stock: tracked (has a level) and total quantity <= 0
-//   Low stock:    tracked and 0 < total quantity < level
+//   Low stock:    tracked and 0 < total quantity <= level (at the level counts)
 // Totals are over all warehouses. Untracked items never alert.
 
 export const STOCK_LEVEL_MAX = 1000000
@@ -24,7 +24,7 @@ export function stockStatus(quantity, level) {
   if (level == null) return null
   const q = Number(quantity) || 0
   if (q <= 0) return 'out'
-  if (q < Number(level)) return 'low'
+  if (q <= Number(level)) return 'low'
   return null
 }
 

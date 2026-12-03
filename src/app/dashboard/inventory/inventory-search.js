@@ -12,7 +12,8 @@ const MAX_RESULTS = 50
 
 /**
  * Master search on the Inventory page: finds any stock item across all product
- * types and companies. `items`: [{ key, name, slug, companyId, ids, total, byWarehouse: [[name, qty]] }]
+ * types and companies, by its real name or any of its other names (Item names).
+ * `items`: [{ key, name, aliases: string[], slug, companyId, ids, total, byWarehouse: [[name, qty]] }]
  * (one per product, totals over all warehouses). A result opens its product
  * type with the company selected. On desktop each result also has "Last sold to":
  * the customers this item last went to.
@@ -27,8 +28,15 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
     setHistory(h => (h && h.name === item.name ? { name: item.name, rows: r.data || [], error: r.error } : h))
   }
 
+  // Each item is searchable by its real name and by every other name (Item names)
   const indexed = useMemo(
-    () => items.map(i => ({ ...i, lower: i.name.toLowerCase(), tight: i.name.toLowerCase().replace(/\s+/g, '') })),
+    () => items.map(i => {
+      const names = [i.name, ...(i.aliases || [])].map(n => {
+        const lower = n.toLowerCase()
+        return { text: n, lower, tight: lower.replace(/\s+/g, '') }
+      })
+      return { ...i, names, all: names.map(n => n.lower).join('\n') }
+    }),
     [items]
   )
 
@@ -36,8 +44,14 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
   const loose = query.replace(/\s+/g, '').toLowerCase()
   const matches = useMemo(() => {
     if (!words.length) return []
+    const hit = n => words.every(w => n.lower.includes(w)) || n.tight.includes(loose)
     return indexed
-      .filter(i => words.every(w => i.lower.includes(w)) || i.tight.includes(loose))
+      .filter(i => words.every(w => i.all.includes(w)) || i.names.some(hit))
+      // Found by another name: show which, under the real name
+      .map(i => ({
+        ...i,
+        matchedAliases: hit(i.names[0]) ? [] : i.names.slice(1).filter(n => hit(n) || words.some(w => n.lower.includes(w))).map(n => n.text),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indexed, query])
@@ -51,7 +65,9 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search any item — company, type, grade, size, thickness…"
+          placeholder={items.some(i => i.aliases?.length)
+            ? 'Search any item — name, other name, company, grade, size…'
+            : 'Search any item — company, type, grade, size, thickness…'}
           aria-label="Search inventory"
           className="w-full pl-10 pr-3 py-3 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
         />
@@ -76,6 +92,9 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-neutral-900 dark:text-neutral-100 break-words">{i.name}</p>
+                        {i.matchedAliases.length > 0 && (
+                          <p className="text-xs text-brand mt-0.5 break-words">Also: {i.matchedAliases.join(', ')}</p>
+                        )}
                         {multiWarehouse && i.byWarehouse.length > 0 && (
                           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                             {i.byWarehouse.map(([w, q]) => `${w}: ${formatQty(q)}`).join(' · ')}

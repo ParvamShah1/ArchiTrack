@@ -15,9 +15,19 @@ export function productKey(inv) {
     .toLowerCase()
 }
 
+/**
+ * The company's part of an item name: its name, or '' when the company has
+ * "Show company name on items" switched off (companies.show_name_on_items,
+ * e.g. a placeholder company called "Sample Set"). Same rule as the SQL
+ * function public.po_line_name.
+ */
+export function itemCompanyName(company) {
+  return company?.show_name_on_items === false ? '' : (company?.name || '')
+}
+
 /** The real stock name, as challans have always filled it in. */
 export function realItemName(inv) {
-  return [inv?.company?.name, inv?.product_type, inv?.grade, inv?.measurement, inv?.thickness]
+  return [itemCompanyName(inv?.company), inv?.product_type, inv?.grade, inv?.measurement, inv?.thickness]
     .filter(Boolean)
     .join(' ')
 }

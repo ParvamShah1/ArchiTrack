@@ -7,6 +7,13 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
 
+// "Show company name on items" checkbox: only read when the form has it, so
+// forms without the switch never change it.
+function showNameFrom(formData) {
+  if (!formData.has('show_name_field')) return undefined
+  return formData.get('show_name_on_items') === 'on'
+}
+
 async function blockViewer() {
   const role = await getUserRole()
   if (role === 'viewer') return { error: 'Viewers cannot modify companies' }
@@ -78,6 +85,7 @@ export async function createCompany(formData) {
       tenant_id: tenantId,
       name: formData.get('name'),
       product_type: productType,
+      ...(showNameFrom(formData) === false ? { show_name_on_items: false } : {}),
     }])
     .select()
     .single()
@@ -104,15 +112,19 @@ export async function updateCompany(id, formData) {
   if (!tenantId) return { error: 'No tenant selected' }
   const slug = formData.get('slug')
 
+  const showName = showNameFrom(formData)
   const { error } = await supabase
     .from('companies')
-    .update({ name: formData.get('name') })
+    .update({ name: formData.get('name'), ...(showName === undefined ? {} : { show_name_on_items: showName }) })
     .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
+  revalidatePath('/dashboard/challans')
+  revalidatePath('/dashboard/quotations')
+  revalidatePath('/dashboard/purchases')
   redirect(`/dashboard/inventory/${slug}/companies`)
 }
 

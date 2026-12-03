@@ -5,6 +5,7 @@ import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { autoFillPurchaseOrders } from '@/app/actions/purchase-orders'
+import { getItemNameData } from '@/app/actions/item-names'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
 import { productKey, realItemName } from '@/lib/item-name-key'
@@ -29,6 +30,8 @@ export default async function InventoryPage() {
   const alerts = showStockAlerts ? await getStockAlerts() : null
   const outCount = alerts?.out.length || 0
   const lowCount = alerts?.low.length || 0
+  // Item names: the master search also finds an item by its other names (everyone)
+  const otherNames = isFeatureEnabled(tenant, 'item_aliases') ? (await getItemNameData()).names : {}
 
   const hasNoInventory = inventory.length === 0
 
@@ -49,7 +52,7 @@ export default async function InventoryPage() {
     const k = productKey(item)
     let entry = searchMap.get(k)
     if (!entry) {
-      entry = { key: k, name: realItemName(item), slug, companyId: item.company_id, total: 0, wh: {}, ids: [] }
+      entry = { key: k, name: realItemName(item), aliases: otherNames[k] || [], slug, companyId: item.company_id, total: 0, wh: {}, ids: [] }
       searchMap.set(k, entry)
     }
     entry.ids.push(item.id)

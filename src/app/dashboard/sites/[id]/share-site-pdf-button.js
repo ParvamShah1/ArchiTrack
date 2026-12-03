@@ -6,6 +6,7 @@ import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
 import { laminatePhotoUrl, laminatePhotoPaths } from './laminate-photo'
 import { formatLaminateRate } from '@/lib/laminate-rate'
+import { groupLaminatesByRoom, orderLaminates } from '@/lib/laminate-rooms'
 
 const COLUMNS = [
   { key: 'room', label: 'Room', weight: 1 },
@@ -74,8 +75,9 @@ export default function ShareSitePdfButton({ site, tenant }) {
   const noneChosen = allEntries.length > 0 && chosenEntries.length === 0
   const visibleEntries = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return allEntries
-    return allEntries.filter(l => `${l.model_name || ''} ${l.room || ''}`.toLowerCase().includes(q))
+    const ordered = orderLaminates(allEntries)
+    if (!q) return ordered
+    return ordered.filter(l => `${l.model_name || ''} ${l.room || ''}`.toLowerCase().includes(q))
   }, [allEntries, search])
 
   function toggleEntry(id) {
@@ -167,8 +169,16 @@ export default function ShareSitePdfButton({ site, tenant }) {
     pdf.line(margin, y, pageWidth - margin, y)
     y += 8
 
-    // Laminate table with selected columns
-    const cols = COLUMNS.filter(c => selected.has(c.key))
+    // Selection list: one section per room (rooms in the order they were
+    // added, entries in the order added — same as the site page). With the
+    // Room column ticked each room gets a heading band and the column itself
+    // is dropped (the heading says it); unticked, rows keep the same order
+    // without room names. A # column numbers the entries through the list.
+    const showRooms = selected.has('room')
+    const cols = [
+      { key: '#', label: '#', weight: 0.35 },
+      ...COLUMNS.filter(c => selected.has(c.key) && c.key !== 'room'),
+    ]
     const totalWeight = cols.reduce((sum, c) => sum + c.weight, 0)
     let x = margin
     const layout = cols.map(c => {
@@ -179,7 +189,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
     pdf.setFontSize(13)
     pdf.setFont('helvetica', 'bold')
-    pdf.text('Items / Entries', margin, y)
+    pdf.text('Selection List', margin, y)
     y += 8
 
     const drawHeaderRow = () => {
@@ -191,11 +201,31 @@ export default function ShareSitePdfButton({ site, tenant }) {
       y += 8
       pdf.setFont('helvetica', 'normal')
     }
-
-    drawHeaderRow()
+    const roomBandH = 9
+    const drawRoomBand = (group, contd) => {
+      pdf.setFillColor(30, 30, 30)
+      pdf.rect(margin, y - 5.5, contentWidth, roomBandH - 1, 'F')
+      pdf.setTextColor(255)
+      pdf.setFontSize(11)
+      pdf.setFont('helvetica', 'bold')
+      pdf.text(`${group.room}${contd ? ' (contd.)' : ''}`, margin + 2, y)
+      pdf.setFontSize(9)
+      pdf.setFont('helvetica', 'normal')
+      pdf.text(`${group.entries.length} item${group.entries.length === 1 ? '' : 's'}`, pageWidth - margin - 2, y, { align: 'right' })
+      pdf.setTextColor(0)
+      y += roomBandH
+    }
+    const newPage = () => {
+      pdf.addPage()
+      y = margin
+      drawHeaderRow()
+    }
 
     // Only the products chosen in the modal (all of them unless narrowed)
-    const laminates = chosenEntries
+    const groups = groupLaminatesByRoom(chosenEntries)
+    const laminates = groups.flatMap(g => g.entries)
+
+    drawHeaderRow()
     if (laminates.length === 0) {
       pdf.text('No laminate entries.', margin, y)
       y += 7
@@ -214,60 +244,78 @@ export default function ShareSitePdfButton({ site, tenant }) {
       )
     }
 
-    laminates.forEach(laminate => {
-      const cellLines = layout.map(col =>
-        pdf.splitTextToSize(cellValue(laminate, col.key), col.width - 3)
-      )
-      const rowHeight = Math.max(...cellLines.map(lines => lines.length)) * 5 + 2
+    const rowLines = (laminate, n) => layout.map(col =>
+      pdf.splitTextToSize(col.key === '#' ? String(n) : cellValue(laminate, col.key), col.width - 3)
+    )
+    const heightOf = (lines) => Math.max(...lines.map(l => l.length)) * 5 + 2
 
-      if (y + rowHeight > pageHeight - margin) {
-        pdf.addPage()
-        y = margin
-        drawHeaderRow()
+    let n = 0
+    groups.forEach((group, gi) => {
+      if (showRooms) {
+        // Keep the heading with at least its first row
+        pdf.setFontSize(10)
+        const firstH = heightOf(rowLines(group.entries[0], n + 1))
+        if (y + roomBandH + firstH > pageHeight - margin) newPage()
+        else if (gi > 0) y += 2
+        drawRoomBand(group, false)
       }
 
-      layout.forEach((col, i) => pdf.text(cellLines[i], col.x + 1, y))
-      y += rowHeight
+      group.entries.forEach(laminate => {
+        pdf.setFontSize(10)
+        pdf.setFont('helvetica', 'normal')
+        const cellLines = rowLines(laminate, ++n)
+        const rowHeight = heightOf(cellLines)
 
-      // Photos below the row — side by side (~40mm wide each), wrapping into
-      // multiple rows when an entry has more than fit across the page
-      const entryPhotos = photoMap.get(laminate.id) || []
-      if (entryPhotos.length > 0) {
-        const slotW = 40
-        const gap = 4
-        const perRow = Math.max(1, Math.floor((contentWidth + gap) / (slotW + gap)))
-        for (let i = 0; i < entryPhotos.length; i += perRow) {
-          const row = entryPhotos.slice(i, i + perRow).map(photo => {
-            let imgW = slotW
-            let imgH = (photo.h * imgW) / photo.w
-            if (imgH > 50) {
-              imgH = 50
-              imgW = (photo.w * imgH) / photo.h
-            }
-            return { photo, imgW, imgH }
-          })
-          const rowH = Math.max(...row.map(r => r.imgH))
-          if (y + rowH > pageHeight - margin) {
-            pdf.addPage()
-            y = margin
-          }
-          let px = margin + 1
-          for (const r of row) {
-            pdf.addImage(r.photo.dataUrl, 'JPEG', px, y - 2, r.imgW, r.imgH)
-            px += slotW + gap
-          }
-          y += rowH + 4
+        if (y + rowHeight > pageHeight - margin) {
+          newPage()
+          if (showRooms) drawRoomBand(group, true)
+          pdf.setFontSize(10)
+          pdf.setFont('helvetica', 'normal')
         }
-      }
 
-      pdf.setDrawColor(235)
-      pdf.line(margin, y - 3, pageWidth - margin, y - 3)
+        layout.forEach((col, i) => pdf.text(cellLines[i], col.x + 1, y))
+        y += rowHeight
+
+        // Photos below the row — side by side (~40mm wide each), wrapping into
+        // multiple rows when an entry has more than fit across the page
+        const entryPhotos = photoMap.get(laminate.id) || []
+        if (entryPhotos.length > 0) {
+          const slotW = 40
+          const gap = 4
+          const perRow = Math.max(1, Math.floor((contentWidth + gap) / (slotW + gap)))
+          for (let i = 0; i < entryPhotos.length; i += perRow) {
+            const row = entryPhotos.slice(i, i + perRow).map(photo => {
+              let imgW = slotW
+              let imgH = (photo.h * imgW) / photo.w
+              if (imgH > 50) {
+                imgH = 50
+                imgW = (photo.w * imgH) / photo.h
+              }
+              return { photo, imgW, imgH }
+            })
+            const rowH = Math.max(...row.map(r => r.imgH))
+            if (y + rowH > pageHeight - margin) {
+              newPage()
+              if (showRooms) drawRoomBand(group, true)
+            }
+            let px = layout[1] ? layout[1].x + 1 : margin + 1
+            for (const r of row) {
+              pdf.addImage(r.photo.dataUrl, 'JPEG', px, y - 2, r.imgW, r.imgH)
+              px += slotW + gap
+            }
+            y += rowH + 4
+          }
+        }
+
+        pdf.setDrawColor(235)
+        pdf.line(margin, y - 3, pageWidth - margin, y - 3)
+      })
     })
 
     checkPageBreak(10)
     pdf.setFontSize(10)
     pdf.setTextColor(120)
-    pdf.text(`Total entries: ${laminates.length}`, margin, y + 2)
+    pdf.text(`Total entries: ${laminates.length}${showRooms ? ` in ${groups.length} room${groups.length === 1 ? '' : 's'}` : ''}`, margin, y + 2)
     pdf.setTextColor(0)
 
     return pdf

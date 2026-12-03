@@ -35,7 +35,7 @@ export default async function NewSitePage({ searchParams }) {
       {/* Header */}
       <div className="mb-8">
         <Link
-          href="/dashboard/sites"
+          href={`/dashboard/sites?customer=${encodeURIComponent(customerId)}`}
           className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
@@ -160,7 +160,7 @@ export default async function NewSitePage({ searchParams }) {
               Create Site
             </button>
             <Link
-              href="/dashboard/sites"
+              href={`/dashboard/sites?customer=${encodeURIComponent(customerId)}`}
               className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
             >
               Cancel

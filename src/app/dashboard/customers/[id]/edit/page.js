@@ -3,10 +3,12 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
-import { isFeatureEnabled } from '@/lib/features'
+import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
 import { getUserRole } from '@/app/actions/auth'
 import { getSalespersons } from '@/app/actions/salespersons'
 import SalespersonPicker from '@/components/salesperson-picker'
+import { GSTIN_INPUT_PATTERN } from '@/lib/gstin'
+import AddressFields from '../../address-fields'
 
 export default async function EditCustomerPage({ params }) {
   const { id } = await params
@@ -90,6 +92,31 @@ export default async function EditCustomerPage({ params }) {
               placeholder="customer@example.com"
             />
           </div>
+
+          {/* GSTIN (optional) — printed on this customer's challans and quotations */}
+          <div>
+            <label htmlFor="gstin" className="block text-sm font-medium mb-2">
+              GSTIN <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <input
+              type="text"
+              id="gstin"
+              name="gstin"
+              defaultValue={customer.gstin || ''}
+              maxLength={15}
+              pattern={GSTIN_INPUT_PATTERN}
+              title="15 characters, like 27AAPFU0939F1ZV"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full px-4 py-3 text-base uppercase font-mono tracking-wide bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              placeholder="27AAPFU0939F1ZV"
+            />
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Shown on this customer&apos;s challans and quotations.</p>
+          </div>
+
+          {/* Address (optional): Area, City; Station for wholesale businesses */}
+          <AddressFields customer={customer} showStation={hasWholesaleFeature(tenant)} tenantId={tenant?.id || ''} />
 
           {/* Salesperson (Salespersons feature) — auto-fills wherever this customer is picked */}
           {salespersonsOn && (

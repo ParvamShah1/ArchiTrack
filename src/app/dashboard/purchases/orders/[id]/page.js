@@ -5,6 +5,7 @@ import { getUserRole } from '@/app/actions/auth'
 import { getPurchaseOrder, getPOCreditors } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import { resolveLetterhead } from '@/lib/utils'
 import PODetail from './po-detail'
 
 export default async function PurchaseOrderPage({ params }) {
@@ -16,6 +17,9 @@ export default async function PurchaseOrderPage({ params }) {
   if (data.error === 'Purchase order not found') notFound()
 
   const tab = data.po?.status === 'draft' ? 'drafts' : ['sent', 'partly_received'].includes(data.po?.status) ? 'sent' : 'done'
+
+  // PDF header (no logo)
+  const { businessName, address, phone, gstin } = resolveLetterhead(tenant)
 
   return (
     <div>
@@ -36,6 +40,7 @@ export default async function PurchaseOrderPage({ params }) {
           receipts={data.receipts}
           creditors={creditors}
           businessName={tenant?.business_name || tenant?.name || 'Business'}
+          letterhead={{ businessName, address, phone, gstin }}
         />
       )}
     </div>

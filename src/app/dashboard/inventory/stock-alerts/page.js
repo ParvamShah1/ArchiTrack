@@ -9,7 +9,7 @@ import { isFeatureEnabled } from '@/lib/features'
 import StockAlertsList from './stock-alerts-list'
 
 // Inventory → Stock alerts (wholesale feature 'stock_alerts'): every tracked
-// item that is out of stock or below its level. Owner/manager only.
+// item that is out of stock or at or below its level. Owner/manager only.
 export default async function StockAlertsPage({ searchParams }) {
   const [tenant, role, params] = await Promise.all([getTenant(), getUserRole(), searchParams])
   if (!isFeatureEnabled(tenant, 'stock_alerts') || !isFeatureEnabled(tenant, 'inventory')) redirect('/dashboard/inventory')
@@ -33,7 +33,7 @@ export default async function StockAlertsPage({ searchParams }) {
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Stock alerts</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1 max-w-2xl">
-              Items with a low-stock level that are out of stock or below it. Stock is the total of all warehouses.
+              Items with a low-stock level that are out of stock or at or below it. Stock is the total of all warehouses.
             </p>
           </div>
           <Link

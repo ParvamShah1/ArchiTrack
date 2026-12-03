@@ -92,7 +92,8 @@ export async function getChallan(id) {
     .select(`
       *,
       challan_items(*),
-      letterhead:tenant_letterheads(*)
+      letterhead:tenant_letterheads(*),
+      customer_info:customers(gstin)
     `)
     .eq('id', id)
     .eq('tenant_id', tenantId)

@@ -32,7 +32,7 @@ export default async function StockAlertCards({ purchaseOrdersOn = false }) {
         tone="amber"
         items={alerts.low}
         tab="low"
-        empty="No tracked item is below its level"
+        empty="No tracked item is at or below its level"
         showPO={purchaseOrdersOn}
       />
       </>}

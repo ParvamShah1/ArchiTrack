@@ -199,7 +199,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     const { inventoryId, pickedName } = itemNames.parsePick(value)
     const invItem = inventory.find(i => i.id === inventoryId)
     if (!invItem) return
-    const realName = [invItem.company?.name, invItem.product_type, invItem.grade, invItem.measurement, invItem.thickness].filter(Boolean).join(' ')
+    const realName = realItemName(invItem)
     const { description, nameSource } = itemNames.startName(invItem, pickedName)
     const newItem = {
       id: Date.now() + Math.random(),
@@ -325,7 +325,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
   // Show the warehouse on each pick only when the business runs more than one
   const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
-  const inventoryLabel = (item) => [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryLabel = (item) => realItemName(item) + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
   const inventoryOptions = [
     ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
     // Other names find the item too (only once something is typed)

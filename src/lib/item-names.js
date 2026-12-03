@@ -38,7 +38,7 @@ export async function learnItemNames(supabase, tenantId, lines) {
     const ids = [...new Set(stockLines.map(l => l.inventory_id))]
     const { data: inventory } = await supabase
       .from('inventory')
-      .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name)')
+      .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name, show_name_on_items)')
       .eq('tenant_id', tenantId)
       .in('id', ids)
     const byId = new Map((inventory || []).map(i => [i.id, i]))

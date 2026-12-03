@@ -14,6 +14,7 @@ import RecordPaymentButton from './record-payment-button'
 import DownloadLedgerButton from './download-ledger-button'
 import PaymentFilters from './payment-filters'
 import PaymentHistory from './payment-history'
+import { customerPlace } from '@/lib/customer-address'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -72,6 +73,9 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{customer.name}</h1>
+            {customerPlace(customer) && (
+              <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">{customerPlace(customer)}</p>
+            )}
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Payment tracking and history</p>
           </div>
 

@@ -42,7 +42,7 @@ async function inventoryForItems(supabase, tenantId, items) {
   if (ids.length === 0) return new Map()
   const { data } = await supabase
     .from('inventory')
-    .select('id, product_type, grade, measurement, thickness, company:companies(name)')
+    .select('id, product_type, grade, measurement, thickness, company:companies(name, show_name_on_items)')
     .eq('tenant_id', tenantId)
     .in('id', ids)
   return new Map((data || []).map(i => [i.id, i]))
@@ -143,7 +143,7 @@ export async function getQuotation(id) {
 
   const { data, error } = await supabase
     .from('quotations')
-    .select('*, quotation_items(*), letterhead:tenant_letterheads(*)')
+    .select('*, quotation_items(*), letterhead:tenant_letterheads(*), customer_info:customers(gstin)')
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .single()

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import EditLaminateModal from './edit-laminate-modal'
 import { PhotoViewer, laminatePhotoPaths } from './laminate-photo'
 import { formatLaminateRate } from '@/lib/laminate-rate'
+import { groupLaminatesByRoom } from '@/lib/laminate-rooms'
 
 export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   const router = useRouter()
@@ -15,16 +16,8 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   // Photo being viewed — image bytes download only when this opens
   const [viewingPhoto, setViewingPhoto] = useState(null)
 
-  // Group entries by room (in order of first appearance)
-  const roomGroups = []
-  const roomIndex = new Map()
-  for (const laminate of laminates) {
-    if (!roomIndex.has(laminate.room)) {
-      roomIndex.set(laminate.room, roomGroups.length)
-      roomGroups.push({ room: laminate.room, entries: [] })
-    }
-    roomGroups[roomIndex.get(laminate.room)].entries.push(laminate)
-  }
+  // Rooms in the order they were added, entries in the order added (same as the PDF)
+  const roomGroups = groupLaminatesByRoom(laminates)
 
   // Rooms are collapsible; a single-room site starts expanded
   const [openRooms, setOpenRooms] = useState(() =>
