@@ -7,11 +7,14 @@ import CustomerChallans from './customer-challans'
 import { formatDate } from '@/lib/utils'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Hourglass, ChevronRight } from 'lucide-react'
+import { isPendingItemsEnabled } from '@/lib/pending-items'
+import { getPendingCount } from '@/app/actions/pending-items'
 import RecordPaymentButton from './record-payment-button'
 import DownloadLedgerButton from './download-ledger-button'
 import PaymentFilters from './payment-filters'
 import PaymentHistory from './payment-history'
+import { customerPlace } from '@/lib/customer-address'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -34,6 +37,8 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   ])
 
   const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
+  // Pending items: what this customer ordered that wasn't in stock
+  const pendingCount = isPendingItemsEnabled(tenant) ? await getPendingCount(id) : 0
 
   if (userRole !== 'owner') {
     redirect('/dashboard/customers')
@@ -68,6 +73,9 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{customer.name}</h1>
+            {customerPlace(customer) && (
+              <p className="text-sm text-neutral-700 dark:text-neutral-300 mt-1">{customerPlace(customer)}</p>
+            )}
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">Payment tracking and history</p>
           </div>
 
@@ -95,6 +103,19 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           </div>
         </div>
       </div>
+
+      {pendingCount > 0 && (
+        <Link
+          href={`/dashboard/challans/pending?customer=${id}`}
+          className="mb-6 flex items-center gap-3 px-4 sm:px-5 min-h-[56px] py-3 rounded-2xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/15 transition-colors"
+        >
+          <Hourglass size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="flex-1 text-sm sm:text-base text-neutral-900 dark:text-neutral-100">
+            <b>{pendingCount}</b> pending {pendingCount === 1 ? 'item' : 'items'} still to be delivered
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-neutral-400" />
+        </Link>
+      )}
 
       {/* Account Summary with Filters */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">

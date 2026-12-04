@@ -5,7 +5,7 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-export default function DeleteSiteButton({ siteId, flatNumber }) {
+export default function DeleteSiteButton({ siteId, flatNumber, backHref = '/dashboard/sites' }) {
   const [isDeleting, setIsDeleting] = useState(false)
   const router = useRouter()
 
@@ -21,7 +21,7 @@ export default function DeleteSiteButton({ siteId, flatNumber }) {
       alert('Error deleting site: ' + result.error)
       setIsDeleting(false)
     } else {
-      router.push('/dashboard/sites')
+      router.push(backHref)
     }
   }
 

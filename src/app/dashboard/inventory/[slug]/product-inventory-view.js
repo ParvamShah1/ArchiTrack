@@ -13,12 +13,13 @@ import TransferStockModal from './transfer-stock-modal'
  * With a single warehouse the warehouse UI is hidden and the page looks as it
  * did before warehouses existed.
  */
-export default function ProductInventoryView({ warehouses = [], groupedData, measurements, thicknesses, grades, productType, slug, isViewer, tenant, stockLevels = null, stockTotals = null }) {
+export default function ProductInventoryView({ warehouses = [], groupedData, measurements, thicknesses, grades, productType, slug, isViewer, tenant, stockLevels = null, stockTotals = null, initialCompanyId = '' }) {
   const multiWarehouse = warehouses.length > 1
   const defaultWarehouse = warehouses.find(w => w.is_default) || warehouses[0]
 
   const [selectedWarehouseId, setSelectedWarehouseId] = useState(defaultWarehouse?.id || '')
-  const [showAllCompanies, setShowAllCompanies] = useState(false)
+  // A company opened from the master search is shown even if it has no stock here
+  const [showAllCompanies, setShowAllCompanies] = useState(!!initialCompanyId)
   const [transferOpen, setTransferOpen] = useState(false)
 
   const warehouseData = groupedData[selectedWarehouseId]
@@ -37,7 +38,9 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
   const companies = filtering ? stockedCompanies : allCompanies
   const hiddenCount = allCompanies.length - companies.length
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState(companies[0]?.id || '')
+  const [selectedCompanyId, setSelectedCompanyId] = useState(
+    (initialCompanyId && companies.some(c => c.id === initialCompanyId) ? initialCompanyId : companies[0]?.id) || ''
+  )
   const selectedCompany = companies.find(c => c.id === selectedCompanyId) || companies[0]
 
   function changeWarehouse(id) {

@@ -38,6 +38,12 @@ export const OPTIONAL_FEATURES = [
 
 export const ADMIN_OPTIONAL_FEATURES = OPTIONAL_FEATURES.filter(f => f.admin)
 
+/** True when the business has any wholesale feature on (Item names, Stock alerts, Purchase orders). */
+export function hasWholesaleFeature(tenant) {
+  const on = tenant?.enabled_features
+  return Array.isArray(on) && OPTIONAL_FEATURES.some(f => f.group === 'wholesale' && on.includes(f.key))
+}
+
 export const OPTIONAL_FEATURE_KEYS = OPTIONAL_FEATURES.map(f => f.key)
 
 /**

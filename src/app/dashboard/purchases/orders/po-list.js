@@ -31,7 +31,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
     setBusy(null)
     if (r.error) return setMessage(r.error)
     setMessage(r.added ? `${r.added} item${r.added === 1 ? '' : 's'} added to draft POs` : 'Every low-stock item is already on a PO')
-    if (tab !== 'drafts') router.push('/dashboard/inventory/purchase-orders?tab=drafts')
+    if (tab !== 'drafts') router.push(`${BASE}?tab=drafts`)
     else router.refresh()
   }
 
@@ -101,7 +101,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
         {TABS.map(t => (
           <Link
             key={t.key}
-            href={`/dashboard/inventory/purchase-orders?tab=${t.key}`}
+            href={`${BASE}?tab=${t.key}`}
             className={`inline-flex items-center gap-2 px-4 min-h-[40px] rounded-lg text-sm font-medium transition-colors ${
               tab === t.key ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
             }`}
@@ -122,7 +122,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {orders.map(o => (
               <li key={o.id}>
-                <Link href={`/dashboard/inventory/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-4 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                <Link href={`${BASE}/${o.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-4 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-neutral-900 dark:text-neutral-100 flex items-center gap-2 flex-wrap">
                       {o.poNumber} · <span className={o.noSupplier && o.status === 'draft' ? 'text-amber-600 dark:text-amber-400' : ''}>{o.supplierName}</span>

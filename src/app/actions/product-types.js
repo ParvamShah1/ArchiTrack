@@ -8,7 +8,7 @@ function generateSlug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 }
 
-const RESERVED_SLUGS = ['new', 'companies', 'settings', 'api']
+const RESERVED_SLUGS = ['new', 'companies', 'settings', 'api', 'setup']
 
 export async function getProductTypes() {
   const supabase = await createClient()

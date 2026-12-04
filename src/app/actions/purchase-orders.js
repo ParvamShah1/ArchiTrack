@@ -242,6 +242,20 @@ async function stockAndLevels(ctx, items) {
   return { stock, levels }
 }
 
+/**
+ * A PO line's name as shown on screen and in the PDF. The name is saved when the
+ * line is added, so lines added before a company's "show name on items" switch
+ * was turned off still start with the company name: drop it here.
+ */
+function poLineDisplayName(item) {
+  const desc = String(item.description || '').trim()
+  const company = String(item.company?.name || '').trim()
+  if (item.company?.show_name_on_items !== false || !company) return desc || 'Item'
+  if (desc.toLowerCase().startsWith(company.toLowerCase() + ' ')) return desc.slice(company.length).trim() || 'Item'
+  if (desc.toLowerCase() === company.toLowerCase()) return 'Item'
+  return desc || 'Item'
+}
+
 /** One PO with its lines (current stock and level on each), its purchase bills and older receipts. */
 export async function getPurchaseOrder(id) {
   const ctx = await context()
@@ -255,7 +269,7 @@ export async function getPurchaseOrder(id) {
   if (!po) return { error: 'Purchase order not found' }
 
   const [{ data: items }, { data: bills }, { data: receipts }] = await Promise.all([
-    ctx.supabase.from('purchase_order_items').select('*').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('product_type').order('description'),
+    ctx.supabase.from('purchase_order_items').select('*, company:companies(name, show_name_on_items)').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('product_type').order('description'),
     ctx.supabase.from('purchases').select('id, purchase_number, date, total_amount, rates_pending, created_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('created_at', { ascending: false }),
     ctx.supabase.from('purchase_order_receipts').select('id, item_id, quantity, received_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('received_at', { ascending: false }),
   ])
@@ -268,7 +282,7 @@ export async function getPurchaseOrder(id) {
       key: i.product_key,
       inventoryId: i.inventory_id,
       productType: i.product_type,
-      description: i.description,
+      description: poLineDisplayName(i),
       quantity: Number(i.quantity),
       received: Number(i.received),
       selected: i.selected,
@@ -286,11 +300,34 @@ export async function getPurchaseOrder(id) {
   }
 }
 
-/** Every stock product, for adding lines to a PO. */
-export async function getPOItemOptions() {
+/**
+ * (companyId, productType) → the supplier (creditor id) set for that item, or
+ * null. Same rule as the database's po_supplier_for: the company's supplier,
+ * else the product type's.
+ */
+async function supplierLookup(ctx) {
+  const [{ data: cos }, { data: types }] = await Promise.all([
+    ctx.supabase.from('companies').select('id, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
+    ctx.supabase.from('product_types').select('name, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
+  ])
+  const byCompany = new Map((cos || []).map(c => [c.id, c.supplier_id]))
+  const byType = new Map((types || []).map(t => [String(t.name || '').trim().toLowerCase(), t.supplier_id]))
+  return (companyId, productType) =>
+    (companyId && byCompany.get(companyId)) || byType.get(String(productType || '').trim().toLowerCase()) || null
+}
+
+/**
+ * Stock products that can be added to a PO: only the PO's supplier's items
+ * (Purchase orders → Suppliers). A draft with no supplier yet gets everything.
+ */
+export async function getPOItemOptions(poId) {
   const ctx = await context()
   if (ctx.error) return []
-  return loadStockOptions(ctx.supabase, ctx.tenantId)
+  const options = await loadStockOptions(ctx.supabase, ctx.tenantId)
+  const po = poId ? await loadPO(ctx, poId).catch(() => null) : null
+  if (!po?.creditor_id) return options
+  const supplierOf = await supplierLookup(ctx)
+  return options.filter(o => supplierOf(o.companyId, o.productType) === po.creditor_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +365,19 @@ export async function addPOItem(inventoryId, quantityText, poId = null) {
   if (ctx.error) return { error: ctx.error }
   const quantity = parsePOQuantity(quantityText)
   if (quantity === undefined) return { error: 'Enter a quantity above 0' }
+  if (poId) {
+    // Only this PO's supplier's items go on it
+    const [po, { data: inv }] = await Promise.all([
+      loadPO(ctx, poId).catch(() => null),
+      ctx.supabase.from('inventory').select('company_id, product_type').eq('tenant_id', ctx.tenantId).eq('id', inventoryId).maybeSingle(),
+    ])
+    if (po?.creditor_id && inv) {
+      const s = (await supplierLookup(ctx))(inv.company_id, inv.product_type)
+      if (s !== po.creditor_id) {
+        return { error: s ? 'This item comes from a different supplier — add it to that supplier\'s PO' : 'This item has no supplier set — set it in Purchase orders → Suppliers first' }
+      }
+    }
+  }
   const { data, error } = await ctx.supabase.rpc('po_add_line', {
     p_tenant: ctx.tenantId,
     p_inventory: inventoryId,

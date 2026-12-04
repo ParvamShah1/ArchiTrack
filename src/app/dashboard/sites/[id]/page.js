@@ -16,16 +16,20 @@ export default async function SiteDetailsPage({ params }) {
     notFound()
   }
 
+  // Back goes to this customer's site list, so their other sites are one tap away
+  const customerId = site.customer_id || site.customer?.id
+  const sitesBackHref = customerId ? `/dashboard/sites?customer=${encodeURIComponent(customerId)}` : '/dashboard/sites'
+
   return (
     <div>
       {/* Header */}
       <div className="mb-8">
         <Link
-          href="/dashboard/sites"
+          href={sitesBackHref}
           className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
-          Back to Sites
+          {customerId ? `Back to ${site.customer?.name ? `${site.customer.name}'s` : 'customer'} sites` : 'Back to Sites'}
         </Link>
         
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
@@ -43,7 +47,7 @@ export default async function SiteDetailsPage({ params }) {
               <Edit size={16} />
               Edit Site
             </Link>
-            <DeleteSiteButton siteId={id} flatNumber={site.flat_number} />
+            <DeleteSiteButton siteId={id} flatNumber={site.flat_number} backHref={sitesBackHref} />
           </div>
         </div>
       </div>

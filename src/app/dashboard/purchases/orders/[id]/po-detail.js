@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { X, Send, PackageCheck, Ban, Lock, Plus, FileText } from 'lucide-react'
+import { X, Send, PackageCheck, Ban, Lock, Plus, FileText, FileDown } from 'lucide-react'
 import SearchableSelect from '@/components/searchable-select'
 import { PO_STATUS, PO_NOTES_MAX, poDate, poMessage, parsePOQuantity, groupByType, poSupplierName } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
 import { formatDate } from '@/lib/utils'
+import { buildPOPdf, poPdfFilename } from '@/lib/po-pdf'
 import {
   updatePOItem,
   removePOItem,
@@ -31,12 +32,22 @@ function openWhatsApp(text) {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
 }
 
-export default function PODetail({ po, items: initialItems, bills, receipts, creditors, businessName }) {
+export default function PODetail({ po, items: initialItems, bills, receipts, creditors, businessName, letterhead }) {
   const router = useRouter()
   const [items, setItems] = useState(initialItems)
   const [notes, setNotes] = useState(po.notes || '')
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+  // Sharing a file (PDF → WhatsApp via the share sheet) works only on some
+  // devices, mostly phones. Detected after mount so SSR and hydration match.
+  const [canShareFiles, setCanShareFiles] = useState(false)
+  useEffect(() => {
+    const ok = typeof navigator !== 'undefined' && !!navigator.canShare
+    setCanShareFiles(ok)
+    // Load jspdf early so the share sheet opens right after the tap
+    if (ok) import('jspdf').catch(() => {})
+  }, [])
 
   const isDraft = po.status === 'draft'
   const isOpenSent = po.status === 'sent' || po.status === 'partly_received'
@@ -78,6 +89,53 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
     const r = await sendPurchaseOrder(po.id)
     setBusy(null)
     if (r.error) return setError(`WhatsApp opened, but the PO wasn't marked sent: ${r.error}`)
+    router.refresh()
+  }
+
+  /**
+   * The PO as a PDF. Phones: the share sheet (pick WhatsApp and the supplier).
+   * Elsewhere: WhatsApp opens with the message and the PDF is downloaded to
+   * attach. A draft is marked sent unless the share sheet was closed.
+   */
+  async function sendPdf({ markSent }) {
+    if (markSent && needsSupplier) return setError('Choose the supplier first')
+    if (ticked.length === 0) return setError('Tick at least one item to order')
+    setError('')
+    setInfo('')
+    // Open WhatsApp in the tap itself, before any await, so it isn't blocked
+    if (!canShareFiles) openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))
+    setBusy('pdf')
+    const filename = poPdfFilename(po)
+    let downloaded = false
+    try {
+      const pdf = await buildPOPdf({ letterhead: letterhead || { businessName }, po, lines: ticked, notes })
+      const file = canShareFiles ? new File([pdf.output('blob')], filename, { type: 'application/pdf' }) : null
+      if (file && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename, text: `${po.po_number} · ${businessName || ''}`.trim() })
+        } catch (err) {
+          if (err?.name === 'AbortError') {
+            setBusy(null)
+            return
+          }
+          pdf.save(filename)
+          downloaded = true
+        }
+      } else {
+        pdf.save(filename)
+        downloaded = true
+      }
+    } catch (err) {
+      console.error('PO PDF failed:', err)
+      setBusy(null)
+      return setError('Could not make the PDF. Please try again.')
+    }
+    if (downloaded) setInfo(`${filename} downloaded. Attach it in the WhatsApp chat${canShareFiles ? ' with the supplier' : ' that just opened'}.`)
+    if (!markSent) return setBusy(null)
+    await updatePONotes(po.id, notes)
+    const r = await sendPurchaseOrder(po.id)
+    setBusy(null)
+    if (r.error) return setError(`PDF made, but the PO wasn't marked sent: ${r.error}`)
     router.refresh()
   }
 
@@ -127,8 +185,11 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
         <div className="flex flex-wrap gap-2">
           {isDraft && (
             <>
-              <button type="button" onClick={send} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnBrand}>
-                <Send size={18} /> {busy === 'send' ? 'Sending…' : 'Send on WhatsApp'}
+              <button type="button" onClick={() => sendPdf({ markSent: true })} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnBrand}>
+                <FileDown size={18} /> {busy === 'pdf' ? 'Making PDF…' : 'Send PDF'}
+              </button>
+              <button type="button" onClick={send} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnOutline}>
+                <Send size={18} /> {busy === 'send' ? 'Sending…' : 'Send as text'}
               </button>
               <button
                 type="button"
@@ -147,8 +208,11 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
                   <PackageCheck size={18} /> Receive goods
                 </Link>
               ) : null}
+              <button type="button" onClick={() => sendPdf({ markSent: false })} disabled={!!busy || ticked.length === 0} className={btnOutline}>
+                <FileDown size={18} /> {busy === 'pdf' ? 'Making PDF…' : 'Send PDF again'}
+              </button>
               <button type="button" onClick={() => openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))} className={btnOutline}>
-                <Send size={18} /> Send again
+                <Send size={18} /> Send text again
               </button>
               {anyReceived ? (
                 <button
@@ -175,9 +239,11 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {info && <p className="text-sm text-green-700 dark:text-green-400">{info}</p>}
 
-      {/* Lines, grouped by product type */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
+      {/* Lines, grouped by product type. No overflow-hidden here: it would clip
+          the "Add an item" dropdown at the card's edge. */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
         <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 flex justify-between gap-3">
           <span>
             {isDraft
@@ -202,7 +268,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
             </div>
           ))
         )}
-        {isDraft && <AddLine poId={po.id} onAdded={() => router.refresh()} />}
+        {isDraft && <AddLine poId={po.id} hasSupplier={!!po.creditor_id} onAdded={() => router.refresh()} />}
       </div>
 
       {/* Notes */}
@@ -350,7 +416,7 @@ function SentLine({ item }) {
   )
 }
 
-function AddLine({ poId, onAdded }) {
+function AddLine({ poId, hasSupplier, onAdded }) {
   const [options, setOptions] = useState(null)
   const [pick, setPick] = useState('')
   const [qty, setQty] = useState('')
@@ -359,9 +425,9 @@ function AddLine({ poId, onAdded }) {
 
   useEffect(() => {
     let live = true
-    getPOItemOptions().then(r => { if (live) setOptions(r) })
+    getPOItemOptions(poId).then(r => { if (live) setOptions(r) })
     return () => { live = false }
-  }, [])
+  }, [poId])
 
   async function add() {
     setBusy(true)
@@ -375,15 +441,19 @@ function AddLine({ poId, onAdded }) {
   }
 
   return (
-    <div className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-white/[0.02]">
-      <p className="text-sm font-medium mb-2">Add an item</p>
+    <div className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-white/[0.02] rounded-b-2xl">
+      <p className="text-sm font-medium">Add an item</p>
+      <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
+        {hasSupplier ? 'Only this supplier\u2019s items are listed.' : 'Choose the supplier to see only their items.'} Set who supplies what in{' '}
+        <Link href="/dashboard/purchases/orders/suppliers" className="text-brand underline">Suppliers</Link>.
+      </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="flex-1 min-w-0">
           <SearchableSelect
             options={(options || []).map(o => ({ value: o.inventoryId, label: `${o.name}  (stock ${formatQty(o.stock)})` }))}
             value={pick}
             onChange={setPick}
-            placeholder={options ? 'Search any stock item…' : 'Loading items…'}
+            placeholder={!options ? 'Loading items…' : options.length ? 'Search stock item…' : 'No items set for this supplier yet'}
             disabled={!options}
           />
         </div>

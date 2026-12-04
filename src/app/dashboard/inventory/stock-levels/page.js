@@ -28,7 +28,7 @@ export default async function StockLevelsPage() {
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Stock levels</h1>
         <p className="text-neutral-600 dark:text-neutral-400 mt-1 max-w-2xl">
           Set a low-stock level for the items you keep in stock. An item shows as <b>Low stock</b> when
-          its total stock (all warehouses) goes below the level, and <b>Out of stock</b> at 0. Items
+          its total stock (all warehouses) is at or below the level, and <b>Out of stock</b> at 0. Items
           without a level are never flagged.
         </p>
       </div>

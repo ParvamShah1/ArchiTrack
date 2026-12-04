@@ -58,7 +58,7 @@ export default function StockAlertsList({ out, low, initialTab = 'out', purchase
         {shown.length === 0 ? (
           <p className="px-5 py-12 text-center text-neutral-500">
             {items.length === 0
-              ? (tab === 'out' ? 'Every tracked item has stock' : 'No tracked item is below its level')
+              ? (tab === 'out' ? 'Every tracked item has stock' : 'No tracked item is at or below its level')
               : 'No items match'}
           </p>
         ) : (

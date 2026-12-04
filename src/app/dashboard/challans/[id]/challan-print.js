@@ -432,6 +432,13 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
           <span className="font-normal">M/s</span>{' '}
           <span className="font-bold">{challan.customer_name}</span>
 
+          {challan.customer_info?.gstin && (
+            <div className="mt-1">
+              <span className="font-normal">GSTIN:</span>{' '}
+              <span className="font-bold font-mono">{challan.customer_info.gstin}</span>
+            </div>
+          )}
+
           {challan.site_address && (
             <div className="mt-1">
               <span className="font-normal">Site:</span>{' '}

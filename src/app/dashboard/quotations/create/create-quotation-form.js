@@ -17,6 +17,7 @@ import TaxModeSwitch from '@/components/tax-mode-switch'
 import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
 import { useItemNames } from '@/components/item-names/use-item-names'
+import { realItemName } from '@/lib/item-name-key'
 
 // Per-unit discount: 'amount' = ₹ off each unit, '%' = percent off the rate.
 // When rateUnit is 'sqft', the rate is per square foot and gets scaled by area.
@@ -121,6 +122,8 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       if (customer) {
         setCustomerName(customer.name)
         setPhone(customer.phone || '')
+        // The customer's own salesperson is picked automatically
+        if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
         const customerSites = await getSitesByCustomer(customerId)
         setSites(customerSites)
       }
@@ -156,7 +159,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
     const { inventoryId, pickedName } = itemNames.parsePick(value)
     const invItem = inventory.find(i => i.id === inventoryId)
     if (!invItem) return
-    const realName = [invItem.company?.name, invItem.product_type, invItem.grade, invItem.measurement, invItem.thickness].filter(Boolean).join(' ')
+    const realName = realItemName(invItem)
     const { description, nameSource } = itemNames.startName(invItem, pickedName)
     const newItem = {
       id: Date.now() + Math.random(),
@@ -282,7 +285,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
   // Show the warehouse on each pick only when the business runs more than one
   const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
-  const inventoryLabel = (item) => [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryLabel = (item) => realItemName(item) + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
   const inventoryOptions = [
     ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
     // Other names find the item too (only once something is typed)

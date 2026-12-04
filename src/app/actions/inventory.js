@@ -22,7 +22,7 @@ export async function getInventory() {
     .from('inventory')
     .select(`
       *,
-      company:companies(name),
+      company:companies(name, show_name_on_items),
       warehouse:warehouses(name, is_default)
     `)
     .eq('tenant_id', tenantId)
@@ -67,7 +67,7 @@ export async function getInventoryItem(id) {
     .from('inventory')
     .select(`
       *,
-      company:companies(name)
+      company:companies(name, show_name_on_items)
     `)
     .eq('tenant_id', tenantId)
     .eq('id', id)

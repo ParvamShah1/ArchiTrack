@@ -5,7 +5,7 @@
 import { productKey, realItemName } from '@/lib/item-name-key'
 
 /**
- * [{ inventoryId, key, name, productType, stock }] sorted by name.
+ * [{ inventoryId, key, name, productType, companyId, stock }] sorted by name.
  * `stock` is the total over all warehouses.
  */
 export async function loadStockOptions(supabase, tenantId) {
@@ -23,7 +23,7 @@ export async function loadStockOptions(supabase, tenantId) {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('inventory')
-      .select('id, product_type, company_id, grade, measurement, thickness, quantity, warehouse_id, created_at, company:companies(name)')
+      .select('id, product_type, company_id, grade, measurement, thickness, quantity, warehouse_id, created_at, company:companies(name, show_name_on_items)')
       .eq('tenant_id', tenantId)
       .order('created_at')
       .order('id')
@@ -34,7 +34,7 @@ export async function loadStockOptions(supabase, tenantId) {
       const inDefault = !r.warehouse_id || r.warehouse_id === defaultWh
       const cur = byKey.get(k)
       if (!cur) {
-        byKey.set(k, { inventoryId: r.id, key: k, name: realItemName(r), productType: r.product_type, stock: Number(r.quantity) || 0, inDefault })
+        byKey.set(k, { inventoryId: r.id, key: k, name: realItemName(r), productType: r.product_type, companyId: r.company_id || null, stock: Number(r.quantity) || 0, inDefault })
       } else {
         cur.stock += Number(r.quantity) || 0
         if (inDefault && !cur.inDefault) { cur.inventoryId = r.id; cur.inDefault = true }
@@ -43,6 +43,6 @@ export async function loadStockOptions(supabase, tenantId) {
     if (!data || data.length < PAGE) break
   }
   return [...byKey.values()]
-    .map(o => ({ inventoryId: o.inventoryId, key: o.key, name: o.name, productType: o.productType, stock: o.stock }))
+    .map(o => ({ inventoryId: o.inventoryId, key: o.key, name: o.name, productType: o.productType, companyId: o.companyId, stock: o.stock }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }

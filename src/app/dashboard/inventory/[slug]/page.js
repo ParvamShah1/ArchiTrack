@@ -13,8 +13,10 @@ import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import ProductInventoryView from './product-inventory-view'
 
-export default async function ProductInventoryPage({ params }) {
+export default async function ProductInventoryPage({ params, searchParams }) {
   const { slug } = await params
+  // ?company=<id>: opened from the Inventory master search
+  const initialCompanyId = (await searchParams)?.company || ''
   const productType = await getProductTypeBySlug(slug)
 
   if (!productType) notFound()
@@ -143,6 +145,7 @@ export default async function ProductInventoryPage({ params }) {
         tenant={tenant}
         stockLevels={stockLevels}
         stockTotals={stockTotals}
+        initialCompanyId={typeof initialCompanyId === 'string' ? initialCompanyId : ''}
       />
     </div>
   )

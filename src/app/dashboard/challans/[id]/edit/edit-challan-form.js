@@ -16,6 +16,7 @@ import { useItemNames } from '@/components/item-names/use-item-names'
 import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../../walkin-customer-fields'
+import { realItemName } from '@/lib/item-name-key'
 
 export default function EditChallanForm({ challan, inventory, customers, initialSites, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
   const router = useRouter()
@@ -58,6 +59,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       return {
         id: Date.now() + index,
         inventory_id: item.inventory_id,
+        // Line made from a customer's pending item — kept so it still counts as delivered
+        pending_item_id: item.pending_item_id || null,
         description: item.description,
         quantity: item.quantity,
         rate: item.rate || 0,
@@ -139,7 +142,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     setSelectedSiteId('')
     setSiteAddress('')
     setSalesperson('')
-    setSalespersonIds([])
+    // Switching customer picks that customer's own salesperson
+    setSalespersonIds((salespersonsEnabled && customerId && customers.find(c => c.id === customerId)?.salesperson_ids) || [])
     setSiteProducts([])
     getRateHistory(customerId || null).then(setRateHistory)
 
@@ -206,7 +210,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     const inventoryItem = inventory.find(i => i.id === inventoryId)
     if (!inventoryItem) return
 
-    const realName = [inventoryItem.company?.name, inventoryItem.product_type, inventoryItem.grade, inventoryItem.measurement, inventoryItem.thickness].filter(Boolean).join(' ')
+    const realName = realItemName(inventoryItem)
     const { description, nameSource } = itemNames.startName(inventoryItem, pickedName)
 
     const newItem = {
@@ -362,7 +366,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
   // Shared by the top add bar and the bottom add controls (mobile + desktop)
   // Show the warehouse on each pick only when the business runs more than one
   const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
-  const inventoryLabel = (item) => [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryLabel = (item) => realItemName(item) + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
   const inventoryOptions = [
     ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
     // Other names find the item too (only once something is typed)
@@ -451,6 +455,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     formData.append('notes', internalNotes.trim())
     formData.append('items', JSON.stringify(items.map(item => ({
       inventory_id: item.inventory_id,
+      pending_item_id: item.pending_item_id || null,
       description: item.description,
       quantity: item.quantity,
       rate: item.rate,

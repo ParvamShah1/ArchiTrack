@@ -128,7 +128,7 @@ export async function getItemNameCompanies() {
 async function inventoryRows(ctx, ids) {
   const { data, error } = await ctx.supabase
     .from('inventory')
-    .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name)')
+    .select('id, product_type, company_id, grade, measurement, thickness, company:companies(name, show_name_on_items)')
     .eq('tenant_id', ctx.tenantId)
     .in('id', ids)
   if (error) throw new Error(error.message)
