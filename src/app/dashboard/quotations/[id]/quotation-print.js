@@ -33,8 +33,8 @@ async function loadCanvasLibs() {
 }
 
 /**
- * PDF file name (no extension): "<number>_<customer name>", e.g.
- * "002_Mr. Lalit Kumar". Characters not allowed in file names are dropped.
+ * PDF file name (no extension): "<number>_<customer name>_quotation", e.g.
+ * "002_Mr. Lalit Kumar_quotation". Characters not allowed in file names are dropped.
  */
 function quotationFileName(quotation) {
   const num = String(quotation?.quotation_number || 'quote').trim()
@@ -45,7 +45,7 @@ function quotationFileName(quotation) {
     .replace(/[. ]+$/, '')
     .slice(0, 60)
     .trim()
-  return customer ? `${num}_${customer}` : num
+  return customer ? `${num}_${customer}_quotation` : `${num}_quotation`
 }
 
 export default function QuotationPrint({ quotation, tenant }) {

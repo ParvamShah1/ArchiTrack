@@ -242,6 +242,20 @@ async function stockAndLevels(ctx, items) {
   return { stock, levels }
 }
 
+/**
+ * A PO line's name as shown on screen and in the PDF. The name is saved when the
+ * line is added, so lines added before a company's "show name on items" switch
+ * was turned off still start with the company name: drop it here.
+ */
+function poLineDisplayName(item) {
+  const desc = String(item.description || '').trim()
+  const company = String(item.company?.name || '').trim()
+  if (item.company?.show_name_on_items !== false || !company) return desc || 'Item'
+  if (desc.toLowerCase().startsWith(company.toLowerCase() + ' ')) return desc.slice(company.length).trim() || 'Item'
+  if (desc.toLowerCase() === company.toLowerCase()) return 'Item'
+  return desc || 'Item'
+}
+
 /** One PO with its lines (current stock and level on each), its purchase bills and older receipts. */
 export async function getPurchaseOrder(id) {
   const ctx = await context()
@@ -255,7 +269,7 @@ export async function getPurchaseOrder(id) {
   if (!po) return { error: 'Purchase order not found' }
 
   const [{ data: items }, { data: bills }, { data: receipts }] = await Promise.all([
-    ctx.supabase.from('purchase_order_items').select('*').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('product_type').order('description'),
+    ctx.supabase.from('purchase_order_items').select('*, company:companies(name, show_name_on_items)').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('product_type').order('description'),
     ctx.supabase.from('purchases').select('id, purchase_number, date, total_amount, rates_pending, created_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('created_at', { ascending: false }),
     ctx.supabase.from('purchase_order_receipts').select('id, item_id, quantity, received_at').eq('tenant_id', ctx.tenantId).eq('po_id', id).order('received_at', { ascending: false }),
   ])
@@ -268,7 +282,7 @@ export async function getPurchaseOrder(id) {
       key: i.product_key,
       inventoryId: i.inventory_id,
       productType: i.product_type,
-      description: i.description,
+      description: poLineDisplayName(i),
       quantity: Number(i.quantity),
       received: Number(i.received),
       selected: i.selected,
