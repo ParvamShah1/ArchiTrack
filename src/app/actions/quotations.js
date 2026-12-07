@@ -485,7 +485,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
   }))
 
   // Walk-in receipt: no customer, unless the tenant saves walk-in customers —
-  // then link the quotation's own customer, a phone match, or a new one.
+  // then link the quotation's own customer, or save a new one.
   let walkinCustomerId = null
   if (isWalkin && await isWalkinSavingEnabled(supabase, tenantId)) {
     try {

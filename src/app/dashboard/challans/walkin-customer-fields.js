@@ -9,8 +9,9 @@ import { UserCheck, X } from 'lucide-react'
 // When the tenant saves walk-in customers (`enabled`), typing in either field
 // suggests saved customers by name or phone; picking one fills the fields and
 // links the receipt to that customer (`selectedCustomerId`). Editing a field
-// afterwards drops the link — the server then matches by phone or saves a new
-// customer (see lib/walkin-customers.js).
+// afterwards drops the link — the server then saves a new customer (or, when
+// editing, keeps the receipt's existing link if the name is unchanged). There is
+// no matching by phone or name: see lib/walkin-customers.js.
 
 const inputClass = 'w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500'
 
@@ -129,7 +130,7 @@ export default function WalkinCustomerFields({
         )}
         {enabled && !selected && customerName.trim() && (
           <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-            Will be saved as a customer (or matched by phone number).
+            Not picked from suggestions — will be saved as a new customer.
           </p>
         )}
       </div>

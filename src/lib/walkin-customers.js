@@ -10,11 +10,6 @@
 // Not a 'use server' file: helpers take the caller's (RLS) Supabase client and
 // a tenant id the caller already resolved; they must not be callable directly.
 
-/** Last 10 digits of a phone number, for matching "98765 43210" to "+919876543210". */
-export function phoneDigits(phone) {
-  return (phone || '').replace(/\D/g, '').slice(-10)
-}
-
 export async function isWalkinSavingEnabled(supabase, tenantId) {
   const { data } = await supabase
     .from('tenants')
@@ -25,14 +20,15 @@ export async function isWalkinSavingEnabled(supabase, tenantId) {
 }
 
 /**
- * Pick the customer a walk-in receipt belongs to, creating one if needed.
+ * Pick the customer a walk-in receipt belongs to. No guessing by phone or name:
  *   1. The customer picked from the suggestions (must belong to this tenant)
- *   2. An existing customer with the same phone number
- *   3. With no phone: an existing phone-less customer with the exact same name
- *   4. Otherwise a new customer, flagged is_walkin
+ *   2. Editing a receipt that's already linked, name unchanged (ignoring case
+ *      and spaces): keep that link, so a phone/address fix doesn't spawn a
+ *      duplicate customer
+ *   3. Otherwise a new customer, flagged is_walkin
  * Returns the customer id, or null if there's no name to save.
  */
-export async function resolveWalkinCustomer(supabase, tenantId, { selectedId, name, phone, address }) {
+export async function resolveWalkinCustomer(supabase, tenantId, { selectedId, currentId, name, phone, address }) {
   if (selectedId) {
     const { data } = await supabase
       .from('customers')
@@ -46,26 +42,16 @@ export async function resolveWalkinCustomer(supabase, tenantId, { selectedId, na
   const cleanName = (name || '').trim()
   if (!cleanName) return null
   const cleanPhone = (phone || '').trim()
-  const digits = phoneDigits(cleanPhone)
 
-  if (digits.length === 10) {
-    // Narrow by the last 4 digits in SQL (contiguous even in "98765 43210"),
-    // then compare the normalised numbers.
-    const { data: candidates } = await supabase
+  if (currentId) {
+    const { data: current } = await supabase
       .from('customers')
-      .select('id, phone')
+      .select('id, name')
+      .eq('id', currentId)
       .eq('tenant_id', tenantId)
-      .ilike('phone', `%${digits.slice(-4)}%`)
-    const match = (candidates || []).find(c => phoneDigits(c.phone) === digits)
-    if (match) return match.id
-  } else if (!cleanPhone) {
-    const { data: sameName } = await supabase
-      .from('customers')
-      .select('id, phone')
-      .eq('tenant_id', tenantId)
-      .ilike('name', cleanName.replace(/[%_]/g, ''))
-    const match = (sameName || []).find(c => !c.phone)
-    if (match) return match.id
+      .maybeSingle()
+    const norm = (s) => (s || '').trim().replace(/\s+/g, ' ').toLowerCase()
+    if (current && norm(current.name) === norm(cleanName)) return current.id
   }
 
   const { data: created, error } = await supabase
