@@ -223,7 +223,7 @@ export async function createChallan(formData) {
     const isWalkin = formData.get('is_walkin') === 'true'
 
     // Walk-ins carry no customer unless the tenant saves walk-in customers —
-    // then link the picked suggestion, a phone match, or a new customer.
+    // then link the picked suggestion, or save a new customer.
     if (isWalkin) {
       customerId = (await isWalkinSavingEnabled(supabase, tenantId))
         ? await resolveWalkinCustomer(supabase, tenantId, {
@@ -537,12 +537,13 @@ export async function updateChallan(challanId, formData) {
     let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
 
-    // Walk-in: with the feature on, link the picked/matched/new customer. With
+    // Walk-in: with the feature on, link the picked/kept/new customer. With
     // it off, keep whatever link the receipt already had (don't orphan history).
     if (isWalkin) {
       if (await isWalkinSavingEnabled(supabase, tenantId)) {
         customerId = await resolveWalkinCustomer(supabase, tenantId, {
           selectedId: customerId,
+          currentId: existingChallan.is_walkin ? existingChallan.customer_id : null,
           name: formData.get('customer_name'),
           phone: formData.get('phone'),
           address: formData.get('site_address'),
