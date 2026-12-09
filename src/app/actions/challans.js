@@ -11,6 +11,7 @@ import { isPendingItemsEnabled, checkPendingLinks, recordPending } from '@/lib/p
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 import { learnItemNames } from '@/lib/item-names'
+import { checkEditKeepsReturns } from './returns'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -455,6 +456,10 @@ export async function updateChallan(challanId, formData) {
     const newItems = JSON.parse(itemsJson)
     await checkPendingLinks(supabase, tenantId, newItems)
 
+    // Goods returns: the edit must keep at least what was already returned
+    const returnsConflict = await checkEditKeepsReturns(challanId, newItems)
+    if (returnsConflict) return { error: returnsConflict }
+
     // Get existing challan with items
     const { data: existingChallan, error: fetchError } = await supabase
       .from('challans')
@@ -674,6 +679,18 @@ export async function updateChallan(challanId, formData) {
       return { error: newItemsError.message }
     }
 
+    // Returns follow the challan's customer, so their credit moves with it
+    if ((existingChallan.customer_id || null) !== (customerId || null)) {
+      const { error: retErr } = await supabase
+        .from('challan_returns')
+        .update({ customer_id: customerId })
+        .eq('challan_id', challanId)
+        .eq('tenant_id', tenantId)
+      if (retErr && retErr.code !== '42P01' && retErr.code !== 'PGRST205') {
+        console.error('Error moving challan returns to new customer:', retErr)
+      }
+    }
+
     // Names typed on stock lines become suggestions next time (Item names feature)
     await learnItemNames(supabase, tenantId, newItems)
 
@@ -765,6 +782,10 @@ export async function deleteChallan(id) {
     .eq('tenant_id', tenantId)
 
   if (error) {
+    // challan_returns.challan_id is ON DELETE RESTRICT
+    if (error.code === '23503' && /challan_returns/.test(error.message || '')) {
+      return { error: 'This challan has goods returns recorded. Delete its returns first.' }
+    }
     return { error: error.message }
   }
 
