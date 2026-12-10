@@ -135,13 +135,15 @@ export async function getSalespersonStats({ from, to }) {
   monthsFrom.setMonth(monthsFrom.getMonth() - 5, 1)
   const trendFrom = monthsFrom.toISOString().slice(0, 10)
 
-  const [stats, monthly, list, spellings] = await Promise.all([
+  const [stats, monthly, list, spellings, pending] = await Promise.all([
     ctx.supabase.rpc('salesperson_stats', { p_tenant: ctx.tenantId, p_from: from, p_to: to }),
     ctx.supabase.rpc('salesperson_monthly', { p_tenant: ctx.tenantId, p_from: trendFrom, p_to: to }),
     ctx.supabase.from('salespersons').select('id, name, is_active').eq('tenant_id', ctx.tenantId).order('name'),
     ctx.supabase.rpc('salesperson_old_spellings', { p_tenant: ctx.tenantId }),
+    ctx.supabase.rpc('salesperson_pending', { p_tenant: ctx.tenantId }),
   ])
   if (stats.error) return { error: stats.error.message }
+  if (pending.error) console.error('salesperson_pending:', pending.error.message)
 
   // Old entries still to match (typed, unlinked, not marked "not a salesperson")
   const unmatched = (spellings.data || [])
@@ -154,6 +156,9 @@ export async function getSalespersonStats({ from, to }) {
     salespersons: list.data || [],
     unmatched,
     trendFrom,
+    // Pending payment per (salesperson, customer), as of today; null if the
+    // database function isn't there yet
+    pending: pending.error ? null : (pending.data || []),
   }
 }
 
@@ -162,7 +167,7 @@ export async function getSalespersonDetail(id, { from, to }) {
   const ctx = await context({ ownerOnly: true })
   if (ctx.error) return { error: ctx.error }
 
-  const [person, sites, challans, stats] = await Promise.all([
+  const [person, sites, challans, stats, pending] = await Promise.all([
     ctx.supabase.from('salespersons').select('id, name, is_active').eq('tenant_id', ctx.tenantId).eq('id', id).maybeSingle(),
     ctx.supabase
       .from('sites')
@@ -181,6 +186,7 @@ export async function getSalespersonDetail(id, { from, to }) {
       .order('date', { ascending: false })
       .limit(200),
     ctx.supabase.rpc('salesperson_stats', { p_tenant: ctx.tenantId, p_from: from, p_to: to }),
+    ctx.supabase.rpc('salesperson_pending', { p_tenant: ctx.tenantId }),
   ])
   if (!person.data) return { error: 'Salesperson not found' }
 
@@ -192,5 +198,10 @@ export async function getSalespersonDetail(id, { from, to }) {
     sites: sites.data || [],
     challans: challans.data || [],
     stats: (stats.data || []).find(s => s.salesperson_id === id) || null,
+    // Customers owing through this salesperson, largest first; null if unavailable
+    pending: pending.error ? null : (pending.data || [])
+      .filter(r => r.salesperson_id === id)
+      .map(r => ({ ...r, pending: Number(r.pending) || 0 }))
+      .sort((a, b) => b.pending - a.pending),
   }
 }
