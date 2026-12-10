@@ -459,7 +459,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             </div>
           )}
 
-          {challan.salesperson && (
+          {challan.salesperson && tenant?.show_salesperson_on_challan !== false && (
             <div className="mt-1">
               <span className="font-normal">Salesperson:</span>{' '}
               <span className="font-bold">{challan.salesperson}</span>

@@ -14,6 +14,7 @@ import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
+import SalespersonPrintToggle from './salesperson-print-toggle'
 import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
 import LetterheadsEditor from './letterheads-editor'
@@ -73,6 +74,7 @@ export default async function SettingsPage() {
     documents: (
       <>
         <ReceiptHeaderToggles tenant={tenant} />
+        <SalespersonPrintToggle tenant={tenant} />
         <ReceiptNotes tenant={tenant} />
         <LetterheadsEditor letterheads={letterheads} tenant={tenant} />
         <FeatureToggles tenant={tenant} />

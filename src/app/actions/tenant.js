@@ -183,6 +183,9 @@ export async function updateReceiptDisplaySettings(flags) {
   if (typeof flags.show_header_on_quotation === 'boolean') {
     update.show_header_on_quotation = flags.show_header_on_quotation
   }
+  if (typeof flags.show_salesperson_on_challan === 'boolean') {
+    update.show_salesperson_on_challan = flags.show_salesperson_on_challan
+  }
   if (Object.keys(update).length === 0) return { error: 'No flags provided' }
 
   const { error } = await supabase
