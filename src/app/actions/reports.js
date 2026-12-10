@@ -22,14 +22,14 @@ export async function getProductTypes() {
   return { data: uniqueTypes, error: null }
 }
 
-// Get companies (for Plywood)
+// Get companies with their product type (the report filters them by the chosen type)
 export async function getCompanies() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
   const { data, error } = await supabase
     .from('companies')
-    .select('id, name')
+    .select('id, name, product_type')
     .eq('tenant_id', tenantId)
     .order('name')
 
@@ -99,15 +99,19 @@ export async function getGradesByType(productType) {
   return { data: uniqueGrades, error: null }
 }
 
-// Get products by company (for Plywood and Board)
+// Get products by company (every product type except the grade-based MDF/Flexi)
 export async function getProductsByCompany(companyId) {
   const supabase = await createClient()
+  const tenantId = await getTenantId()
 
   const { data, error } = await supabase
     .from('inventory')
-    .select('id, measurement, thickness')
+    .select('id, grade, measurement, thickness')
+    .eq('tenant_id', tenantId)
     .eq('company_id', companyId)
+    .order('grade')
     .order('measurement')
+    .order('thickness')
 
   if (error) {
     return { data: [], error: error.message }

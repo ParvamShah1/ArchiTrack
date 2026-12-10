@@ -40,13 +40,12 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
     setSelectedProduct('')
     setSalesData(null)
     
-    // Load appropriate categories based on type
-    if (selectedType === 'Plywood') {
-      setAvailableCategories(companies)
-    } else if (selectedType === 'Board') {
-      setAvailableCategories(boardCompanies)
-    } else if (['MDF', 'Flexi'].includes(selectedType)) {
+    // MDF/Flexi are picked by grade; every other type (Plywood, Board and a
+    // business's own product types) by the companies of that type
+    if (['MDF', 'Flexi'].includes(selectedType)) {
       loadGradesForType()
+    } else if (selectedType) {
+      setAvailableCategories(companies.filter(c => c.product_type === selectedType))
     } else {
       setAvailableCategories([])
     }
@@ -112,7 +111,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
     setLoading(true)
     let result
     
-    if (selectedType === 'Plywood' || selectedType === 'Board') {
+    if (!['MDF', 'Flexi'].includes(selectedType)) {
       result = await getSalesByCompany(selectedCategory)
     } else if (['MDF', 'Flexi'].includes(selectedType)) {
       result = await getSalesByBoardGrade(selectedCategory)
@@ -133,7 +132,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
     setLoading(true)
     let result
     
-    if (selectedType === 'Plywood' || selectedType === 'Board') {
+    if (!['MDF', 'Flexi'].includes(selectedType)) {
       result = await getProductsByCompany(selectedCategory)
     } else if (['MDF', 'Flexi'].includes(selectedType)) {
       result = await getProductsByGrade(selectedCategory)
@@ -187,7 +186,7 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
     const { startDate, endDate } = getDateRange()
     let result
     
-    if (selectedType === 'Plywood' || selectedType === 'Board') {
+    if (!['MDF', 'Flexi'].includes(selectedType)) {
       result = await getSalesByCompany(selectedCategory, startDate, endDate)
     } else if (['MDF', 'Flexi'].includes(selectedType)) {
       result = await getSalesByBoardGrade(selectedCategory, startDate, endDate)
@@ -206,17 +205,15 @@ export default function SalesReports({ productTypes, companies, boardGrades, boa
   }
 
   function getProductLabel(product) {
-    // MDF and Flexi don't use measurement field, only thickness
-    if (product.measurement && product.measurement !== 'null') {
-      return `${product.measurement} × ${product.thickness}`
-    }
-    // For MDF/Flexi, just show thickness
-    return product.thickness
+    // Whatever the item has: grade (MDF/Flexi and custom types), size, thickness
+    const clean = v => (v && v !== 'null' ? v : '')
+    const size = [clean(product.measurement), clean(product.thickness)].filter(Boolean).join(' × ')
+    return [clean(product.grade), size].filter(Boolean).join(' · ') || 'Item'
   }
 
   // Determine what to show in second dropdown
-  const isCompanyBased = selectedType === 'Plywood' || selectedType === 'Board'
   const isGradeBased = ['MDF', 'Flexi'].includes(selectedType)
+  const isCompanyBased = !!selectedType && !isGradeBased
   const secondDropdownLabel = isCompanyBased
     ? 'Select Company'
     : isGradeBased
