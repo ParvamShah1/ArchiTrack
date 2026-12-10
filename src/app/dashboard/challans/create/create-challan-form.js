@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSaveShortcut } from '@/lib/hooks/useSaveShortcut'
 import { useSearchParams } from 'next/navigation'
 import { createChallan } from '@/app/actions/challans'
 import { getRateHistory } from '@/app/actions/rate-history'
@@ -416,6 +417,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const roundOff = total - rawTotal
 
   // Submit form
+  // Alt+S saves the challan
+  const formRef = useRef(null)
+  useSaveShortcut(formRef)
+
   async function handleSubmit(e) {
     e.preventDefault()
 
@@ -500,7 +505,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Walk-in Toggle (hidden when walk-ins are switched off for the business) */}
       {walkinEnabled && (
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
@@ -1642,10 +1647,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         </button>
         <button
           type="submit"
+          title="Alt+S"
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Creating...' : (isWalkin ? 'Create Receipt' : 'Create Challan')}
+          {!isSubmitting && <span className="ml-2 text-xs opacity-70 hidden sm:inline">Alt+S</span>}
         </button>
       </div>
     </form>
