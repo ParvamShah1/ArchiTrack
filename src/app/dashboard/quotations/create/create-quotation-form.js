@@ -47,14 +47,14 @@ function buildSiteProductOptions(siteProducts) {
   )
 }
 
-export default function CreateQuotationForm({ nextQuotationNumber, inventory, customers, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
+export default function CreateQuotationForm({ nextQuotationNumber, inventory, customers, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [letterheadId, setLetterheadId] = useState(() => letterheads.find(l => l.is_default)?.id || '')
 
-  const [isWalkin, setIsWalkin] = useState(!customersEnabled || searchParams.get('walkin') === 'true')
+  const [isWalkin, setIsWalkin] = useState(!customersEnabled || (walkinEnabled && searchParams.get('walkin') === 'true'))
   // Salesperson(s) picked from the list (Salespersons feature)
   const [salespersonIds, setSalespersonIds] = useState([])
 
@@ -124,8 +124,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
         setPhone(customer.phone || '')
         // The customer's own salesperson is picked automatically
         if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
-        const customerSites = await getSitesByCustomer(customerId)
-        setSites(customerSites)
+        if (sitesEnabled) setSites(await getSitesByCustomer(customerId))
       }
     } else {
       setCustomerName('')
@@ -381,7 +380,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
       {/* Walk-in Toggle */}
       {/* Customer / walk-in switch — hidden when the Customers section is off,
           where every quotation is a walk-in */}
-      {customersEnabled && (
+      {customersEnabled && walkinEnabled && (
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
           <button
             type="button"
@@ -494,6 +493,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                 options={(customers || []).map(c => ({ value: c.id, label: c.name }))}
               />
             </div>
+            {sitesEnabled && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Select Site (Optional)</label>
               <SearchableSelect
@@ -508,12 +508,13 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                 }))}
               />
             </div>
+            )}
           </>
         )}
 
         <div>
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            {isWalkin ? 'Address' : 'Site Address'}
+            {isWalkin || !sitesEnabled ? 'Address' : 'Site Address'}
           </label>
           <input
             type="text"
@@ -522,7 +523,7 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
               setSiteAddress(e.target.value)
               if (selectedSiteId) setSelectedSiteId('')
             }}
-            placeholder={isWalkin ? 'Enter address (optional)' : 'Auto-filled or type manually'}
+            placeholder={isWalkin || !sitesEnabled ? 'Enter address (optional)' : 'Auto-filled or type manually'}
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>

@@ -46,7 +46,7 @@ function buildSiteProductOptions(siteProducts) {
   )
 }
 
-export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
+export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -164,8 +164,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         setPhone(customer.phone || '')
         // The customer's own salesperson is picked automatically
         if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
-        const customerSites = await getSitesByCustomer(customerId)
-        setSites(customerSites)
+        if (sitesEnabled) setSites(await getSitesByCustomer(customerId))
       }
     } else {
       setCustomerName('')
@@ -420,7 +419,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Customer / walk-in switch — hidden when the Customers section is off,
           where every quotation is a walk-in */}
-      {customersEnabled && (
+      {customersEnabled && (walkinEnabled || quotation.is_walkin) && (
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
           <button
             type="button"
@@ -515,6 +514,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 options={(customers || []).map(c => ({ value: c.id, label: c.name }))}
               />
             </div>
+            {sitesEnabled && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Select Site (Optional)</label>
               <SearchableSelect
@@ -529,12 +529,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 }))}
               />
             </div>
+            )}
           </>
         )}
 
         <div>
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            {isWalkin ? 'Address' : 'Site Address'}
+            {isWalkin || !sitesEnabled ? 'Address' : 'Site Address'}
           </label>
           <input
             type="text"

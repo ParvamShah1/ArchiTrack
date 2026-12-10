@@ -1,6 +1,6 @@
 import { getQuotation } from '@/app/actions/quotations'
 import { getTenant } from '@/lib/tenant'
-import { isFeatureEnabled } from '@/lib/features'
+import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import Link from 'next/link'
 import { ArrowLeft, Edit } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -54,6 +54,7 @@ export default async function QuotationViewPage({ params }) {
               <ConvertQuotationButton
                 quotationId={id}
                 alreadyConverted={!!quotation.converted_to_challan_id}
+                walkinEnabled={isWalkinEnabled(tenant)}
               />
             )}
             <Link

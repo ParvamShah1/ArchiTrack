@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenant, getTenantId } from '@/lib/tenant'
-import { featureOffError } from '@/lib/feature-guard'
+import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
@@ -222,6 +222,10 @@ export async function createChallan(formData) {
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
     let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+    if (isWalkin) {
+      const walkinOff = await walkinOffError()
+      if (walkinOff) return { error: walkinOff }
+    }
 
     // Walk-ins carry no customer unless the tenant saves walk-in customers —
     // then link the picked suggestion, or save a new customer.
@@ -541,6 +545,11 @@ export async function updateChallan(challanId, formData) {
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
     let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+    // An existing walk-in receipt can stay one; a challan can't become one
+    if (isWalkin && !existingChallan.is_walkin) {
+      const walkinOff = await walkinOffError()
+      if (walkinOff) return { error: walkinOff }
+    }
 
     // Walk-in: with the feature on, link the picked/kept/new customer. With
     // it off, keep whatever link the receipt already had (don't orphan history).
