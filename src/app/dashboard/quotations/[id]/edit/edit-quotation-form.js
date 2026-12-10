@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSaveShortcut } from '@/lib/hooks/useSaveShortcut'
 import { useRouter } from 'next/navigation'
 import { updateQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
@@ -359,6 +360,10 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const total = Math.round(rawTotal)
   const roundOff = total - rawTotal
 
+  // Alt+S saves the quotation
+  const formRef = useRef(null)
+  useSaveShortcut(formRef)
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (items.length === 0) {
@@ -416,7 +421,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Customer / walk-in switch — hidden when the Customers section is off,
           where every quotation is a walk-in */}
       {customersEnabled && (walkinEnabled || quotation.is_walkin) && (
@@ -1267,10 +1272,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </button>
         <button
           type="submit"
+          title="Alt+S"
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Saving...' : 'Save Changes'}
+          {!isSubmitting && <span className="ml-2 text-xs opacity-70 hidden sm:inline">Alt+S</span>}
         </button>
       </div>
     </form>
