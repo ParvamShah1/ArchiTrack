@@ -687,10 +687,10 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
                         type="number"
-                        min="0.001"
-                        step="0.001"
+                        min={item.inventory_id ? 1 : 0.001}
+                        step={item.inventory_id ? 1 : 0.001}
                         value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                        onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                         required
                       />
@@ -860,10 +860,10 @@ export default function CreateQuotationForm({ nextQuotationNumber, inventory, cu
                       <td className="px-4 py-3 align-top">
                         <input
                           type="number"
-                          min="0.001"
-                          step="0.001"
+                          min={item.inventory_id ? 1 : 0.001}
+                          step={item.inventory_id ? 1 : 0.001}
                           value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                          onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                           required
                         />

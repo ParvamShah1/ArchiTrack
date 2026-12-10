@@ -1,6 +1,7 @@
 import { getDashboardContext, logout } from '@/app/actions/auth'
 import { redirect } from 'next/navigation'
 import Sidebar from './sidebar'
+import NoWheelNumberInputs from '@/components/no-wheel-number-inputs'
 import TenantSwitcher from './tenant-switcher'
 import { ThemeProvider } from '@/components/theme-provider'
 import ThemeToggle from '@/components/theme-toggle'
@@ -47,6 +48,7 @@ export default async function DashboardLayout({ children }) {
     <ThemeProvider>
       <style dangerouslySetInnerHTML={{ __html: brandVars }} />
       <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors">
+        <NoWheelNumberInputs />
         <Sidebar
           tenantName={tenantName}
           logoUrl={tenant?.logo_url}

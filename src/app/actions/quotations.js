@@ -188,6 +188,9 @@ export async function createQuotation(formData) {
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
+    // Stock items are counted in whole pieces (a converted challan takes them from stock)
+    const fractional = items.find(it => it.inventory_id && !Number.isInteger(parseFloat(it.quantity) || 0))
+    if (fractional) return { error: `Quantity must be a whole number for ${fractional.description || 'a stock item'}` }
 
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
 
@@ -327,6 +330,9 @@ export async function updateQuotation(quotationId, formData) {
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
+    // Stock items are counted in whole pieces (a converted challan takes them from stock)
+    const fractional = items.find(it => it.inventory_id && !Number.isInteger(parseFloat(it.quantity) || 0))
+    if (fractional) return { error: `Quantity must be a whole number for ${fractional.description || 'a stock item'}` }
 
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
 
