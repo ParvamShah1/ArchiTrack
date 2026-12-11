@@ -162,6 +162,47 @@ export async function setCompanySupplier(companyId, creditorId) {
   return { success: true }
 }
 
+/** { [productKey]: creditorId } — items with their own supplier. */
+export async function getItemSupplierMap() {
+  const ctx = await context()
+  if (ctx.error) return {}
+  const { data } = await ctx.supabase.from('item_suppliers').select('product_key, creditor_id').eq('tenant_id', ctx.tenantId)
+  return Object.fromEntries((data || []).map(r => [r.product_key, r.creditor_id]))
+}
+
+/**
+ * One item's own supplier (before its company's and product type's), for the
+ * item that `inventoryId` is a row of; it covers every warehouse. null = use
+ * the company's / product type's supplier again.
+ */
+export async function setItemSupplier(inventoryId, creditorId) {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error }
+  if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
+  const { data: inv } = await ctx.supabase
+    .from('inventory')
+    .select('product_type, company_id, grade, measurement, thickness')
+    .eq('tenant_id', ctx.tenantId).eq('id', inventoryId).maybeSingle()
+  if (!inv) return { error: 'Item not found' }
+  const key = productKey(inv)
+  const { error } = creditorId
+    ? await ctx.supabase.from('item_suppliers').upsert({
+        tenant_id: ctx.tenantId,
+        product_type: inv.product_type,
+        company_id: inv.company_id,
+        grade: inv.grade,
+        measurement: inv.measurement,
+        thickness: inv.thickness,
+        creditor_id: creditorId,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'tenant_id,product_key' })
+    : await ctx.supabase.from('item_suppliers').delete().eq('tenant_id', ctx.tenantId).eq('product_key', key)
+  if (error) return { error: error.message }
+  revalidatePath(`${BASE}/suppliers`)
+  revalidatePath('/dashboard/inventory/setup')
+  return { success: true }
+}
+
 // ---------------------------------------------------------------------------
 // Lists and details
 // ---------------------------------------------------------------------------
@@ -301,19 +342,21 @@ export async function getPurchaseOrder(id) {
 }
 
 /**
- * (companyId, productType) → the supplier (creditor id) set for that item, or
- * null. Same rule as the database's po_supplier_for: the company's supplier,
- * else the product type's.
+ * (productKey, companyId, productType) → the supplier (creditor id) set for
+ * that item, or null. Same rule as the database's po_item_supplier: the
+ * item's own supplier, else its company's, else its product type's.
  */
 async function supplierLookup(ctx) {
-  const [{ data: cos }, { data: types }] = await Promise.all([
+  const [{ data: items }, { data: cos }, { data: types }] = await Promise.all([
+    ctx.supabase.from('item_suppliers').select('product_key, creditor_id').eq('tenant_id', ctx.tenantId),
     ctx.supabase.from('companies').select('id, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
     ctx.supabase.from('product_types').select('name, supplier_id').eq('tenant_id', ctx.tenantId).not('supplier_id', 'is', null),
   ])
+  const byItem = new Map((items || []).map(i => [i.product_key, i.creditor_id]))
   const byCompany = new Map((cos || []).map(c => [c.id, c.supplier_id]))
   const byType = new Map((types || []).map(t => [String(t.name || '').trim().toLowerCase(), t.supplier_id]))
-  return (companyId, productType) =>
-    (companyId && byCompany.get(companyId)) || byType.get(String(productType || '').trim().toLowerCase()) || null
+  return (key, companyId, productType) =>
+    (key && byItem.get(key)) || (companyId && byCompany.get(companyId)) || byType.get(String(productType || '').trim().toLowerCase()) || null
 }
 
 /**
@@ -327,7 +370,7 @@ export async function getPOItemOptions(poId) {
   const po = poId ? await loadPO(ctx, poId).catch(() => null) : null
   if (!po?.creditor_id) return options
   const supplierOf = await supplierLookup(ctx)
-  return options.filter(o => supplierOf(o.companyId, o.productType) === po.creditor_id)
+  return options.filter(o => supplierOf(o.key, o.companyId, o.productType) === po.creditor_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -369,12 +412,12 @@ export async function addPOItem(inventoryId, quantityText, poId = null) {
     // Only this PO's supplier's items go on it
     const [po, { data: inv }] = await Promise.all([
       loadPO(ctx, poId).catch(() => null),
-      ctx.supabase.from('inventory').select('company_id, product_type').eq('tenant_id', ctx.tenantId).eq('id', inventoryId).maybeSingle(),
+      ctx.supabase.from('inventory').select('product_type, company_id, grade, measurement, thickness').eq('tenant_id', ctx.tenantId).eq('id', inventoryId).maybeSingle(),
     ])
     if (po?.creditor_id && inv) {
-      const s = (await supplierLookup(ctx))(inv.company_id, inv.product_type)
+      const s = (await supplierLookup(ctx))(productKey(inv), inv.company_id, inv.product_type)
       if (s !== po.creditor_id) {
-        return { error: s ? 'This item comes from a different supplier — add it to that supplier\'s PO' : 'This item has no supplier set — set it in Purchase orders → Suppliers first' }
+        return { error: s ? 'This item comes from a different supplier — add it to that supplier\'s PO' : 'This item has no supplier set — set it in Purchase orders → Suppliers or on the item in Inventory → Set up items first' }
       }
     }
   }
