@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Download, Share2 } from 'lucide-react'
 
-export default function DownloadLedgerButton({ customer, challans, payments, totalBilled, totalPaid, totalPending, site, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
   const [loading, setLoading] = useState(null) // 'download' | 'share' | null
   // File sharing (WhatsApp etc. via the OS share sheet) exists only on some
   // devices — mostly phones. Detected after mount so SSR and hydration match.
@@ -144,6 +144,49 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         y += 8
       }
 
+      // Goods returned (credits)
+      if (returns.length > 0) {
+        checkPageBreak(20)
+        pdf.setFontSize(13)
+        pdf.setFont('helvetica', 'bold')
+        pdf.text(siteLabel ? 'Goods Returned (This Site)' : 'Goods Returned', margin, y)
+        y += 8
+
+        const retCols = [
+          { label: 'Return #', x: margin },
+          { label: 'Date', x: margin + 25 },
+          { label: 'Challan #', x: margin + 60 },
+          { label: 'Items', x: margin + 85 },
+        ]
+        pdf.setFontSize(10)
+        pdf.setFillColor(245, 245, 245)
+        pdf.rect(margin, y - 4, contentWidth, 8, 'F')
+        retCols.forEach(col => pdf.text(col.label, col.x, y))
+        pdf.text('Credit', pageWidth - margin, y, { align: 'right' })
+        y += 8
+
+        pdf.setFont('helvetica', 'normal')
+        const chronologicalReturns = [...returns].sort((a, b) => String(a.return_date).localeCompare(String(b.return_date)))
+        chronologicalReturns.forEach((ret) => {
+          checkPageBreak(8)
+          const items = (ret.challan_return_items || [])
+            .map(it => `${Number(it.quantity).toLocaleString('en-IN')} x ${it.description}`)
+            .join(', ')
+          const truncated = items.length > 45 ? items.substring(0, 42) + '...' : items
+          pdf.text(String(ret.return_number), retCols[0].x, y)
+          pdf.text(fmtDate(ret.return_date), retCols[1].x, y)
+          pdf.text(String(ret.challan?.challan_number ?? '-'), retCols[2].x, y)
+          pdf.text(truncated || '-', retCols[3].x, y)
+          pdf.text(formatAmt(ret.total_amount), pageWidth - margin, y, { align: 'right' })
+          y += 7
+        })
+
+        y += 5
+        pdf.setDrawColor(200)
+        pdf.line(margin, y, pageWidth - margin, y)
+        y += 8
+      }
+
       // Payment History Table
       if (payments.length > 0) {
         checkPageBreak(20)
@@ -191,7 +234,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
 
       // Account Summary — right-aligned at bottom
       y += 5
-      checkPageBreak(hasOpening ? 45 : 35)
+      checkPageBreak((hasOpening ? 45 : 35) + (totalReturned > 0 ? 7 : 0))
       pdf.setDrawColor(200)
       pdf.line(margin, y, pageWidth - margin, y)
       y += 8
@@ -211,8 +254,8 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
         : totalPaid
       // With a period filter the opening balance rolls into the closing figure;
       // otherwise the balance is just the period figures as before.
-      const periodPending = siteLabel ? totalBilled - paidShown : totalPending
-      const pendingShown = hasOpening ? openingBalance + totalBilled - paidShown : periodPending
+      const periodPending = siteLabel ? totalBilled - totalReturned - paidShown : totalPending
+      const pendingShown = hasOpening ? openingBalance + totalBilled - totalReturned - paidShown : periodPending
 
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'normal')
@@ -227,6 +270,12 @@ export default function DownloadLedgerButton({ customer, challans, payments, tot
       pdf.text(billedLabel, labelX, y)
       pdf.text(formatAmt(totalBilled), rightX, y, { align: 'right' })
       y += 7
+
+      if (totalReturned > 0) {
+        pdf.text(siteLabel ? 'Returned (This Site):' : hasOpening ? 'Returned (This Period):' : 'Goods Returned:', labelX, y)
+        pdf.text(`- ${formatAmt(totalReturned)}`, rightX, y, { align: 'right' })
+        y += 7
+      }
 
       const paidLabel = siteLabel ? 'Paid (This Site):' : hasOpening ? 'Paid (This Period):' : 'Total Paid:'
       pdf.text(paidLabel, labelX, y)

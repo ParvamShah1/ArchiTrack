@@ -1,6 +1,7 @@
 import { getChallansPage } from '@/app/actions/challans'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
+import { isWalkinEnabled } from '@/lib/features'
 import Link from 'next/link'
 import { Plus, FileText, Hourglass } from 'lucide-react'
 import { isPendingItemsEnabled } from '@/lib/pending-items'
@@ -24,6 +25,7 @@ export default async function ChallansPage({ searchParams }) {
   const { data: challans, count, pageSize } = challansResult
   // Pending items: what customers ordered that wasn't in stock
   const pendingOn = isPendingItemsEnabled(tenant)
+  const walkinOn = isWalkinEnabled(tenant)
   const pendingCount = pendingOn ? await getPendingCount() : 0
 
   return (
@@ -46,6 +48,7 @@ export default async function ChallansPage({ searchParams }) {
                 Pending items{pendingCount > 0 ? ` (${pendingCount})` : ''}
               </Link>
             )}
+            {walkinOn && (
             <Link
               href="/dashboard/challans/create?walkin=true"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
@@ -53,6 +56,7 @@ export default async function ChallansPage({ searchParams }) {
               <Plus size={20} />
               Walk-in Receipt
             </Link>
+            )}
             <Link
               href="/dashboard/challans/create"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors whitespace-nowrap"

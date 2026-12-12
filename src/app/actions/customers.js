@@ -6,6 +6,7 @@ import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getUserRole } from './auth'
+import { getReturnsForCustomer } from './returns'
 import { isSalespersonsEnabled, resolveSalespersonIds } from '@/lib/salespersons'
 import { CUSTOMER_ADDRESS_MAX } from '@/lib/customer-address'
 import { parseGstin } from '@/lib/gstin'
@@ -95,7 +96,8 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
     if (!isManager) return c
     const billed = parseFloat(c.total_billed) || 0
     const paid = parseFloat(c.total_paid) || 0
-    return { ...c, total_billed: billed, total_paid: paid, total_pending: billed - paid }
+    const returned = parseFloat(c.total_returned) || 0
+    return { ...c, total_billed: billed, total_paid: paid, total_returned: returned, total_pending: billed - returned - paid }
   })
 
   return { data: enriched, count: count || 0, page: safePage, pageSize, isManager }
@@ -411,13 +413,20 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
       .lt('payment_date', rangeStart)
   }
 
-  const [challansResult, paymentsResult, allBilledResult, openingChallansResult, openingPaymentsResult] = await Promise.all([
+  const [challansResult, paymentsResult, allBilledResult, openingChallansResult, openingPaymentsResult, periodReturns, accountReturns, openingReturns] = await Promise.all([
     challanQuery,
     paymentQuery,
     allBilledQuery ?? Promise.resolve(null),
     openingChallanQuery ?? Promise.resolve(null),
     openingPaymentQuery ?? Promise.resolve(null),
+    // Goods returns are credits on the ledger (scoped like challans)
+    getReturnsForCustomer(customerId, { rangeStart, rangeEnd, siteId: filters.siteId || null }),
+    filters.siteId ? getReturnsForCustomer(customerId, { rangeStart, rangeEnd }) : Promise.resolve(null),
+    rangeStart ? getReturnsForCustomer(customerId, { before: rangeStart, siteId: filters.siteId || null }) : Promise.resolve([]),
   ])
+  const sumReturns = (rows) => (rows || []).reduce((sum, r) => sum + (parseFloat(r.total_amount) || 0), 0)
+  const totalReturned = sumReturns(periodReturns)
+  const accountReturned = accountReturns ? sumReturns(accountReturns) : totalReturned
   const { data: challans, error: challansError } = challansResult
   const { data: payments } = paymentsResult
 
@@ -476,7 +485,7 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     }
 
     const openingPaid = prePayments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
-    openingBalance = openingBilled - openingPaid
+    openingBalance = openingBilled - sumReturns(openingReturns) - openingPaid
   }
 
   return {
@@ -484,7 +493,9 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     challans: challans || [],
     total_billed: totalBilled,
     total_paid: totalPaid,
-    total_pending: accountBilled - totalPaid,
+    returns: periodReturns || [],
+    total_returned: totalReturned,
+    total_pending: accountBilled - accountReturned - totalPaid,
     opening_balance: openingBalance,
     period_start: rangeStart,
     period_end: rangeEnd,

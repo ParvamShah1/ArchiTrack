@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
 import { getTenantId } from '@/lib/tenant'
-import { featureOffError } from '@/lib/feature-guard'
+import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { learnItemNames } from '@/lib/item-names'
 import { realItemName } from '@/lib/item-name-key'
 import { salespersonFieldsFromForm, resolveSalespersonIds } from '@/lib/salespersons'
@@ -177,12 +177,20 @@ export async function createQuotation(formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
+  if (formData.get('is_walkin') === 'true') {
+    const walkinOff = await walkinOffError()
+    if (walkinOff) return { error: walkinOff }
+  }
+
   try {
     const quotationNumber = await getNextQuotationNumber()
 
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
+    // Stock items are counted in whole pieces (a converted challan takes them from stock)
+    const fractional = items.find(it => it.inventory_id && !Number.isInteger(parseFloat(it.quantity) || 0))
+    if (fractional) return { error: `Quantity must be a whole number for ${fractional.description || 'a stock item'}` }
 
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
 
@@ -308,10 +316,23 @@ export async function updateQuotation(quotationId, formData) {
   const role = await getUserRole()
   if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
 
+  // An existing walk-in quotation can stay one; a customer quotation can't become one
+  if (formData.get('is_walkin') === 'true') {
+    const walkinOff = await walkinOffError()
+    if (walkinOff) {
+      const { data: existing } = await supabase
+        .from('quotations').select('is_walkin').eq('id', quotationId).eq('tenant_id', tenantId).single()
+      if (!existing?.is_walkin) return { error: walkinOff }
+    }
+  }
+
   try {
     const itemsJson = formData.get('items')
     const items = JSON.parse(itemsJson || '[]')
     if (!items.length) return { error: 'Add at least one item' }
+    // Stock items are counted in whole pieces (a converted challan takes them from stock)
+    const fractional = items.find(it => it.inventory_id && !Number.isInteger(parseFloat(it.quantity) || 0))
+    if (fractional) return { error: `Quantity must be a whole number for ${fractional.description || 'a stock item'}` }
 
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
 
@@ -464,6 +485,10 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
 
   const quotation = await getQuotation(quotationId)
   if (!quotation) return { error: 'Quotation not found' }
+  if (isWalkin) {
+    const walkinOff = await walkinOffError()
+    if (walkinOff) return { error: walkinOff }
+  }
 
   // Next challan number from the existing sequence
   const { data: challanNumber, error: nErr } = await supabase

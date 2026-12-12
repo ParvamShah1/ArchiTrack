@@ -5,6 +5,7 @@ import { getUserRole } from '@/app/actions/auth'
 import { getSalespersonStats } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
 import PeriodBar from './period-bar'
+import PendingNote from './pending-note'
 import { resolvePeriod, periodQuery, inr } from './periods'
 
 // Salesperson-wise statistics (owner only, optional feature 'salespersons').
@@ -29,7 +30,7 @@ export default async function SalespersonsPage({ searchParams }) {
     )
   }
 
-  const { stats, monthly, salespersons, unmatched, trendFrom } = result
+  const { stats, monthly, salespersons, unmatched, trendFrom, pending } = result
   const statFor = new Map(stats.map(s => [s.salesperson_id, s]))
   const empty = { sales: 0, challans: 0, customers: 0, sites: 0, collected: 0, quotations: 0, quotations_converted: 0 }
 
@@ -42,6 +43,24 @@ export default async function SalespersonsPage({ searchParams }) {
   const unassigned = statFor.get(null)
   const totalSales = stats.reduce((n, s) => n + (Number(s.sales) || 0), 0)
   const q = periodQuery(period)
+
+  // Pending payment per salesperson, as of today (see pending-note.js)
+  const pendingBy = new Map()
+  for (const r of pending || []) {
+    const key = r.salesperson_id ?? null
+    const cur = pendingBy.get(key) || { amount: 0, customers: 0, oldest: null }
+    cur.amount += Number(r.pending) || 0
+    cur.customers += 1
+    if (r.oldest_unpaid && (!cur.oldest || r.oldest_unpaid < cur.oldest)) cur.oldest = r.oldest_unpaid
+    pendingBy.set(key, cur)
+  }
+  const nameOf = new Map(salespersons.map(sp => [sp.id, sp]))
+  const pendingRows = [...pendingBy.entries()]
+    .filter(([key]) => key !== null)
+    .map(([key, v]) => ({ id: key, name: nameOf.get(key)?.name || 'Removed salesperson', inactive: nameOf.get(key)?.is_active === false, ...v }))
+    .sort((a, b) => b.amount - a.amount)
+  const pendingUnassigned = pendingBy.get(null)
+  const pendingTotal = [...pendingBy.values()].reduce((n, v) => n + v.amount, 0)
 
   // Month-by-month: last 6 months up to the period end
   const months = []
@@ -192,6 +211,52 @@ export default async function SalespersonsPage({ searchParams }) {
           <p className="px-5 py-8 text-center text-sm text-neutral-500">No sales in this period.</p>
         )}
       </div>
+
+      {/* Pending payments, as of today */}
+      {pending && (
+        <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden mb-6">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-neutral-900 dark:text-white">Pending payments — as of today</p>
+              <p className="text-xs text-neutral-500 mt-0.5">Money customers still owe, by the salesperson who made the sale.</p>
+            </div>
+            <p className="text-sm text-neutral-500">Total <span className="font-semibold text-neutral-900 dark:text-white tabular-nums">{inr(pendingTotal)}</span></p>
+          </div>
+          {pendingTotal <= 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-neutral-500">No payments pending.</p>
+          ) : (
+            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
+              {pendingRows.map(r => (
+                <li key={r.id}>
+                  <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="flex items-center gap-3 px-5 py-3 hover:bg-neutral-50 dark:hover:bg-white/5">
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-medium truncate">{r.name}{r.inactive && <span className="text-xs text-neutral-400"> (inactive)</span>}</span>
+                      <span className="block text-xs text-neutral-500 mt-0.5">
+                        {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? ` · oldest unpaid bill ${formatDate(r.oldest)}` : ''}
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums text-red-600 dark:text-red-400">{inr(r.amount)}</span>
+                    <ChevronRight size={16} className="text-neutral-400" />
+                  </Link>
+                </li>
+              ))}
+              {pendingUnassigned && pendingUnassigned.amount > 0 && (
+                <li className="flex items-center gap-3 px-5 py-3 text-neutral-500">
+                  <span className="flex-1 min-w-0">
+                    <span className="block italic">Not assigned</span>
+                    <span className="block text-xs mt-0.5">
+                      {pendingUnassigned.customers} {pendingUnassigned.customers === 1 ? 'customer' : 'customers'} · challans with no salesperson, and customers with none set
+                    </span>
+                  </span>
+                  <span className="font-semibold tabular-nums">{inr(pendingUnassigned.amount)}</span>
+                  <span className="w-4" />
+                </li>
+              )}
+            </ul>
+          )}
+          <PendingNote />
+        </div>
+      )}
 
       {/* Monthly trend */}
       {trendRows.length > 0 && (

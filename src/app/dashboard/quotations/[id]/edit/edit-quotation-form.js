@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSaveShortcut } from '@/lib/hooks/useSaveShortcut'
 import { useRouter } from 'next/navigation'
 import { updateQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
@@ -46,7 +47,7 @@ function buildSiteProductOptions(siteProducts) {
   )
 }
 
-export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false }) {
+export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -164,8 +165,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         setPhone(customer.phone || '')
         // The customer's own salesperson is picked automatically
         if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
-        const customerSites = await getSitesByCustomer(customerId)
-        setSites(customerSites)
+        if (sitesEnabled) setSites(await getSitesByCustomer(customerId))
       }
     } else {
       setCustomerName('')
@@ -360,6 +360,10 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   const total = Math.round(rawTotal)
   const roundOff = total - rawTotal
 
+  // Alt+S saves the quotation
+  const formRef = useRef(null)
+  useSaveShortcut(formRef)
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (items.length === 0) {
@@ -417,10 +421,10 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
       {/* Customer / walk-in switch — hidden when the Customers section is off,
           where every quotation is a walk-in */}
-      {customersEnabled && (
+      {customersEnabled && (walkinEnabled || quotation.is_walkin) && (
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
           <button
             type="button"
@@ -515,6 +519,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 options={(customers || []).map(c => ({ value: c.id, label: c.name }))}
               />
             </div>
+            {sitesEnabled && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Select Site (Optional)</label>
               <SearchableSelect
@@ -529,12 +534,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 }))}
               />
             </div>
+            )}
           </>
         )}
 
         <div>
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            {isWalkin ? 'Address' : 'Site Address'}
+            {isWalkin || !sitesEnabled ? 'Address' : 'Site Address'}
           </label>
           <input
             type="text"
@@ -684,9 +690,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
-                        type="number" min="0.001" step="0.001"
+                        type="number" min={item.inventory_id ? 1 : 0.001} step={item.inventory_id ? 1 : 0.001}
                         value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                        onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                         required
                       />
@@ -834,9 +840,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                       </td>
                       <td className="px-4 py-3 align-top">
                         <input
-                          type="number" min="0.001" step="0.001"
+                          type="number" min={item.inventory_id ? 1 : 0.001} step={item.inventory_id ? 1 : 0.001}
                           value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                          onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                           required
                         />
@@ -1266,10 +1272,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </button>
         <button
           type="submit"
+          title="Alt+S"
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Saving...' : 'Save Changes'}
+          {!isSubmitting && <span className="ml-2 text-xs opacity-70 hidden sm:inline">Alt+S</span>}
         </button>
       </div>
     </form>

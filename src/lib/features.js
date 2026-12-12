@@ -44,6 +44,17 @@ export function hasWholesaleFeature(tenant) {
   return Array.isArray(on) && OPTIONAL_FEATURES.some(f => f.group === 'wholesale' && on.includes(f.key))
 }
 
+/**
+ * Wholesale businesses don't sell over the counter, so walk-in receipts and
+ * walk-in quotations are off for any business with a wholesale feature on.
+ * With Customers off every quotation is a walk-in, so walk-ins stay allowed
+ * there.
+ */
+export function isWalkinEnabled(tenant) {
+  if (!isFeatureEnabled(tenant, 'customers')) return true
+  return !hasWholesaleFeature(tenant)
+}
+
 export const OPTIONAL_FEATURE_KEYS = OPTIONAL_FEATURES.map(f => f.key)
 
 /**

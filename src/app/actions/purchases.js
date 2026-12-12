@@ -61,6 +61,8 @@ async function prepareItems(supabase, tenantId, items, creditorId) {
     if (!it.description || !String(it.description).trim()) return { error: 'Product description required for each row' }
     const quantity = parseFloat(it.quantity)
     if (!Number.isFinite(quantity) || quantity <= 0) return { error: 'Quantity must be greater than 0' }
+    // Stock is counted in whole pieces; decimals only on lines that don't add to stock
+    if (it.inventory_id && !Number.isInteger(quantity)) return { error: `Quantity must be a whole number for ${String(it.description).trim()}` }
     // Links are kept even if the feature is later switched off, so editing an
     // old bill never loses (and so un-counts) its stock
     const linked = !!it.inventory_id

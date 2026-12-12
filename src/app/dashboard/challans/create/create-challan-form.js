@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSaveShortcut } from '@/lib/hooks/useSaveShortcut'
 import { useSearchParams } from 'next/navigation'
 import { createChallan } from '@/app/actions/challans'
 import { getRateHistory } from '@/app/actions/rate-history'
@@ -19,7 +20,7 @@ import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 import { realItemName } from '@/lib/item-name-key'
 
-export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null }) {
+export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const handleEnterNav = useEnterNavigation()
@@ -28,7 +29,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [letterheadId, setLetterheadId] = useState(() => letterheads.find(l => l.is_default)?.id || '')
 
   // Walk-in toggle
-  const [isWalkin, setIsWalkin] = useState(searchParams.get('walkin') === 'true')
+  const [isWalkin, setIsWalkin] = useState(walkinEnabled && searchParams.get('walkin') === 'true')
 
   // Form fields
   // `prefill`: delivering a customer's pending items (Pending items → Make challan)
@@ -74,8 +75,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   }))
   // Sites of the pre-picked customer
   useEffect(() => {
-    if (prefill?.customerId) getSitesByCustomer(prefill.customerId).then(r => setSites(r || []))
-  }, [prefill?.customerId])
+    if (sitesEnabled && prefill?.customerId) getSitesByCustomer(prefill.customerId).then(r => setSites(r || []))
+  }, [prefill?.customerId, sitesEnabled])
   // id of a just-added custom item whose description input should grab focus
   const [focusItemId, setFocusItemId] = useState(null)
   const [cgstPercentage, setCgstPercentage] = useState(0)
@@ -145,9 +146,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
             setCustomerName(customer.name)
             setPhone(customer.phone)
 
-            // Fetch sites
-            const customerSites = await getSitesByCustomer(customerId)
-            setSites(customerSites)
+            // Fetch sites (not when the Sites section is off)
+            if (sitesEnabled) setSites(await getSitesByCustomer(customerId))
         }
     } else {
         setCustomerName('')
@@ -417,6 +417,10 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const roundOff = total - rawTotal
 
   // Submit form
+  // Alt+S saves the challan
+  const formRef = useRef(null)
+  useSaveShortcut(formRef)
+
   async function handleSubmit(e) {
     e.preventDefault()
 
@@ -501,8 +505,9 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
-      {/* Walk-in Toggle */}
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+      {/* Walk-in Toggle (hidden when walk-ins are switched off for the business) */}
+      {walkinEnabled && (
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
         <button
           type="button"
@@ -541,6 +546,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
           Walk-in Customer
         </button>
       </div>
+      )}
 
       {/* Header Fields */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -617,7 +623,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
               />
             </div>
 
-            {/* Existing: Site Selection */}
+            {/* Existing: Site Selection (hidden when the Sites section is off) */}
+            {sitesEnabled && (
             <div>
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
                     Select Site (Optional)
@@ -634,13 +641,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                     }))}
                 />
             </div>
+            )}
           </>
         )}
 
         {/* Site Address */}
         <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                {isWalkin ? 'Address' : 'Site Address'}
+                {isWalkin || !sitesEnabled ? 'Address' : 'Site Address'}
             </label>
             <input
                 type="text"
@@ -651,7 +659,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         setSelectedSiteId('')
                     }
                 }}
-                placeholder={isWalkin ? 'Enter address (optional)' : 'Auto-filled from site or type manually'}
+                placeholder={isWalkin || !sitesEnabled ? 'Enter address (optional)' : 'Auto-filled from site or type manually'}
                 className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <label className="mt-2 flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400 cursor-pointer">
@@ -1639,10 +1647,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
         </button>
         <button
           type="submit"
+          title="Alt+S"
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Creating...' : (isWalkin ? 'Create Receipt' : 'Create Challan')}
+          {!isSubmitting && <span className="ml-2 text-xs opacity-70 hidden sm:inline">Alt+S</span>}
         </button>
       </div>
     </form>

@@ -14,6 +14,7 @@ import RecordPaymentButton from './record-payment-button'
 import DownloadLedgerButton from './download-ledger-button'
 import PaymentFilters from './payment-filters'
 import PaymentHistory from './payment-history'
+import ReturnsList from '@/components/returns/returns-list'
 import { customerPlace } from '@/lib/customer-address'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
@@ -55,7 +56,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
     )
   }
 
-  const { customer, challans, total_billed, total_paid, total_pending, opening_balance, period_start, period_end } = result
+  const { customer, challans, returns = [], total_returned = 0, total_billed, total_paid, total_pending, opening_balance, period_start, period_end } = result
   const payments = paymentsResult.data || []
 
   return (
@@ -84,6 +85,8 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               customer={customer}
               challans={challans}
               payments={payments}
+              returns={returns}
+              totalReturned={total_returned}
               totalBilled={total_billed}
               totalPaid={total_paid}
               totalPending={total_pending}
@@ -142,13 +145,22 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className={`grid grid-cols-1 gap-6 ${total_returned > 0 ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
           <div className="bg-gradient-to-br from-neutral-50 to-neutral-100 dark:bg-none dark:bg-white/[0.04] border border-neutral-200 dark:border-white/10 rounded-xl p-6">
             <p className="text-sm font-medium text-neutral-600 dark:text-neutral-400 mb-2">{selectedSite ? 'Billed (This Site)' : 'Total Billed'}</p>
             <p className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               ₹{total_billed.toLocaleString('en-IN')}
             </p>
           </div>
+
+          {total_returned > 0 && (
+            <div className="bg-gradient-to-br from-violet-50 to-violet-100 dark:bg-none dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 rounded-xl p-6">
+              <p className="text-sm font-medium text-violet-700 dark:text-violet-300 mb-2">{selectedSite ? 'Returned (This Site)' : 'Goods Returned'}</p>
+              <p className="text-3xl font-bold text-violet-600 dark:text-violet-400">
+                ₹{total_returned.toLocaleString('en-IN')}
+              </p>
+            </div>
+          )}
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 dark:bg-none dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-xl p-6">
             <p className="text-sm font-medium text-green-700 dark:text-green-300 mb-2">Total Paid</p>
@@ -190,6 +202,14 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           />
         )}
       </div>
+
+      {returns.length > 0 && (
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
+          <h2 className="text-xl font-bold text-brand mb-1">Goods Returned</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">Credited against this customer&apos;s balance.</p>
+          <ReturnsList returns={returns} showChallan canDelete={userRole === 'owner'} fromPath={`/dashboard/customers/${id}/payments`} />
+        </div>
+      )}
 
       {/* Payment History Section */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">

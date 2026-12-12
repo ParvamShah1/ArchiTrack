@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenant, getTenantId } from '@/lib/tenant'
-import { featureOffError } from '@/lib/feature-guard'
+import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
@@ -11,6 +11,7 @@ import { isPendingItemsEnabled, checkPendingLinks, recordPending } from '@/lib/p
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 import { learnItemNames } from '@/lib/item-names'
+import { checkEditKeepsReturns } from './returns'
 
 // Get all challans (kept for any caller that needs the full list with items)
 export async function getChallans() {
@@ -221,6 +222,10 @@ export async function createChallan(formData) {
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
     let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+    if (isWalkin) {
+      const walkinOff = await walkinOffError()
+      if (walkinOff) return { error: walkinOff }
+    }
 
     // Walk-ins carry no customer unless the tenant saves walk-in customers —
     // then link the picked suggestion, or save a new customer.
@@ -455,6 +460,10 @@ export async function updateChallan(challanId, formData) {
     const newItems = JSON.parse(itemsJson)
     await checkPendingLinks(supabase, tenantId, newItems)
 
+    // Goods returns: the edit must keep at least what was already returned
+    const returnsConflict = await checkEditKeepsReturns(challanId, newItems)
+    if (returnsConflict) return { error: returnsConflict }
+
     // Get existing challan with items
     const { data: existingChallan, error: fetchError } = await supabase
       .from('challans')
@@ -536,6 +545,11 @@ export async function updateChallan(challanId, formData) {
     if (advancePaid > totalAmount + 0.001) return { error: 'Advance cannot exceed total' }
     let customerId = formData.get('customer_id') || null
     const isWalkin = formData.get('is_walkin') === 'true'
+    // An existing walk-in receipt can stay one; a challan can't become one
+    if (isWalkin && !existingChallan.is_walkin) {
+      const walkinOff = await walkinOffError()
+      if (walkinOff) return { error: walkinOff }
+    }
 
     // Walk-in: with the feature on, link the picked/kept/new customer. With
     // it off, keep whatever link the receipt already had (don't orphan history).
@@ -674,6 +688,18 @@ export async function updateChallan(challanId, formData) {
       return { error: newItemsError.message }
     }
 
+    // Returns follow the challan's customer, so their credit moves with it
+    if ((existingChallan.customer_id || null) !== (customerId || null)) {
+      const { error: retErr } = await supabase
+        .from('challan_returns')
+        .update({ customer_id: customerId })
+        .eq('challan_id', challanId)
+        .eq('tenant_id', tenantId)
+      if (retErr && retErr.code !== '42P01' && retErr.code !== 'PGRST205') {
+        console.error('Error moving challan returns to new customer:', retErr)
+      }
+    }
+
     // Names typed on stock lines become suggestions next time (Item names feature)
     await learnItemNames(supabase, tenantId, newItems)
 
@@ -765,6 +791,10 @@ export async function deleteChallan(id) {
     .eq('tenant_id', tenantId)
 
   if (error) {
+    // challan_returns.challan_id is ON DELETE RESTRICT
+    if (error.code === '23503' && /challan_returns/.test(error.message || '')) {
+      return { error: 'This challan has goods returns recorded. Delete its returns first.' }
+    }
     return { error: error.message }
   }
 

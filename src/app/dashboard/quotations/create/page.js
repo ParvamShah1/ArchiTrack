@@ -3,7 +3,7 @@ import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
-import { isFeatureEnabled } from '@/lib/features'
+import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getUserRole } from '@/app/actions/auth'
 import Link from 'next/link'
@@ -51,6 +51,8 @@ export default async function CreateQuotationPage() {
           customers={customers}
           customersEnabled={customersEnabled}
           inventoryEnabled={isFeatureEnabled(tenant, 'inventory')}
+          sitesEnabled={isFeatureEnabled(tenant, 'sites')}
+          walkinEnabled={isWalkinEnabled(tenant)}
           igstEnabled={tenant?.enable_igst === true}
           itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
           salespersonsEnabled={salespersonsOn}

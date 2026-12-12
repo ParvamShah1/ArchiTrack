@@ -8,7 +8,7 @@ import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
 import { saveItemSheet } from '@/app/actions/item-setup'
 import { deleteItemName } from '@/app/actions/item-names'
-import { setProductTypeSupplier, setCompanySupplier } from '@/app/actions/purchase-orders'
+import { setProductTypeSupplier, setCompanySupplier, setItemSupplier } from '@/app/actions/purchase-orders'
 import { normalizeCode, cleanCode, parseStock, parsePastedRows } from '@/lib/item-setup'
 import { parseStockLevel } from '@/lib/stock-levels'
 
@@ -168,11 +168,13 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
     router.refresh()
   }
 
-  async function changeSupplier(kind, creditorId) {
+  async function changeSupplier(kind, creditorId, row) {
     setMessage(null)
     const r = kind === 'type'
       ? await setProductTypeSupplier(supplier.typeId, creditorId || null)
-      : await setCompanySupplier(company.id, creditorId || null)
+      : kind === 'item'
+        ? await setItemSupplier(row.inventoryId, creditorId || null)
+        : await setCompanySupplier(company.id, creditorId || null)
     if (r.error) return setMessage({ error: true, text: r.error })
     router.refresh()
   }
@@ -182,6 +184,8 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   }
 
   const typeSupplierName = supplier?.creditors.find(c => c.id === supplier.typeSupplierId)?.name
+  // What an item without its own supplier falls back to: the company's, else the type's
+  const companyDefaultName = supplier?.creditors.find(c => c.id === (supplier.companySupplierId || supplier.typeSupplierId))?.name
 
   return (
     <div>
@@ -269,12 +273,13 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   <th className="px-3 py-2.5 font-medium w-28">Stock</th>
                   {levelsOn && <th className="px-3 py-2.5 font-medium w-28">Low level</th>}
                   {namesOn && <th className="px-3 py-2.5 font-medium">Other names</th>}
+                  {supplier && <th className="px-3 py-2.5 font-medium w-56">Supplier</th>}
                   <th className="w-12" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {rows.length === 0 && newRows.length === 0 && (
-                  <tr><td colSpan={5} className="px-3 py-8 text-center text-neutral-500">No items yet — add a row or paste from Excel.</td></tr>
+                  <tr><td colSpan={6} className="px-3 py-8 text-center text-neutral-500">No items yet — add a row or paste from Excel.</td></tr>
                 )}
                 {rows.map(row => {
                   const e = edits[row.code] || {}
@@ -306,6 +311,19 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                           </div>
                         </td>
                       )}
+                      {supplier && (
+                        <td className="px-3 py-2">
+                          <select
+                            aria-label={`Supplier of ${row.code}`}
+                            value={row.supplierId}
+                            onChange={(ev) => changeSupplier('item', ev.target.value, row)}
+                            className={`${cell} ${row.supplierId ? 'font-medium' : 'text-neutral-500'}`}
+                          >
+                            <option value="">{companyDefaultName ? `Same as company (${companyDefaultName})` : 'Same as company (not set)'}</option>
+                            {supplier.creditors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                        </td>
+                      )}
                       <td />
                     </tr>
                   )
@@ -328,6 +346,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                         <input aria-label="Other names" value={r.addNames} onChange={(ev) => editNew(r.id, 'addNames', ev.target.value)} placeholder="Other names, comma separated" className={cell} />
                       </td>
                     )}
+                    {supplier && <td className="px-3 py-2 text-xs text-neutral-500">Set after saving</td>}
                     <td className="px-1 py-2">
                       <button type="button" onClick={() => setNewRows(prev => prev.filter(x => x.id !== r.id))} aria-label="Remove row" className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10">
                         <Trash2 size={16} />
