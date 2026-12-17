@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import SalespersonPicker from '@/components/salesperson-picker'
 
 export default async function NewSitePage({ searchParams }) {
@@ -17,7 +17,8 @@ export default async function NewSitePage({ searchParams }) {
     redirect('/dashboard/sites')
   }
 
-  const [customer, tenant, role] = await Promise.all([getCustomer(customerId), getTenant(), getUserRole()])
+  const [customer, tenant, perms] = await Promise.all([getCustomer(customerId), getTenant(), getPermissions()])
+  if (!perms['sites.create']) redirect('/dashboard/sites')
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
@@ -116,7 +117,7 @@ export default async function NewSitePage({ searchParams }) {
               <SalespersonPicker
                 salespersons={salespersons}
                 defaultValue={customer.salesperson_ids || []}
-                canAdd={role === 'owner'}
+                canAdd={perms['salespersons.manage']}
               />
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site.</p>
             </div>

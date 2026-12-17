@@ -1,11 +1,12 @@
 import { getNextChallanNumber } from '@/app/actions/challans'
+import { redirect } from 'next/navigation'
 import { getInventory } from '@/app/actions/inventory'
 import { getCustomers } from '@/app/actions/customers'
 import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant, getTenantId } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import CreateChallanForm from './create-challan-form'
@@ -19,14 +20,15 @@ import { productKey } from '@/lib/item-name-key'
 // that are in stock now.
 export default async function CreateChallanPage({ searchParams }) {
   const params = await searchParams
-  const [nextChallanNumber, inventory, customers, letterheads, tenant, role] = await Promise.all([
+  const [nextChallanNumber, inventory, customers, letterheads, tenant, perms] = await Promise.all([
     getNextChallanNumber(),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
-    getUserRole(),
+    getPermissions(),
   ])
+  if (!perms['challans.create']) redirect('/dashboard/challans')
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
@@ -105,7 +107,7 @@ export default async function CreateChallanPage({ searchParams }) {
           itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
           salespersonsEnabled={salespersonsOn}
           salespersons={salespersons}
-          canAddSalesperson={role === 'owner'}
+          canAddSalesperson={perms['salespersons.manage']}
           pendingEnabled={pendingOn}
           prefill={prefill}
         />

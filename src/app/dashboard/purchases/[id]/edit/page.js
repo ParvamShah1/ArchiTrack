@@ -6,9 +6,11 @@ import { getCreditors, getCreditorProducts } from '@/app/actions/creditors'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import EditPurchaseForm from './edit-purchase-form'
+import { requirePermissionPage } from '@/lib/permission-guard'
 
 export default async function EditPurchasePage({ params }) {
   const { id } = await params
+  await requirePermissionPage('purchases.edit', `/dashboard/purchases/${id}`)
   const [purchase, creditors, tenant] = await Promise.all([
     getPurchase(id),
     getCreditors(),

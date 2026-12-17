@@ -14,25 +14,27 @@ import { logout } from '@/app/actions/auth'
 import { isFeatureEnabled } from '@/lib/features'
 
 const LINKS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, ownerOnly: true },
-  { href: '/dashboard/inventory', label: 'Inventory', icon: Package, feature: 'inventory' },
-  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet, feature: 'quotations' },
-  { href: '/dashboard/challans', label: 'Challans', icon: FileText, feature: 'challans' },
-  { href: '/dashboard/customers', label: 'Customers', icon: Users, feature: 'customers' },
-  { href: '/dashboard/sites', label: 'Sites', icon: Building2, feature: 'sites' },
-  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet, feature: 'creditors' },
-  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases' },
-  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code' },
-  { href: '/dashboard/salespersons', label: 'Salespersons', icon: UserCheck, ownerOnly: true, feature: 'salespersons' },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
+  { href: '/dashboard/inventory', label: 'Inventory', icon: Package, feature: 'inventory', permission: 'inventory.view' },
+  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet, feature: 'quotations', permission: 'quotations.view' },
+  { href: '/dashboard/challans', label: 'Challans', icon: FileText, feature: 'challans', permission: 'challans.view' },
+  { href: '/dashboard/customers', label: 'Customers', icon: Users, feature: 'customers', permission: 'customers.view' },
+  { href: '/dashboard/sites', label: 'Sites', icon: Building2, feature: 'sites', permission: 'sites.view' },
+  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet, feature: 'creditors', permission: 'creditors.view' },
+  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases', permission: 'purchases.view' },
+  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code', permission: 'code_to_code.view' },
+  { href: '/dashboard/salespersons', label: 'Salespersons', icon: UserCheck, feature: 'salespersons', permission: 'salespersons.view' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, disabledFeatures = [], enabledFeatures = [] }) {
-  // Hide owner-only links from staff, and sections the super admin switched off
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, permissions = {}, userEmail, userTenants = [], currentTenantId, disabledFeatures = [], enabledFeatures = [] }) {
+  // Hide what this member may not see (Settings → Team → Access), owner-only
+  // links from staff, and sections the super admin switched off
   const visibleLinks = LINKS.filter(l =>
     (!l.ownerOnly || role === 'owner') &&
+    (!l.permission || permissions[l.permission]) &&
     (!l.feature || isFeatureEnabled({ disabled_features: disabledFeatures, enabled_features: enabledFeatures }, l.feature))
   )
   const pathname = usePathname()

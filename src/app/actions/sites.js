@@ -6,7 +6,7 @@ import { featureOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
 // Search customers by name, phone, or email
 export async function searchCustomers(query) {
@@ -84,6 +84,8 @@ export async function getSite(id) {
 export async function createSite(customerId, formData) {
   const featureOff = await featureOffError('sites')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('sites.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -126,8 +128,8 @@ export async function updateSite(id, formData) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('sites.edit')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -219,8 +221,8 @@ export async function deleteSite(id) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete sites' }
+  const denied = await permissionError('sites.delete')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }

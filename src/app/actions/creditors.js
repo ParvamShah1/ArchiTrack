@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
 const CREDITORS_PAGE_SIZE = 50
 
@@ -72,6 +72,8 @@ export async function getCreditor(id) {
 export async function createCreditor(formData) {
   const featureOff = await featureOffError('creditors')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('creditors.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -99,8 +101,8 @@ export async function updateCreditor(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('creditors.edit')
+  if (denied) return { error: denied }
 
   const name = (formData.get('name') || '').trim()
   if (!name) return { error: 'Name is required' }
@@ -129,8 +131,8 @@ export async function deleteCreditor(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete creditors' }
+  const denied = await permissionError('creditors.delete')
+  if (denied) return { error: denied }
 
   const { error } = await supabase
     .from('creditors')
@@ -167,6 +169,8 @@ export async function getCreditorProducts(creditorId) {
 export async function createCreditorProduct(creditorId, formData) {
   const featureOff = await featureOffError('creditors')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('creditors.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -191,8 +195,8 @@ export async function updateCreditorProduct(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('creditors.edit')
+  if (denied) return { error: denied }
 
   const name = (formData.get('name') || '').trim()
   const rate = parseFloat(formData.get('rate'))
@@ -218,8 +222,8 @@ export async function deleteCreditorProduct(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete creditor products' }
+  const denied = await permissionError('creditors.delete')
+  if (denied) return { error: denied }
 
   const { data, error } = await supabase
     .from('creditor_products')

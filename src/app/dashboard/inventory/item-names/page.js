@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getItemNameCompanies } from '@/app/actions/item-names'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
@@ -10,9 +10,9 @@ import ItemNamesManager from './item-names-manager'
 // Inventory → Item names (wholesale feature 'item_aliases'): the other names
 // each stock item is billed under. Owner/manager only.
 export default async function ItemNamesPage() {
-  const [tenant, role] = await Promise.all([getTenant(), getUserRole()])
+  const [tenant, allowed] = await Promise.all([getTenant(), can('inventory.item_names')])
   if (!isFeatureEnabled(tenant, 'item_aliases')) redirect('/dashboard/inventory')
-  if (role !== 'owner' && role !== 'manager') redirect('/dashboard/inventory')
+  if (!allowed) redirect('/dashboard/inventory')
 
   const companies = await getItemNameCompanies()
 

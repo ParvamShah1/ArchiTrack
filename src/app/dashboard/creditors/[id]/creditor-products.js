@@ -1,5 +1,6 @@
 'use client'
 
+import { useCan } from '@/components/permissions-context'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createCreditorProduct, updateCreditorProduct, deleteCreditorProduct } from '@/app/actions/creditors'
@@ -8,6 +9,7 @@ import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import Modal from '@/components/modal'
 
 export default function CreditorProducts({ creditorId, products }) {
+  const can = useCan()
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -55,6 +57,7 @@ export default function CreditorProducts({ creditorId, products }) {
     <div>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Products</h2>
+        {can('creditors.create') && (
         <button
           onClick={openAdd}
           className="flex items-center gap-2 bg-brand text-brand-contrast px-4 py-2 rounded-xl font-medium hover:bg-brand-dark transition-colors text-sm"
@@ -62,6 +65,7 @@ export default function CreditorProducts({ creditorId, products }) {
           <Plus size={16} />
           Add Product
         </button>
+        )}
       </div>
 
       {products.length === 0 ? (
@@ -88,18 +92,22 @@ export default function CreditorProducts({ creditorId, products }) {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex justify-end gap-1">
+                        {can('creditors.edit') && (
                         <button
                           onClick={() => openEdit(p)}
                           className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                         >
                           <Edit size={16} />
                         </button>
+                        )}
+                        {can('creditors.delete') && (
                         <button
                           onClick={() => handleDelete(p)}
                           className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>

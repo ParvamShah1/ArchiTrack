@@ -1,4 +1,6 @@
 import { getDashboardContext, logout } from '@/app/actions/auth'
+import { resolvePermissions } from '@/lib/permissions'
+import { PermissionsProvider } from '@/components/permissions-context'
 import { redirect } from 'next/navigation'
 import Sidebar from './sidebar'
 import NoWheelNumberInputs from '@/components/no-wheel-number-inputs'
@@ -32,6 +34,7 @@ export default async function DashboardLayout({ children }) {
   }
 
   const { user, role, tenant, userTenants } = ctx
+  const permissions = resolvePermissions(role, ctx.permissions)
   const tenantName = tenant?.name || 'ArchiTrack'
   const brandColor = tenant?.brand_color || '#DFFC7F'
   const brandDark = adjustColor(brandColor, -30)
@@ -53,6 +56,7 @@ export default async function DashboardLayout({ children }) {
           tenantName={tenantName}
           logoUrl={tenant?.logo_url}
           role={role}
+          permissions={permissions}
           userEmail={user.email}
           userTenants={userTenants}
           currentTenantId={tenant?.id}
@@ -79,7 +83,7 @@ export default async function DashboardLayout({ children }) {
           </header>
 
           <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] print:p-0 print:max-w-none">
-            {children}
+            <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
           </main>
         </div>
       </div>

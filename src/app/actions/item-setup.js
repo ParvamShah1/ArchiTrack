@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenant, getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { featureOffError } from '@/lib/feature-guard'
 import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
 import { parseStockLevel } from '@/lib/stock-levels'
@@ -24,8 +24,8 @@ async function context() {
   if (off) return { error: off }
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
-  const role = await getUserRole()
-  if (role !== 'owner' && role !== 'manager') return { error: 'Only the owner or a manager can set up items' }
+  const denied = await permissionError('inventory.setup')
+  if (denied) return { error: denied }
   const tenant = await getTenant()
   if (!hasWholesaleFeature(tenant)) return { error: 'Item setup is not enabled for your business' }
   return { supabase: await createClient(), tenantId, tenant }

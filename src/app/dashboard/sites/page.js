@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import CustomerSearch from './customer-search'
 import SitesList from './sites-list'
+import { useCan } from '@/components/permissions-context'
 import { getRecentSiteCustomers } from '@/app/actions/sites'
 import { getCustomer } from '@/app/actions/customers'
 import { formatDate } from '@/lib/utils'
@@ -15,6 +16,7 @@ export default function SitesPage() {
   // their sites — browser Back or "Back to sites" — returns to their site list
   // instead of the empty search.
   const customerParam = useSearchParams().get('customer')
+  const can = useCan()
   const [picked, setPicked] = useState(null)
   const selectedCustomer = customerParam && picked?.id === customerParam ? picked : null
 
@@ -71,6 +73,7 @@ export default function SitesPage() {
               </div>
             </div>
 
+            {can('sites.create') && (
             <Link
               href={`/dashboard/sites/new?customer=${selectedCustomer.id}`}
               className="flex items-center justify-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors w-full sm:w-auto"
@@ -78,6 +81,7 @@ export default function SitesPage() {
               <Plus size={20} />
               Add Site
             </Link>
+            )}
           </div>
         </div>
       )}

@@ -5,23 +5,24 @@ import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import EditQuotationForm from './edit-quotation-form'
 
 export default async function EditQuotationPage({ params }) {
   const { id } = await params
-  const [quotation, inventory, customers, letterheads, tenant, role] = await Promise.all([
+  const [quotation, inventory, customers, letterheads, tenant, perms] = await Promise.all([
     getQuotation(id),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
-    getUserRole(),
+    getPermissions(),
   ])
+  if (!perms['quotations.edit']) redirect(`/dashboard/quotations/${id}`)
   const customersEnabled = isFeatureEnabled(tenant, 'customers')
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
@@ -71,7 +72,7 @@ export default async function EditQuotationPage({ params }) {
         itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
         salespersonsEnabled={salespersonsOn}
         salespersons={salespersons}
-        canAddSalesperson={role === 'owner'}
+        canAddSalesperson={perms['salespersons.manage']}
       />
     </div>
   )

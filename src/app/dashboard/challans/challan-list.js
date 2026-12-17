@@ -23,9 +23,7 @@ function PendingStar({ challan }) {
   )
 }
 
-export default function ChallanList({ challans, userRole, currentPage, totalCount, pageSize, trackSignedChallans, highlightPendingReceipts, hasSearch }) {
-  const canEdit = userRole !== 'viewer'
-  const canDelete = userRole === 'owner'
+export default function ChallanList({ challans, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, trackSignedChallans, highlightPendingReceipts, hasSearch }) {
   const router = useRouter()
   const [togglingId, setTogglingId] = useState(null)
 

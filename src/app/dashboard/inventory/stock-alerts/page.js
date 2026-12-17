@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft, Gauge } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { autoFillPurchaseOrders } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
@@ -11,9 +11,9 @@ import StockAlertsList from './stock-alerts-list'
 // Inventory → Stock alerts (wholesale feature 'stock_alerts'): every tracked
 // item that is out of stock or at or below its level. Owner/manager only.
 export default async function StockAlertsPage({ searchParams }) {
-  const [tenant, role, params] = await Promise.all([getTenant(), getUserRole(), searchParams])
+  const [tenant, allowed, params] = await Promise.all([getTenant(), can('inventory.stock_alerts'), searchParams])
   if (!isFeatureEnabled(tenant, 'stock_alerts') || !isFeatureEnabled(tenant, 'inventory')) redirect('/dashboard/inventory')
-  if (role !== 'owner' && role !== 'manager') redirect('/dashboard/inventory')
+  if (!allowed) redirect('/dashboard/inventory')
 
   const purchaseOrdersOn = isFeatureEnabled(tenant, 'purchase_orders')
   if (purchaseOrdersOn) await autoFillPurchaseOrders()

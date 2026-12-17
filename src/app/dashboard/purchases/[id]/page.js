@@ -4,14 +4,16 @@ import { ArrowLeft, Edit } from 'lucide-react'
 import { getPurchase } from '@/app/actions/purchases'
 import { getTenant } from '@/lib/tenant'
 import PurchasePrint from './purchase-print'
+import { can } from '@/lib/permission-guard'
 import './print-styles.css'
 
 export default async function PurchaseViewPage({ params }) {
   const { id } = await params
 
-  const [purchase, tenant] = await Promise.all([
+  const [purchase, tenant, canEdit] = await Promise.all([
     getPurchase(id),
     getTenant(),
+    can('purchases.edit'),
   ])
 
   if (!purchase) notFound()
@@ -37,6 +39,7 @@ export default async function PurchaseViewPage({ params }) {
             </p>
           </div>
 
+          {canEdit && (
           <Link
             href={`/dashboard/purchases/${id}/edit`}
             className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
@@ -44,6 +47,7 @@ export default async function PurchaseViewPage({ params }) {
             <Edit size={18} />
             Edit Purchase
           </Link>
+          )}
         </div>
       </div>
 

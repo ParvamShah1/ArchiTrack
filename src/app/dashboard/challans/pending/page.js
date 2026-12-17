@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getCustomers } from '@/app/actions/customers'
 import { getPendingItems } from '@/app/actions/pending-items'
 import { getTenant } from '@/lib/tenant'
@@ -11,7 +11,7 @@ import PendingList from './pending-list'
 // Challans → Pending items: what customers ordered that wasn't in stock.
 // ?customer=<id> shows one customer's.
 export default async function PendingItemsPage({ searchParams }) {
-  const [params, tenant, role] = await Promise.all([searchParams, getTenant(), getUserRole()])
+  const [params, tenant, canChange] = await Promise.all([searchParams, getTenant(), can('challans.pending')])
   if (!isPendingItemsEnabled(tenant)) redirect('/dashboard/challans')
   const customerId = typeof params?.customer === 'string' ? params.customer : ''
 
@@ -38,7 +38,7 @@ export default async function PendingItemsPage({ searchParams }) {
         <PendingList
           items={result.items}
           canOrder={result.canOrder}
-          isViewer={role === 'viewer'}
+          isViewer={!canChange}
           customers={customers.map(c => ({ id: c.id, name: c.name }))}
           customerId={customer?.id || ''}
         />

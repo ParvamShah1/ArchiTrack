@@ -1,5 +1,5 @@
 import { getChallanForReturn } from '@/app/actions/returns'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { notFound, redirect } from 'next/navigation'
@@ -11,9 +11,9 @@ export default async function ChallanReturnPage({ params, searchParams }) {
   const from = resolvedSearchParams?.from
   const challanHref = `/dashboard/challans/${id}${from ? `?from=${encodeURIComponent(from)}` : ''}`
 
-  const [context, role] = await Promise.all([getChallanForReturn(id), getUserRole()])
+  const [context, allowed] = await Promise.all([getChallanForReturn(id), can('challans.returns')])
   if (!context) notFound()
-  if (!role || role === 'viewer') redirect(challanHref)
+  if (!allowed) redirect(challanHref)
 
   const { challan, lines } = context
   const canReturnAnything = lines.some(l => l.returnable > 0)

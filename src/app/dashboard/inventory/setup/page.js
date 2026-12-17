@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypes } from '@/app/actions/product-types'
@@ -20,11 +20,11 @@ import ItemSheet from './item-sheet'
 // (code, stock, low level, other names, supplier) instead of five screens.
 // ?type=<slug>&company=<id>&wh=<warehouse id>
 export default async function ItemSetupPage({ searchParams }) {
-  const [params, tenant, role, productTypes, warehouses] = await Promise.all([
-    searchParams, getTenant(), getUserRole(), getProductTypes(), getWarehouses(),
+  const [params, tenant, allowed, productTypes, warehouses] = await Promise.all([
+    searchParams, getTenant(), can('inventory.setup'), getProductTypes(), getWarehouses(),
   ])
   if (!isFeatureEnabled(tenant, 'inventory')) redirect('/dashboard')
-  if (!hasWholesaleFeature(tenant) || (role !== 'owner' && role !== 'manager')) redirect('/dashboard/inventory')
+  if (!hasWholesaleFeature(tenant) || !allowed) redirect('/dashboard/inventory')
 
   const type = productTypes.find(t => t.slug === params?.type) || productTypes[0] || null
   const levelsOn = isFeatureEnabled(tenant, 'stock_alerts')

@@ -1,5 +1,5 @@
 import { getChallansPage } from '@/app/actions/challans'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import { isWalkinEnabled } from '@/lib/features'
 import Link from 'next/link'
@@ -13,9 +13,9 @@ export default async function ChallansPage({ searchParams }) {
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
   const search = resolvedSearchParams?.q || ''
 
-  const [challansResult, userRole, tenant] = await Promise.all([
+  const [challansResult, perms, tenant] = await Promise.all([
     getChallansPage({ page, search }),
-    getUserRole(),
+    getPermissions(),
     getTenant(),
   ])
 
@@ -48,7 +48,7 @@ export default async function ChallansPage({ searchParams }) {
                 Pending items{pendingCount > 0 ? ` (${pendingCount})` : ''}
               </Link>
             )}
-            {walkinOn && (
+            {walkinOn && perms['challans.create'] && (
             <Link
               href="/dashboard/challans/create?walkin=true"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
@@ -57,6 +57,7 @@ export default async function ChallansPage({ searchParams }) {
               Walk-in Receipt
             </Link>
             )}
+            {perms['challans.create'] && (
             <Link
               href="/dashboard/challans/create"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors whitespace-nowrap"
@@ -64,6 +65,7 @@ export default async function ChallansPage({ searchParams }) {
               <Plus size={20} />
               New Challan
             </Link>
+            )}
           </div>
         </div>
       </div>
@@ -75,6 +77,7 @@ export default async function ChallansPage({ searchParams }) {
           <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-4">
             No challans yet
           </p>
+          {perms['challans.create'] && (
           <Link
             href="/dashboard/challans/create"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
@@ -82,11 +85,13 @@ export default async function ChallansPage({ searchParams }) {
             <Plus size={20} />
             Create First Challan
           </Link>
+          )}
         </div>
       ) : (
         <ChallanList
           challans={challans}
-          userRole={userRole}
+          canEdit={perms['challans.edit']}
+          canDelete={perms['challans.delete']}
           currentPage={page}
           totalCount={count}
           pageSize={pageSize}

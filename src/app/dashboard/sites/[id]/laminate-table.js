@@ -9,9 +9,11 @@ import EditLaminateModal from './edit-laminate-modal'
 import { PhotoViewer, laminatePhotoPaths } from './laminate-photo'
 import { formatLaminateRate } from '@/lib/laminate-rate'
 import { groupLaminatesByRoom } from '@/lib/laminate-rooms'
+import { useCan } from '@/components/permissions-context'
 
 export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   const router = useRouter()
+  const can = useCan()
   const [editingLaminate, setEditingLaminate] = useState(null)
   // Photo being viewed — image bytes download only when this opens
   const [viewingPhoto, setViewingPhoto] = useState(null)
@@ -97,6 +99,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             ))}
                           </div>
                           <div className="flex gap-1 flex-shrink-0 -mt-1 -mr-1">
+                            {can('sites.edit') && (
                             <button
                               onClick={() => setEditingLaminate(laminate)}
                               className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -104,6 +107,8 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             >
                               <Edit size={18} />
                             </button>
+                            )}
+                            {can('sites.delete') && (
                             <button
                               onClick={() => handleDelete(laminate.id)}
                               className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
@@ -111,6 +116,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                             >
                               <Trash2 size={18} />
                             </button>
+                            )}
                           </div>
                         </div>
                         {laminate.description && (
@@ -188,18 +194,22 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                                     <Camera size={16} />
                                   </button>
                                 )}
+                                {can('sites.edit') && (
                                 <button
                                   onClick={() => setEditingLaminate(laminate)}
                                   className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
                                 >
                                   <Edit size={16} />
                                 </button>
+                                )}
+                                {can('sites.delete') && (
                                 <button
                                   onClick={() => handleDelete(laminate.id)}
                                   className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                                 >
                                   <Trash2 size={16} />
                                 </button>
+                                )}
                               </div>
                             </td>
                           </tr>

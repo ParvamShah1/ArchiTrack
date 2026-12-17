@@ -5,7 +5,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { randomUUID } from 'crypto'
 import { parseRateNumber } from '@/lib/laminate-rate'
 
@@ -78,6 +78,8 @@ export async function getLaminatesBySite(siteId) {
 export async function createLaminate(siteId, formData) {
   const featureOff = await featureOffError('sites')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('sites.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -123,8 +125,8 @@ export async function updateLaminate(id, siteId, formData) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('sites.edit')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -195,8 +197,8 @@ export async function deleteLaminate(id, siteId) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete laminate entries' }
+  const denied = await permissionError('sites.delete')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }

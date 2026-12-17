@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { getCreditor, getCreditorProducts } from '@/app/actions/creditors'
 import CreditorProducts from './creditor-products'
+import { can } from '@/lib/permission-guard'
 
 export default async function CreditorDetailPage({ params }) {
   const { id } = await params
-  const [creditor, products] = await Promise.all([
+  const [creditor, products, canLedger] = await Promise.all([
     getCreditor(id),
     getCreditorProducts(id),
+    can('creditors.ledger'),
   ])
 
   if (!creditor) notFound()
@@ -30,12 +32,14 @@ export default async function CreditorDetailPage({ params }) {
               {creditor.gstin && <div className="text-sm">GSTIN: <span className="font-mono">{creditor.gstin}</span></div>}
             </div>
           </div>
+          {canLedger && (
           <Link
             href={`/dashboard/creditors/${creditor.id}/payments`}
             className="self-start md:self-end inline-flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
           >
             View Payments
           </Link>
+          )}
         </div>
       </div>
 

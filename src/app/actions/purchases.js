@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import { loadStockOptions } from '@/lib/stock-options'
@@ -146,6 +146,8 @@ export async function getPurchase(id) {
 export async function createPurchase(formData) {
   const featureOff = await featureOffError('purchases')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('purchases.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -224,8 +226,8 @@ export async function updatePurchase(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('purchases.edit')
+  if (denied) return { error: denied }
 
   const creditor_id = formData.get('creditor_id')
   if (!creditor_id) return { error: 'Select a creditor' }
@@ -307,8 +309,8 @@ export async function deletePurchase(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete purchases' }
+  const denied = await permissionError('purchases.delete')
+  if (denied) return { error: denied }
 
   const { error } = await supabase
     .from('purchases')

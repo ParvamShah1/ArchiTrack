@@ -1,5 +1,6 @@
 import { getQuotation } from '@/app/actions/quotations'
 import { getTenant } from '@/lib/tenant'
+import { getPermissions } from '@/lib/permission-guard'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import Link from 'next/link'
 import { ArrowLeft, Edit } from 'lucide-react'
@@ -10,9 +11,10 @@ import './print-styles.css'
 
 export default async function QuotationViewPage({ params }) {
   const { id } = await params
-  const [quotation, tenant] = await Promise.all([
+  const [quotation, tenant, perms] = await Promise.all([
     getQuotation(id),
     getTenant(),
+    getPermissions(),
   ])
 
   if (!quotation) notFound()
@@ -50,13 +52,14 @@ export default async function QuotationViewPage({ params }) {
           </div>
 
           <div className="flex gap-2 items-center">
-            {challansOn && (
+            {challansOn && perms['challans.create'] && (
               <ConvertQuotationButton
                 quotationId={id}
                 alreadyConverted={!!quotation.converted_to_challan_id}
                 walkinEnabled={isWalkinEnabled(tenant)}
               />
             )}
+            {perms['quotations.edit'] && (
             <Link
               href={`/dashboard/quotations/${id}/edit`}
               className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
@@ -64,6 +67,7 @@ export default async function QuotationViewPage({ params }) {
               <Edit size={18} />
               Edit
             </Link>
+            )}
           </div>
         </div>
       </div>

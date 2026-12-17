@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenant, getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { featureOffError } from '@/lib/feature-guard'
 import { isFeatureEnabled } from '@/lib/features'
 import { productKey, realItemName } from '@/lib/item-name-key'
@@ -32,9 +33,9 @@ async function context() {
   if (off) return { error: off }
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
-  const role = await getUserRole()
-  if (role !== 'owner' && role !== 'manager') return { error: 'Only the owner or a manager can manage purchase orders' }
-  return { supabase: await createClient(), tenantId, role }
+  const denied = await permissionError('purchases.orders')
+  if (denied) return { error: denied }
+  return { supabase: await createClient(), tenantId, role: await getUserRole() }
 }
 
 function revalidate(id) {

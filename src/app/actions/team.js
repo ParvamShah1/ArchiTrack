@@ -6,6 +6,7 @@ import { getTenantId } from '@/lib/tenant'
 import { getUser } from '@/app/actions/auth'
 import { revalidatePath } from 'next/cache'
 import { findAuthUserByEmail, sendInvite, attachMembership } from '@/lib/auth-invites'
+import { cleanOverrides } from '@/lib/permissions'
 
 // Owner-facing team management (Settings → Team). Owners can invite staff and
 // viewers to their own business, change those roles, and remove them. Owners
@@ -57,7 +58,7 @@ export async function getTeamMembers() {
 
     const { data: members, error } = await service
       .from('tenant_members')
-      .select('id, user_id, email, role, created_at')
+      .select('id, user_id, email, role, permissions, created_at')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: true })
     if (error) return { error: error.message, data: [] }
@@ -129,12 +130,40 @@ export async function updateTeamMemberRole(memberId, role) {
 
     const { error } = await service
       .from('tenant_members')
-      .update({ role })
+      // Custom access is "this role, plus/minus these boxes", so it starts
+      // again from the new role's defaults
+      .update({ role, permissions: null })
       .eq('id', memberId)
       .eq('tenant_id', tenantId)
     if (error) return { error: error.message }
 
     revalidatePath('/dashboard/settings')
+    return { success: true }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/**
+ * Save one member's custom access (Settings → Team → Access). `access` is a
+ * { permissionKey: boolean } map of what the owner ticked; only the boxes that
+ * differ from the member's role default are stored (null = role defaults).
+ */
+export async function updateTeamMemberAccess(memberId, access) {
+  try {
+    const { tenantId } = await requireOwner()
+    const service = createServiceClient()
+    const member = await getEditableMember(service, tenantId, memberId)
+
+    const { error } = await service
+      .from('tenant_members')
+      .update({ permissions: cleanOverrides(member.role, access) })
+      .eq('id', memberId)
+      .eq('tenant_id', tenantId)
+    if (error) return { error: error.message }
+
+    // Their sidebar, pages and buttons all depend on it
+    revalidatePath('/dashboard', 'layout')
     return { success: true }
   } catch (err) {
     return { error: err.message }

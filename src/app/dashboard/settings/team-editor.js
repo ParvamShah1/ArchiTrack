@@ -3,21 +3,26 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { inviteTeamMember, updateTeamMemberRole, removeTeamMember, resendTeamInvite } from '@/app/actions/team'
-import { UserPlus, Trash2, Send, X, User } from 'lucide-react'
+import { UserPlus, Trash2, Send, X, User, ShieldCheck } from 'lucide-react'
 import SettingsRow from './settings-row'
+import AccessEditor from './access-editor'
+import { hasCustomAccess } from '@/lib/permissions'
 
 const ROLE_OPTIONS = [
   { value: 'staff', label: 'Staff', desc: 'Day-to-day work. No money pages, no deleting.' },
   { value: 'viewer', label: 'Viewer', desc: 'Can create new records but not edit or delete. No money pages; inventory is read-only.' },
 ]
+// Managers are set by ArchiTrack support; shown so their row reads correctly
+const MANAGER_OPTION = { value: 'manager', label: 'Manager' }
 
-export default function TeamEditor({ members = [], loadError = null }) {
+export default function TeamEditor({ members = [], loadError = null, tenant = null }) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [notice, setNotice] = useState('')
   const [role, setRole] = useState('staff')
+  const [accessFor, setAccessFor] = useState(null)
 
   async function handleInvite(e) {
     e.preventDefault()
@@ -42,6 +47,8 @@ export default function TeamEditor({ members = [], loadError = null }) {
 
   async function handleRoleChange(m, newRole) {
     if (newRole === m.role) return
+    if (hasCustomAccess(m.role, m.permissions)
+      && !confirm(`${m.email} has custom access. Changing the role starts their access again from the new role's defaults. Continue?`)) return
     setBusyId(m.id)
     setNotice('')
     const result = await updateTeamMemberRole(m.id, newRole)
@@ -74,7 +81,7 @@ export default function TeamEditor({ members = [], loadError = null }) {
   return (
     <SettingsRow
       title="Team"
-      hint="People who can log in to this business. Invite staff by email — they set their own password from their own phone."
+      hint="People who can log in to this business. Invite staff by email — they set their own password from their own phone. Use Access to choose exactly what each person can see and do."
       action={!isOpen && (
         <button
           onClick={() => { setIsOpen(true); setNotice('') }}
@@ -108,6 +115,9 @@ export default function TeamEditor({ members = [], loadError = null }) {
                   {m.invite_pending && (
                     <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Invite pending</span>
                   )}
+                  {!isOwner && hasCustomAccess(m.role, m.permissions) && (
+                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">Custom access</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -121,8 +131,12 @@ export default function TeamEditor({ members = [], loadError = null }) {
                   aria-label={`Role for ${m.email}`}
                   className="flex-1 sm:flex-none min-h-[44px] px-3 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand disabled:opacity-50"
                 >
-                  {ROLE_OPTIONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {(m.role === 'manager' ? [MANAGER_OPTION, ...ROLE_OPTIONS] : ROLE_OPTIONS).map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
+                <button onClick={() => setAccessFor(m)} disabled={busyId === m.id}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-sm font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
+                  <ShieldCheck size={16} /> Access
+                </button>
                 {m.invite_pending && (
                   <button onClick={() => handleResend(m)} disabled={busyId === m.id} title="Resend invite email"
                     className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
@@ -141,6 +155,20 @@ export default function TeamEditor({ members = [], loadError = null }) {
 
       {notice && (
         <p className="text-emerald-700 dark:text-emerald-400 text-sm mt-2">{notice}</p>
+      )}
+
+      {accessFor && (
+        <AccessEditor
+          key={accessFor.id}
+          member={accessFor}
+          tenant={tenant}
+          onClose={() => setAccessFor(null)}
+          onSaved={() => {
+            setNotice(`Access saved for ${accessFor.email}. It applies the next time they open a page.`)
+            setAccessFor(null)
+            router.refresh()
+          }}
+        />
       )}
 
       {isOpen && (

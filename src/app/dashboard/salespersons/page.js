@@ -1,7 +1,6 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { AlertCircle, ChevronRight } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonStats } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
 import PeriodBar from './period-bar'
@@ -15,8 +14,7 @@ import { resolvePeriod, periodQuery, inr } from './periods'
 const MONTH = (d) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'Asia/Kolkata' })
 
 export default async function SalespersonsPage({ searchParams }) {
-  const role = await getUserRole()
-  if (role !== 'owner') redirect('/dashboard')
+  await requirePermissionPage('salespersons.view')
 
   const period = resolvePeriod(await searchParams)
   const result = await getSalespersonStats(period)

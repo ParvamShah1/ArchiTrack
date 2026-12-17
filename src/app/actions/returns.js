@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { returnableLines, returnLineKey, returnTotals } from '@/lib/returns'
 
 const RETURN_SELECT = '*, challan_return_items(*)'
@@ -88,8 +88,8 @@ export async function createChallanReturn(challanId, formData) {
   const featureOff = await featureOffError('challans')
   if (featureOff) return { error: featureOff }
 
-  const role = await getUserRole()
-  if (!role || role === 'viewer') return { error: 'Viewers cannot record returns' }
+  const denied = await permissionError('challans.returns')
+  if (denied) return { error: denied }
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -195,8 +195,8 @@ export async function deleteChallanReturn(returnId) {
   const featureOff = await featureOffError('challans')
   if (featureOff) return { error: featureOff }
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete returns' }
+  const denied = await permissionError('challans.returns_delete')
+  if (denied) return { error: denied }
 
   const supabase = await createClient()
   const tenantId = await getTenantId()

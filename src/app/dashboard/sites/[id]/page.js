@@ -1,5 +1,6 @@
 import { getSite, deleteSite } from '@/app/actions/sites'
 import { getTenant } from '@/lib/tenant'
+import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, MapPin, User, Edit, Trash2 } from 'lucide-react'
@@ -10,7 +11,7 @@ import ShareSitePdfButton from './share-site-pdf-button'
 
 export default async function SiteDetailsPage({ params }) {
   const { id } = await params
-  const [site, tenant] = await Promise.all([getSite(id), getTenant()])
+  const [site, tenant, perms] = await Promise.all([getSite(id), getTenant(), getPermissions()])
 
   if (!site) {
     notFound()
@@ -40,6 +41,7 @@ export default async function SiteDetailsPage({ params }) {
 
           <div className="flex flex-wrap gap-2">
             <ShareSitePdfButton site={site} tenant={tenant} />
+            {perms['sites.edit'] && (
             <Link
               href={`/dashboard/sites/${id}/edit`}
               className="flex items-center gap-2 px-4 py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -47,7 +49,8 @@ export default async function SiteDetailsPage({ params }) {
               <Edit size={16} />
               Edit Site
             </Link>
-            <DeleteSiteButton siteId={id} flatNumber={site.flat_number} backHref={sitesBackHref} />
+            )}
+            {perms['sites.delete'] && <DeleteSiteButton siteId={id} flatNumber={site.flat_number} backHref={sitesBackHref} />}
           </div>
         </div>
       </div>

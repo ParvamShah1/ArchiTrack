@@ -4,13 +4,13 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
-// Viewers can't touch inventory at all — not create, edit, delete, or stock changes.
-async function blockViewer() {
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot modify inventory' }
-  return null
+// Viewers can't touch inventory by default — not create, edit, delete, or stock
+// changes; the owner can change that per member (lib/permissions.js).
+async function blockViewer(key = 'inventory.edit') {
+  const denied = await permissionError(key)
+  return denied ? { error: denied } : null
 }
 
 // Get all inventory items
@@ -191,7 +191,7 @@ export async function updateInventoryItem(id, formData) {
 export async function deleteInventoryItem(id) {
   const featureOff = await featureOffError('inventory')
   if (featureOff) return { error: featureOff }
-  const blocked = await blockViewer()
+  const blocked = await blockViewer('inventory.delete')
   if (blocked) return blocked
 
   const supabase = await createClient()
