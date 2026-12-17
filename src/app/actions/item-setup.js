@@ -178,3 +178,37 @@ export async function saveItemSheet({ productType, companyId, warehouseId = null
   revalidatePath('/dashboard', 'layout')
   return { success: true, added: newCodes.length, stockChanged: stockUpdates.length, warnings }
 }
+
+/**
+ * Correct a mistyped code. The item keeps its stock, low level, other names
+ * and supplier; the code changes for every company of the product type and in
+ * every warehouse (one database transaction — rename_item_code). Printed
+ * challans/bills and sent purchase orders keep the text they had.
+ */
+export async function renameItemCode({ productType, oldCode, newCode } = {}) {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error }
+  const code = cleanCode(newCode)
+  if (!code) return { error: 'Enter a code (one line, up to 80 characters)' }
+  if (!oldCode) return { error: 'Item not found' }
+  if (code === oldCode) return { success: true, code }
+
+  const { data: config } = await ctx.supabase
+    .from('product_config').select('measurements, thicknesses, grades')
+    .eq('tenant_id', ctx.tenantId).eq('product_type', productType).maybeSingle()
+  if (!config) return { error: 'Product type not found' }
+  const axis = sheetAxis(config)
+  if (!axis) return { error: 'This product type uses more than one dimension — change its values in Settings' }
+
+  const { error } = await ctx.supabase.rpc('rename_item_code', {
+    p_tenant: ctx.tenantId,
+    p_type: productType,
+    p_field: axis.field,
+    p_old: oldCode,
+    p_new: code,
+  })
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard', 'layout')
+  return { success: true, code }
+}

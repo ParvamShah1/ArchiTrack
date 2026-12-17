@@ -3,10 +3,10 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, ClipboardPaste, X, Trash2 } from 'lucide-react'
+import { Plus, ClipboardPaste, X, Trash2, Pencil, Check } from 'lucide-react'
 import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
-import { saveItemSheet } from '@/app/actions/item-setup'
+import { saveItemSheet, renameItemCode } from '@/app/actions/item-setup'
 import { deleteItemName } from '@/app/actions/item-names'
 import { setProductTypeSupplier, setCompanySupplier, setItemSupplier } from '@/app/actions/purchase-orders'
 import { normalizeCode, cleanCode, parseStock, parsePastedRows } from '@/lib/item-setup'
@@ -32,6 +32,8 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   const [pasteOpen, setPasteOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null) // { error?, text, warnings? }
+  // Correcting a mistyped code: { code (as saved), text (as typed), busy }
+  const [renaming, setRenaming] = useState(null)
 
   const existing = useMemo(() => new Map(rows.map(r => [normalizeCode(r.code), r])), [rows])
   const dirtyCount = Object.keys(edits).length + newRows.filter(r => r.code.trim()).length
@@ -168,6 +170,31 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
     router.refresh()
   }
 
+  function startRename(row) {
+    if (dirtyCount) return setMessage({ error: true, text: 'Save your other changes first, then correct the code.' })
+    setMessage(null)
+    setRenaming({ code: row.code, text: row.code, busy: false })
+  }
+
+  async function saveRename() {
+    const next = cleanCode(renaming.text)
+    if (!next) return setMessage({ error: true, text: 'Enter a code (one line, up to 80 characters)' })
+    if (next === renaming.code) return setRenaming(null)
+    const other = existing.get(normalizeCode(next))
+    if (other && other.code !== renaming.code) return setMessage({ error: true, text: `${next} is already on the sheet` })
+    if (companies.length > 1
+      && !confirm(`Change ${renaming.code} to ${next}? The code changes for every ${type.name} company.`)) return
+    setRenaming(r => ({ ...r, busy: true }))
+    const r = await renameItemCode({ productType: type.name, oldCode: renaming.code, newCode: next })
+    if (r.error) {
+      setRenaming(x => (x ? { ...x, busy: false } : x))
+      return setMessage({ error: true, text: r.error })
+    }
+    setRenaming(null)
+    setMessage({ text: `${renaming.code} is now ${r.code}. Stock, low level, other names and supplier stayed with it.` })
+    router.refresh()
+  }
+
   async function changeSupplier(kind, creditorId, row) {
     setMessage(null)
     const r = kind === 'type'
@@ -285,7 +312,40 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   const e = edits[row.code] || {}
                   return (
                     <tr key={row.code}>
-                      <td className="px-3 py-2 font-medium break-words">{row.code}</td>
+                      <td className="px-3 py-2 font-medium break-words">
+                        {renaming?.code === row.code ? (
+                          <div className="flex items-center gap-1 min-w-[190px]">
+                            <input
+                              autoFocus
+                              aria-label={`New ${axisLabel.toLowerCase()} for ${row.code}`}
+                              value={renaming.text}
+                              disabled={renaming.busy}
+                              onChange={(ev) => setRenaming(r => ({ ...r, text: ev.target.value }))}
+                              onKeyDown={(ev) => {
+                                if (ev.key === 'Enter') { ev.preventDefault(); saveRename() }
+                                if (ev.key === 'Escape') setRenaming(null)
+                              }}
+                              className={`${cell} ${changed}`}
+                            />
+                            <button type="button" onClick={saveRename} disabled={renaming.busy} aria-label="Save code" title="Save code"
+                              className="inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-xl bg-brand text-brand-contrast hover:bg-brand-dark disabled:opacity-50">
+                              <Check size={18} />
+                            </button>
+                            <button type="button" onClick={() => setRenaming(null)} disabled={renaming.busy} aria-label="Cancel" title="Cancel"
+                              className="inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-xl text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 disabled:opacity-50">
+                              <X size={18} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            <span className="min-w-0">{row.code}</span>
+                            <button type="button" onClick={() => startRename(row)} aria-label={`Correct the ${axisLabel.toLowerCase()} ${row.code}`} title={`Correct this ${axisLabel.toLowerCase()}`}
+                              className="inline-flex items-center justify-center w-11 h-11 -my-1.5 flex-shrink-0 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/10">
+                              <Pencil size={15} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         {row.stock == null ? (
                           <span className="text-xs text-neutral-400">Not in this warehouse</span>
