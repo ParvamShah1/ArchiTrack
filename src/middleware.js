@@ -207,5 +207,5 @@ export const config = {
   // Exclude _next, common static assets, and PWA files (sw.js / manifest.json)
   // Service workers refuse to register if their script is served via a redirect,
   // so /sw.js MUST bypass the auth middleware.
-  matcher: ['/((?!_next|favicon.ico|sw\\.js|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!_next|favicon.ico|sw\\.js|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4|webm)$).*)'],
 }
