@@ -21,11 +21,11 @@ const btnBrand = `${btn} bg-brand text-brand-contrast hover:bg-brand-dark`
 const str = (v) => (v == null ? '' : String(v))
 let nextId = 1
 
-export default function ItemSheet({ productTypes, type, companies, company, warehouses, warehouseId, axisLabel, rows, levelsOn, namesOn, supplier }) {
+export default function ItemSheet({ productTypes, type, companies, company, warehouses, warehouseId, axisLabel, rows, levelsOn, namesOn, supplier: supplierProp }) {
   const router = useRouter()
   // Edits to existing rows: { [code]: { stock?, level?, addNames? } } (strings as typed)
   const [edits, setEdits] = useState({})
-  // Rows not saved yet: [{ id, code, stock, level, addNames }]
+  // Rows not saved yet: [{ id, code, stock, level, addNames, supplierId }]
   const [newRows, setNewRows] = useState([])
   const [removedNames, setRemovedNames] = useState(() => new Set())
   const [fillLevel, setFillLevel] = useState('')
@@ -34,6 +34,18 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   const [message, setMessage] = useState(null) // { error?, text, warnings? }
   // Correcting a mistyped code: { code (as saved), text (as typed), busy }
   const [renaming, setRenaming] = useState(null)
+  // Supplier choices saved from this page: shown straight away, without
+  // reloading the page. They belong to the data they were made on (`base`):
+  // when the page's data reloads (Save, another type or company), the saved
+  // choices come back from the server and these are dropped.
+  const [supplierEdits, setSupplierEdits] = useState({ base: null, type: undefined, company: undefined, items: {} })
+  const edits_ = supplierEdits.base === supplierProp ? supplierEdits : { base: supplierProp, type: undefined, company: undefined, items: {} }
+  const supplier = supplierProp && {
+    ...supplierProp,
+    typeSupplierId: edits_.type ?? supplierProp.typeSupplierId,
+    companySupplierId: edits_.company ?? supplierProp.companySupplierId,
+  }
+  const rowSupplier = (row) => (row.inventoryId in edits_.items ? edits_.items[row.inventoryId] : row.supplierId)
 
   const existing = useMemo(() => new Map(rows.map(r => [normalizeCode(r.code), r])), [rows])
   const dirtyCount = Object.keys(edits).length + newRows.filter(r => r.code.trim()).length
@@ -65,11 +77,13 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   }
 
   function addRow(seed = {}) {
-    setNewRows(prev => [...prev, { id: nextId++, code: '', stock: '', level: '', addNames: '', ...seed }])
+    setNewRows(prev => [...prev, { id: nextId++, code: '', stock: '', level: '', levelTyped: false, addNames: '', supplierId: '', ...seed }])
   }
   function editNew(id, field, value) {
-    setNewRows(prev => prev.map(r => (r.id === id ? { ...r, [field]: value } : r)))
+    setNewRows(prev => prev.map(r => (r.id === id ? { ...r, [field]: value, ...(field === 'level' ? { levelTyped: true } : {}) } : r)))
   }
+  // A new row shows the low level typed in the box above until its own is typed
+  const newRowLevel = (r) => (r.levelTyped ? r.level : fillLevel)
 
   /** Pasted rows: a code already on the sheet updates that row, the rest become new rows. */
   function applyPaste(parsed) {
@@ -84,7 +98,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
         if (namesOn && p.names.length) cur.addNames = p.names.join(', ')
         if (Object.keys(cur).length) nextEdits[row.code] = cur
       } else {
-        fresh.push({ id: nextId++, code: p.code, stock: p.stock, level: levelsOn ? p.level : '', addNames: namesOn ? p.names.join(', ') : '' })
+        fresh.push({ id: nextId++, code: p.code, stock: p.stock, level: levelsOn ? p.level : '', levelTyped: levelsOn && p.level !== '', addNames: namesOn ? p.names.join(', ') : '', supplierId: '' })
       }
     }
     setEdits(nextEdits)
@@ -107,7 +121,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
       }
       return next
     })
-    setNewRows(prev => prev.map(r => ({ ...r, level: text })))
+    setNewRows(prev => prev.map(r => ({ ...r, level: '', levelTyped: false })))
   }
 
   async function removeName(n) {
@@ -148,11 +162,13 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
         if (parseStock(r.stock) === undefined) return setMessage({ error: true, text: `${code}: stock must be a whole number` })
         row.stock = r.stock
       }
-      if (levelsOn && r.level.trim() !== '') {
-        if (parseStockLevel(r.level) === undefined) return setMessage({ error: true, text: `${code}: low level must be a number above 0` })
-        row.level = r.level
+      const level = levelsOn ? newRowLevel(r).trim() : ''
+      if (level !== '') {
+        if (parseStockLevel(level) === undefined) return setMessage({ error: true, text: `${code}: low level must be a number above 0` })
+        row.level = level
       }
       if (namesOn && r.addNames) row.addNames = splitNames(r.addNames)
+      if (supplier && rowSupplierValue(r.supplierId)) row.supplierId = r.supplierId
       payload.push(row)
     }
     if (!payload.length) return
@@ -197,22 +213,60 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
 
   async function changeSupplier(kind, creditorId, row) {
     setMessage(null)
-    const r = kind === 'type'
-      ? await setProductTypeSupplier(supplier.typeId, creditorId || null)
-      : kind === 'item'
-        ? await setItemSupplier(row.inventoryId, creditorId || null)
-        : await setCompanySupplier(company.id, creditorId || null)
-    if (r.error) return setMessage({ error: true, text: r.error })
-    router.refresh()
+    const value = creditorId || ''
+    const before = edits_
+    setSupplierEdits(
+      kind === 'type' ? { ...before, type: value }
+        : kind === 'company' ? { ...before, company: value }
+          : { ...before, items: { ...before.items, [row.inventoryId]: value } }
+    )
+    const opts = { refresh: false }
+    let r
+    try {
+      r = kind === 'type'
+        ? await setProductTypeSupplier(supplier.typeId, value || null, opts)
+        : kind === 'item'
+          ? await setItemSupplier(row.inventoryId, value || null, opts)
+          : await setCompanySupplier(company.id, value || null, opts)
+    } catch {
+      // The request never got an answer (connection dropped, server down)
+      r = { error: 'Supplier not saved — check your internet connection and try again' }
+    }
+    if (r?.error) {
+      // Put the old choice back — only for this field, and only if nothing
+      // newer was picked there meanwhile or the page reloaded its data.
+      setSupplierEdits(cur => {
+        if (cur.base !== before.base) return cur
+        if (kind === 'type') return cur.type === value ? { ...cur, type: before.type } : cur
+        if (kind === 'company') return cur.company === value ? { ...cur, company: before.company } : cur
+        if (cur.items[row.inventoryId] !== value) return cur
+        const items = { ...cur.items }
+        if (row.inventoryId in before.items) items[row.inventoryId] = before.items[row.inventoryId]
+        else delete items[row.inventoryId]
+        return { ...cur, items }
+      })
+      setMessage({ error: true, text: r.error })
+    }
   }
 
   if (!type) {
     return <Empty>No product types yet. Add one in <Link href="/dashboard/settings" className="text-brand underline">Settings</Link> first.</Empty>
   }
 
-  const typeSupplierName = supplier?.creditors.find(c => c.id === supplier.typeSupplierId)?.name
-  // What an item without its own supplier falls back to: the company's, else the type's
-  const companyDefaultName = supplier?.creditors.find(c => c.id === (supplier.companySupplierId || supplier.typeSupplierId))?.name
+  // The company's supplier shows the product type's until the company has its own
+  const companyOwnSupplier = supplier?.companySupplierId && supplier.companySupplierId !== supplier.typeSupplierId ? supplier.companySupplierId : ''
+  // What an item without its own supplier falls back to: the company's, else the type's.
+  // A row shows that supplier when it has none of its own, so the sheet reads
+  // the same as the choices above it; picking it again clears the item's own.
+  const defaultSupplierId = supplier ? (supplier.companySupplierId || supplier.typeSupplierId || '') : ''
+  const defaultSupplierName = supplier?.creditors.find(c => c.id === defaultSupplierId)?.name
+  const rowSupplierValue = (id) => (id && id !== defaultSupplierId ? id : '')
+  const supplierOptions = supplier ? (
+    <>
+      <option value="">{defaultSupplierName || 'Not set'}</option>
+      {supplier.creditors.filter(c => c.id !== defaultSupplierId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+    </>
+  ) : null
 
   return (
     <div>
@@ -250,15 +304,18 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Different supplier for {company.name}</label>
+              <label className="block text-sm font-medium mb-1">Supplier for {company.name}</label>
               <SearchableSelect
                 options={supplier.creditors.map(c => ({ value: c.id, label: c.name }))}
-                value={supplier.companySupplierId}
-                onChange={(v) => changeSupplier('company', v)}
-                placeholder={typeSupplierName ? `Same as ${type.name} (${typeSupplierName})` : `Same as ${type.name}`}
-                clearable
+                value={companyOwnSupplier || supplier.typeSupplierId}
+                onChange={(v) => changeSupplier('company', v && v !== supplier.typeSupplierId ? v : '')}
+                placeholder="Not set"
+                clearable={!!companyOwnSupplier}
                 searchInPanel
               />
+              {!companyOwnSupplier && supplier.typeSupplierId && (
+                <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Same as all {type.name}</p>
+              )}
             </div>
           </>
         )}
@@ -297,7 +354,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
                   <th className="px-3 py-2.5 font-medium">{axisLabel}</th>
-                  <th className="px-3 py-2.5 font-medium w-28">Stock</th>
+                  <th className="px-3 py-2.5 font-medium w-28">{multiWarehouse ? `Stock · ${warehouses.find(w => w.id === warehouseId)?.name || 'warehouse'}` : 'Stock'}</th>
                   {levelsOn && <th className="px-3 py-2.5 font-medium w-28">Low level</th>}
                   {namesOn && <th className="px-3 py-2.5 font-medium">Other names</th>}
                   {supplier && <th className="px-3 py-2.5 font-medium w-56">Supplier</th>}
@@ -375,12 +432,11 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                         <td className="px-3 py-2">
                           <select
                             aria-label={`Supplier of ${row.code}`}
-                            value={row.supplierId}
+                            value={rowSupplierValue(rowSupplier(row))}
                             onChange={(ev) => changeSupplier('item', ev.target.value, row)}
-                            className={`${cell} ${row.supplierId ? 'font-medium' : 'text-neutral-500'}`}
+                            className={`${cell} ${rowSupplierValue(rowSupplier(row)) ? 'font-medium' : defaultSupplierName ? '' : 'text-neutral-500'}`}
                           >
-                            <option value="">{companyDefaultName ? `Same as company (${companyDefaultName})` : 'Same as company (not set)'}</option>
-                            {supplier.creditors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            {supplierOptions}
                           </select>
                         </td>
                       )}
@@ -398,7 +454,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                     </td>
                     {levelsOn && (
                       <td className="px-3 py-2">
-                        <input inputMode="decimal" aria-label="Low level" value={r.level} onChange={(ev) => editNew(r.id, 'level', ev.target.value)} placeholder="—" className={cell} />
+                        <input inputMode="decimal" aria-label="Low level" value={newRowLevel(r)} onChange={(ev) => editNew(r.id, 'level', ev.target.value)} placeholder="—" className={cell} />
                       </td>
                     )}
                     {namesOn && (
@@ -406,7 +462,18 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                         <input aria-label="Other names" value={r.addNames} onChange={(ev) => editNew(r.id, 'addNames', ev.target.value)} placeholder="Other names, comma separated" className={cell} />
                       </td>
                     )}
-                    {supplier && <td className="px-3 py-2 text-xs text-neutral-500">Set after saving</td>}
+                    {supplier && (
+                      <td className="px-3 py-2">
+                        <select
+                          aria-label="Supplier"
+                          value={rowSupplierValue(r.supplierId)}
+                          onChange={(ev) => editNew(r.id, 'supplierId', ev.target.value)}
+                          className={`${cell} ${rowSupplierValue(r.supplierId) ? 'font-medium' : defaultSupplierName ? '' : 'text-neutral-500'}`}
+                        >
+                          {supplierOptions}
+                        </select>
+                      </td>
+                    )}
                     <td className="px-1 py-2">
                       <button type="button" onClick={() => setNewRows(prev => prev.filter(x => x.id !== r.id))} aria-label="Remove row" className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10">
                         <Trash2 size={16} />
@@ -417,6 +484,16 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
               </tbody>
             </table>
           </div>
+
+          {/* Same as Add Custom Item on a challan: add the next row without scrolling back up */}
+          <button
+            type="button"
+            onClick={() => addRow()}
+            className="mt-3 w-full flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+          >
+            <Plus size={20} />
+            Add row
+          </button>
 
           {companies.length > 1 && (
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">

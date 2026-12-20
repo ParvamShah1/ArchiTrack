@@ -141,24 +141,28 @@ async function checkCreditor(ctx, creditorId) {
   return !!data
 }
 
-export async function setProductTypeSupplier(productTypeId, creditorId) {
+// `{ refresh: false }`: Set up items shows the choice itself, so the action
+// skips revalidatePath — that would make Next re-render the whole page (about
+// 15 database requests) just to show what the user already picked. Pages
+// that list suppliers are dynamic and read fresh data when opened anyway.
+export async function setProductTypeSupplier(productTypeId, creditorId, { refresh = true } = {}) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
   const { error } = await ctx.supabase.from('product_types').update({ supplier_id: creditorId || null }).eq('tenant_id', ctx.tenantId).eq('id', productTypeId)
   if (error) return { error: error.message }
-  revalidatePath(`${BASE}/suppliers`)
+  if (refresh !== false) revalidatePath(`${BASE}/suppliers`)
   return { success: true }
 }
 
 /** A company's own supplier (overrides its product type's); null = use the product type's. */
-export async function setCompanySupplier(companyId, creditorId) {
+export async function setCompanySupplier(companyId, creditorId, { refresh = true } = {}) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
   const { error } = await ctx.supabase.from('companies').update({ supplier_id: creditorId || null }).eq('tenant_id', ctx.tenantId).eq('id', companyId)
   if (error) return { error: error.message }
-  revalidatePath(`${BASE}/suppliers`)
+  if (refresh !== false) revalidatePath(`${BASE}/suppliers`)
   return { success: true }
 }
 
@@ -175,7 +179,7 @@ export async function getItemSupplierMap() {
  * item that `inventoryId` is a row of; it covers every warehouse. null = use
  * the company's / product type's supplier again.
  */
-export async function setItemSupplier(inventoryId, creditorId) {
+export async function setItemSupplier(inventoryId, creditorId, { refresh = true } = {}) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
   if (!(await checkCreditor(ctx, creditorId))) return { error: 'Supplier not found' }
@@ -198,8 +202,10 @@ export async function setItemSupplier(inventoryId, creditorId) {
       }, { onConflict: 'tenant_id,product_key' })
     : await ctx.supabase.from('item_suppliers').delete().eq('tenant_id', ctx.tenantId).eq('product_key', key)
   if (error) return { error: error.message }
-  revalidatePath(`${BASE}/suppliers`)
-  revalidatePath('/dashboard/inventory/setup')
+  if (refresh !== false) {
+    revalidatePath(`${BASE}/suppliers`)
+    revalidatePath('/dashboard/inventory/setup')
+  }
   return { success: true }
 }
 

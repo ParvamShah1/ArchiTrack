@@ -23,6 +23,12 @@ export default function SearchableSelect({
   const inputRef = useRef(null)
   const panelSearchRef = useRef(null)
   const listRef = useRef(null)
+  // Where the mouse last was over the list. Arrow keys scroll the list, which
+  // slides a new option under a mouse that is not moving; the browser reports
+  // that as the mouse entering it. Only a real move should take the highlight
+  // away from the keyboard, or it keeps jumping back to the option under the
+  // mouse and the down arrow seems stuck.
+  const pointerRef = useRef(null)
 
   const selected = options.find(o => o.value === value) || null
 
@@ -246,7 +252,12 @@ export default function SearchableSelect({
                 key={opt.value}
                 data-index={idx}
                 onMouseDown={(e) => { e.preventDefault(); pick(opt) }}
-                onMouseEnter={() => setHighlightIndex(idx)}
+                onMouseMove={(e) => {
+                  const last = pointerRef.current
+                  pointerRef.current = { x: e.clientX, y: e.clientY }
+                  if (last && last.x === e.clientX && last.y === e.clientY) return
+                  if (idx !== highlightIndex) setHighlightIndex(idx)
+                }}
                 className={`px-4 py-2 text-sm cursor-pointer ${idx === highlightIndex ? 'bg-neutral-100 dark:bg-white/10' : ''} ${opt.value === value ? 'font-semibold text-brand' : 'text-neutral-800 dark:text-neutral-200'}`}
               >
                 {opt.label}

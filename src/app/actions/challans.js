@@ -760,8 +760,11 @@ export async function updateChallan(challanId, formData) {
   }
 }
 
-// Delete challan (does NOT restore inventory) - Manager only
-export async function deleteChallan(id) {
+// Delete challan - owner only. Stock is left as it is unless `restoreStock`
+// is set (the "Put the stock back" tick in the delete popup, off by default):
+// then every line picked from stock adds its quantity back to that stock row
+// (the same warehouse it came out of). Typed-in lines have no stock to return.
+export async function deleteChallan(id, { restoreStock = false } = {}) {
   const featureOff = await featureOffError('challans')
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
@@ -783,6 +786,21 @@ export async function deleteChallan(id) {
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle()
+
+  // Lines to put back, read before the delete removes them
+  let restoreById = new Map()
+  if (restoreStock) {
+    const { data: lines, error: linesError } = await supabase
+      .from('challan_items')
+      .select('inventory_id, quantity')
+      .eq('challan_id', id)
+      .eq('tenant_id', tenantId)
+    if (linesError) return { error: linesError.message }
+    for (const l of lines || []) {
+      const qty = Number(l.quantity) || 0
+      if (l.inventory_id && qty > 0) restoreById.set(l.inventory_id, (restoreById.get(l.inventory_id) || 0) + qty)
+    }
+  }
 
   const { error } = await supabase
     .from('challans')
@@ -806,13 +824,41 @@ export async function deleteChallan(id) {
       .eq('tenant_id', tenantId)
   }
 
+  // Put the stock back (only after the challan is really gone)
+  let stockWarning = null
+  let restoredItems = 0
+  if (restoreById.size) {
+    const { data: invRows, error: invError } = await supabase
+      .from('inventory')
+      .select('id, quantity')
+      .eq('tenant_id', tenantId)
+      .in('id', [...restoreById.keys()])
+    if (invError) {
+      stockWarning = `The challan was deleted, but its stock could not be put back: ${invError.message}`
+    } else {
+      const results = await Promise.all((invRows || []).map(row =>
+        supabase.from('inventory')
+          .update({ quantity: (Number(row.quantity) || 0) + restoreById.get(row.id) })
+          .eq('tenant_id', tenantId)
+          .eq('id', row.id)
+      ))
+      restoredItems = results.filter(x => !x.error).length
+      const failed = results.length - restoredItems
+      const missing = restoreById.size - (invRows || []).length
+      if (failed || missing) {
+        stockWarning = `The challan was deleted. Stock was put back for ${restoredItems} of ${restoreById.size} items; ${failed + missing} could not be updated (an item may have been removed from Inventory).`
+      }
+    }
+    revalidatePath('/dashboard/inventory', 'layout')
+  }
+
   revalidatePath('/dashboard/challans')
   revalidatePath('/dashboard')
   if (existing?.customer_id) {
     revalidatePath(`/dashboard/customers/${existing.customer_id}/payments`)
     revalidatePath('/dashboard/customers')
   }
-  return { success: true }
+  return { success: true, restoredItems, warning: stockWarning }
 }
 
 // Mark whether the signed copy of a challan has been received (per-tenant opt-in feature)

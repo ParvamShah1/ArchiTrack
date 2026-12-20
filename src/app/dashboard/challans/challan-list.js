@@ -7,6 +7,7 @@ import { deleteChallan, setSignedCopyReceived } from '@/app/actions/challans'
 import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 import SearchInput from '@/app/components/search-input'
+import Modal from '@/components/modal'
 
 // Walk-in receipt only part paid at the counter (advance above zero, below
 // total) → star; the hover text shows the amount still due.
@@ -28,6 +29,8 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
   const canDelete = userRole === 'owner'
   const router = useRouter()
   const [togglingId, setTogglingId] = useState(null)
+  // Delete popup: { id, number, restoreStock, busy, error }
+  const [deleting, setDeleting] = useState(null)
 
   async function handleToggleSigned(challan) {
     setTogglingId(challan.id)
@@ -40,17 +43,17 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
     }
   }
 
-  async function handleDelete(id, challanNumber) {
-    if (!confirm(`Delete challan #${challanNumber}? This will NOT restore inventory.`)) {
-      return
-    }
+  function handleDelete(id, challanNumber) {
+    setDeleting({ id, number: challanNumber, restoreStock: false, busy: false, error: '' })
+  }
 
-    const result = await deleteChallan(id)
-    if (result.error) {
-      alert('Error: ' + result.error)
-    } else {
-      router.refresh()
-    }
+  async function confirmDelete() {
+    setDeleting(d => ({ ...d, busy: true, error: '' }))
+    const result = await deleteChallan(deleting.id, { restoreStock: deleting.restoreStock })
+    if (result.error) return setDeleting(d => ({ ...d, busy: false, error: result.error }))
+    setDeleting(null)
+    if (result.warning) alert(result.warning)
+    router.refresh()
   }
 
   const colSpan = trackSignedChallans ? 7 : 6
@@ -243,6 +246,39 @@ export default function ChallanList({ challans, userRole, currentPage, totalCoun
       </div>
     </div>
     <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />
+
+    {deleting && (
+      <Modal onClose={() => { if (!deleting.busy) setDeleting(null) }}>
+        <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Delete challan #{deleting.number}?</h2>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">The challan is removed for good and can&apos;t be brought back.</p>
+        <label className="mt-4 flex items-start gap-3 p-3 rounded-xl border border-neutral-200 dark:border-neutral-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={deleting.restoreStock}
+            disabled={deleting.busy}
+            onChange={(e) => setDeleting(d => ({ ...d, restoreStock: e.target.checked }))}
+            className="mt-0.5 w-5 h-5 accent-[var(--color-brand)]"
+          />
+          <span>
+            <span className="block text-sm font-medium text-neutral-900 dark:text-white">Put the stock back</span>
+            <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Adds this challan&apos;s quantities back to Inventory, in the warehouse they came from. Leave it off if the goods were delivered.
+            </span>
+          </span>
+        </label>
+        {deleting.error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{deleting.error}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={() => setDeleting(null)} disabled={deleting.busy}
+            className="px-4 min-h-[44px] rounded-xl font-medium border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50">
+            Cancel
+          </button>
+          <button type="button" onClick={confirmDelete} disabled={deleting.busy}
+            className="px-4 min-h-[44px] rounded-xl font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
+            {deleting.busy ? 'Deleting…' : 'Delete challan'}
+          </button>
+        </div>
+      </Modal>
+    )}
     </div>
   )
 }

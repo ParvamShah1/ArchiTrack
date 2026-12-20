@@ -2,14 +2,13 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { getUserRole } from '@/app/actions/auth'
-import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
 import { getWarehouses } from '@/app/actions/warehouses'
 import { getStockLevelMap } from '@/app/actions/stock-levels'
 import { getSupplierSetup, getItemSupplierMap } from '@/app/actions/purchase-orders'
-import { getSheetItemNames } from '@/app/actions/item-setup'
+import { getSheetItemNames, getSheetInventory } from '@/app/actions/item-setup'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
 import { productKey } from '@/lib/item-name-key'
@@ -43,15 +42,14 @@ export default async function ItemSetupPage({ searchParams }) {
   let supplier = null
   if (type && company && axis) {
     const [inventory, levels, names, setup, itemSuppliers] = await Promise.all([
-      getInventory(),
+      getSheetInventory(type.name, company.id),
       levelsOn ? getStockLevelMap() : null,
       namesOn ? getSheetItemNames(company.id) : {},
       suppliersOn ? getSupplierSetup() : null,
       suppliersOn ? getItemSupplierMap() : {},
     ])
-    const mine = inventory.filter(i => i.product_type === type.name && i.company_id === company.id)
     const byCode = new Map()
-    for (const i of mine) {
+    for (const i of inventory) {
       const norm = normalizeCode(i[axis.field])
       if (!norm) continue
       const e = byCode.get(norm) || { code: i[axis.field], key: productKey(i), inventoryId: i.id, stock: null }

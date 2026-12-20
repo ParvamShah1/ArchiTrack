@@ -12,6 +12,7 @@ import { sheetAxis, normalizeCode, cleanCode, parseStock, SHEET_MAX_ROWS } from 
 import { syncInventoryForProductType } from './inventory-generator'
 import { bulkSetStockLevels } from './stock-levels'
 import { bulkAddItemNames } from './item-names'
+import { setItemSupplier } from './purchase-orders'
 
 // Inventory → Set up items: one sheet per product type + company where a row
 // is an item (its code) with its stock, low-stock level and other names.
@@ -29,6 +30,23 @@ async function context() {
   const tenant = await getTenant()
   if (!hasWholesaleFeature(tenant)) return { error: 'Item setup is not enabled for your business' }
   return { supabase: await createClient(), tenantId, tenant }
+}
+
+/**
+ * The stock rows the sheet shows: one product type of one company, every
+ * warehouse. Only these, so a page load doesn't fetch the whole catalogue.
+ */
+export async function getSheetInventory(productType, companyId) {
+  const ctx = await context()
+  if (ctx.error || !productType || !companyId) return []
+  const { data } = await ctx.supabase
+    .from('inventory')
+    .select('id, product_type, company_id, grade, measurement, thickness, quantity, warehouse_id')
+    .eq('tenant_id', ctx.tenantId)
+    .eq('product_type', productType)
+    .eq('company_id', companyId)
+    .order('created_at', { ascending: false })
+  return data || []
 }
 
 /** Saved other names of a company's items: { [productKey]: [{ id, name }] }. */
@@ -49,7 +67,7 @@ export async function getSheetItemNames(companyId) {
 
 /**
  * Save the sheet. `rows`: only the rows that are new or changed —
- *   { code, stock?, level?, addNames? }   (a field left out is not touched)
+ *   { code, stock?, level?, addNames?, supplierId? }   (a field left out is not touched)
  * New codes are added to the product type's settings (so they exist for every
  * company of the type) and their stock rows are created. `stock` is the
  * quantity in `warehouseId` (default warehouse when omitted).
@@ -92,6 +110,8 @@ export async function saveItemSheet({ productType, companyId, warehouseId = null
       row.level = String(r.level).trim()
     }
     row.addNames = (Array.isArray(r.addNames) ? r.addNames : []).map(cleanItemName).filter(Boolean).slice(0, 10)
+    // Item's own supplier (a creditor id), so a new row needs no second save
+    if (typeof r.supplierId === 'string' && r.supplierId.trim() && r.supplierId.length <= 64) row.supplierId = r.supplierId.trim()
     clean.push(row)
   }
 
@@ -133,6 +153,7 @@ export async function saveItemSheet({ productType, companyId, warehouseId = null
   const stockUpdates = []
   const levelGroups = new Map() // level text → [inventoryId]
   const nameEntries = []
+  const supplierSets = [] // { inventoryId, creditorId, code }
   for (const r of clean) {
     const found = rowFor.get(r.norm)
     if (!found?.any) { warnings.push(`${r.code}: no stock row was created`); continue }
@@ -146,6 +167,7 @@ export async function saveItemSheet({ productType, companyId, warehouseId = null
       levelGroups.get(r.level).push(anyId)
     }
     for (const name of r.addNames) nameEntries.push({ inventoryId: anyId, name })
+    if (r.supplierId) supplierSets.push({ inventoryId: anyId, creditorId: r.supplierId, code: r.code })
   }
 
   // 3. Stock
@@ -172,6 +194,17 @@ export async function saveItemSheet({ productType, companyId, warehouseId = null
     else {
       const r = await bulkAddItemNames(nameEntries)
       if (r.error && r.error !== 'No valid names to add') warnings.push(`Other names: ${r.error}`)
+    }
+  }
+
+  // 5. Suppliers chosen on the sheet (same rules as Purchase orders → Suppliers)
+  if (supplierSets.length) {
+    if (!isFeatureEnabled(ctx.tenant, 'purchase_orders')) warnings.push('Suppliers were not saved — Purchase orders is off')
+    else {
+      for (let i = 0; i < supplierSets.length; i += 10) {
+        const results = await Promise.all(supplierSets.slice(i, i + 10).map(s => setItemSupplier(s.inventoryId, s.creditorId)))
+        results.forEach((x, j) => { if (x?.error) warnings.push(`${supplierSets[i + j].code}: supplier not saved (${x.error})`) })
+      }
     }
   }
 
