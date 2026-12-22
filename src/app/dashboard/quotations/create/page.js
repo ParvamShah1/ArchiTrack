@@ -5,21 +5,23 @@ import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { Suspense } from 'react'
 import CreateQuotationForm from './create-quotation-form'
 
 export default async function CreateQuotationPage() {
-  const [nextNumber, inventory, customers, letterheads, tenant, role] = await Promise.all([
+  const [nextNumber, inventory, customers, letterheads, tenant, perms] = await Promise.all([
     getNextQuotationNumber(),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
-    getUserRole(),
+    getPermissions(),
   ])
+  if (!perms['quotations.create']) redirect('/dashboard/quotations')
   const customersEnabled = isFeatureEnabled(tenant, 'customers')
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
@@ -57,7 +59,7 @@ export default async function CreateQuotationPage() {
           itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
           salespersonsEnabled={salespersonsOn}
           salespersons={salespersons}
-          canAddSalesperson={role === 'owner'}
+          canAddSalesperson={perms['salespersons.manage']}
         />
       </Suspense>
     </div>

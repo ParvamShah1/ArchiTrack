@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { featureOffError } from '@/lib/feature-guard'
 import { itemNameRow } from '@/lib/item-names'
 import { cleanItemName, realItemName, sameName, ITEM_NAME_MAX } from '@/lib/item-name-key'
@@ -20,8 +20,8 @@ async function context({ manage = false } = {}) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
   if (manage) {
-    const role = await getUserRole()
-    if (role !== 'owner' && role !== 'manager') return { error: 'Only the owner or a manager can change item names' }
+    const denied = await permissionError('inventory.item_names')
+    if (denied) return { error: denied }
   }
   return { supabase: await createClient(), tenantId }
 }

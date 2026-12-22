@@ -2,7 +2,7 @@ import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypeBySlug } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getWarehouses } from '@/app/actions/warehouses'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
@@ -21,15 +21,15 @@ export default async function ProductInventoryPage({ params, searchParams }) {
 
   if (!productType) notFound()
 
-  const [initialInventory, companies, config, userRole, tenant, warehouses] = await Promise.all([
+  const [initialInventory, companies, config, perms, tenant, warehouses] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
-    getUserRole(),
+    getPermissions(),
     getTenant(),
     getWarehouses(),
   ])
-  const isViewer = userRole === 'viewer'
+  const isViewer = !perms['inventory.edit']
 
   let inventory = initialInventory
 
@@ -142,6 +142,7 @@ export default async function ProductInventoryPage({ params, searchParams }) {
         productType={productType.name}
         slug={slug}
         isViewer={isViewer}
+        canTransfer={perms['inventory.transfer']}
         tenant={tenant}
         stockLevels={stockLevels}
         stockTotals={stockTotals}

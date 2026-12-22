@@ -5,23 +5,24 @@ import { getLetterheads } from '@/app/actions/letterheads'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import EditChallanForm from './edit-challan-form'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 
 export default async function EditChallanPage({ params }) {
   const { id } = await params
-  const [challan, inventory, customers, letterheads, tenant, role] = await Promise.all([
+  const [challan, inventory, customers, letterheads, tenant, perms] = await Promise.all([
     getChallan(id),
     getInventory(),
     getCustomers(),
     getLetterheads(),
     getTenant(),
-    getUserRole(),
+    getPermissions(),
   ])
+  if (!perms['challans.edit']) redirect(`/dashboard/challans/${id}`)
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
@@ -72,7 +73,7 @@ export default async function EditChallanPage({ params }) {
         itemNamesEnabled={isFeatureEnabled(tenant, 'item_aliases')}
         salespersonsEnabled={salespersonsOn}
         salespersons={salespersons}
-        canAddSalesperson={role === 'owner'}
+        canAddSalesperson={perms['salespersons.manage']}
         challan={challan}
         inventory={availableInventory}
         customers={customers}

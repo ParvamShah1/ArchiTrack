@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
 import { getPurchasesPage } from '@/app/actions/purchases'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import Pagination from '@/app/components/pagination'
 import DeletePurchaseButton from './delete-purchase-button'
@@ -13,14 +13,15 @@ export default async function PurchasesPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
 
-  const [purchasesPage, userRole, tenant] = await Promise.all([
+  const [purchasesPage, perms, tenant] = await Promise.all([
     getPurchasesPage({ page }),
-    getUserRole(),
+    getPermissions(),
     getTenant(),
   ])
-  const showOrders = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory') && (userRole === 'owner' || userRole === 'manager')
-  const canEdit = userRole !== 'viewer'
-  const canDelete = userRole === 'owner'
+  const showOrders = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory') && perms['purchases.orders']
+  const canCreate = perms['purchases.create']
+  const canEdit = perms['purchases.edit']
+  const canDelete = perms['purchases.delete']
 
   return (
     <div>
@@ -29,13 +30,15 @@ export default async function PurchasesPage({ searchParams }) {
           <h1 className="text-3xl font-bold tracking-tight text-brand">Purchases</h1>
           <p className="text-neutral-600 dark:text-neutral-400 mt-1">Record what you bought from creditors</p>
         </div>
-        <Link
-          href="/dashboard/purchases/create"
-          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-        >
-          <Plus size={18} />
-          Record Purchase
-        </Link>
+        {canCreate && (
+          <Link
+            href="/dashboard/purchases/create"
+            className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+          >
+            <Plus size={18} />
+            Record Purchase
+          </Link>
+        )}
       </div>
       {showOrders && <PurchasesTabs active="bills" />}
 

@@ -70,7 +70,7 @@ export default async function SettingsPage() {
       </>
     ),
     warehouses: isFeatureEnabled(tenant, 'inventory') ? <WarehousesEditor warehouses={warehouses} /> : null,
-    team: <TeamEditor members={team.data} loadError={team.error || null} />,
+    team: <TeamEditor members={team.data} loadError={team.error || null} tenant={{ disabled_features: tenant?.disabled_features || [], enabled_features: tenant?.enabled_features || [] }} />,
     documents: (
       <>
         <ReceiptHeaderToggles tenant={tenant} />

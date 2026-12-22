@@ -10,7 +10,7 @@ import { realItemName } from '@/lib/item-name-key'
 import { salespersonFieldsFromForm, resolveSalespersonIds } from '@/lib/salespersons'
 import { normalizeRateUnit, parseArea, parseWood, perPieceFactor } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 
 const PAGE_SIZE = 50
@@ -174,6 +174,8 @@ export async function getNextQuotationNumber() {
 export async function createQuotation(formData) {
   const featureOff = await featureOffError('quotations')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('quotations.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -313,8 +315,8 @@ export async function updateQuotation(quotationId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('quotations.edit')
+  if (denied) return { error: denied }
 
   // An existing walk-in quotation can stay one; a customer quotation can't become one
   if (formData.get('is_walkin') === 'true') {
@@ -458,8 +460,8 @@ export async function deleteQuotation(id) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete quotations' }
+  const denied = await permissionError('quotations.delete')
+  if (denied) return { error: denied }
 
   const { error } = await supabase
     .from('quotations')
@@ -480,6 +482,9 @@ export async function deleteQuotation(id) {
 export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
   const featureOff = await featureOffError('quotations') || await featureOffError('challans')
   if (featureOff) return { error: featureOff }
+  // Converting makes a challan
+  const denied = (await permissionError('quotations.view')) || (await permissionError('challans.create'))
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 

@@ -5,7 +5,7 @@ import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getUserRole } from './auth'
+import { can, permissionError } from '@/lib/permission-guard'
 import { getReturnsForCustomer } from './returns'
 import { isSalespersonsEnabled, resolveSalespersonIds } from '@/lib/salespersons'
 import { CUSTOMER_ADDRESS_MAX } from '@/lib/customer-address'
@@ -65,8 +65,8 @@ const CUSTOMERS_PAGE_SIZE = 50
 export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTOMERS_PAGE_SIZE } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const role = await getUserRole()
-  const isManager = role === 'owner'
+  // Balances are part of the ledger
+  const isManager = await can('customers.ledger')
 
   const safePage = Math.max(1, parseInt(page, 10) || 1)
   const from = (safePage - 1) * pageSize
@@ -128,6 +128,8 @@ export async function getCustomer(id) {
 export async function createCustomer(formData) {
   const featureOff = await featureOffError('customers')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('customers.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -227,8 +229,8 @@ export async function updateCustomer(id, formData) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('customers.edit')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -269,11 +271,8 @@ export async function deleteCustomer(id) {
   if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-
-  if (role !== 'owner') {
-    return { error: 'Unauthorized: Only owners can delete customers' }
-  }
+  const denied = await permissionError('customers.delete')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -294,11 +293,8 @@ export async function deleteCustomer(id) {
 
 // Get customer with payment details (manager only)
 export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
-  const role = await getUserRole()
-
-  if (role !== 'owner') {
-    return { error: 'Unauthorized: Owner access required' }
-  }
+  const denied = await permissionError('customers.ledger')
+  if (denied) return { error: denied }
 
   const supabase = await createClient()
   const tenantId = await getTenantId()

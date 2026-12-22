@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenant, getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { isFeatureEnabled } from '@/lib/features'
 import { isPendingItemsEnabled, loadOpenPending, recordPending } from '@/lib/pending-items'
 import { loadStockOptions } from '@/lib/stock-options'
@@ -17,10 +18,10 @@ async function context() {
   if (!isPendingItemsEnabled(tenant)) return { error: 'Pending items are not enabled for your business' }
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
-  return { supabase: await createClient(), tenantId, tenant, role: await getUserRole() }
+  return { supabase: await createClient(), tenantId, tenant, role: await getUserRole(), can: await getPermissions() }
 }
 
-const canOrder = (ctx) => (ctx.role === 'owner' || ctx.role === 'manager') && isFeatureEnabled(ctx.tenant, 'purchase_orders')
+const canOrder = (ctx) => ctx.can['purchases.orders'] && isFeatureEnabled(ctx.tenant, 'purchase_orders')
 
 function revalidate() {
   revalidatePath('/dashboard/challans', 'layout')
@@ -60,7 +61,7 @@ export async function getPendingItems({ customerId = null } = {}) {
 export async function createPendingItem({ customerId, inventoryId, quantity } = {}) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
-  if (ctx.role === 'viewer') return { error: 'Viewers cannot add pending items' }
+  if (!ctx.can['challans.pending']) return { error: "You don't have access to add pending items" }
   const qty = Number(quantity)
   if (!customerId) return { error: 'Pick a customer' }
   if (!inventoryId) return { error: 'Pick an item' }
@@ -79,7 +80,7 @@ export async function createPendingItem({ customerId, inventoryId, quantity } = 
 export async function cancelPendingItem(id) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
-  if (ctx.role === 'viewer') return { error: 'Viewers cannot change pending items' }
+  if (!ctx.can['challans.pending']) return { error: "You don't have access to change pending items" }
   const { error } = await ctx.supabase
     .from('pending_items')
     .update({ status: 'cancelled', closed_at: new Date().toISOString() })
@@ -99,7 +100,7 @@ export async function cancelPendingItem(id) {
 export async function addPendingToPO(productKey = null) {
   const ctx = await context()
   if (ctx.error) return { error: ctx.error }
-  if (!canOrder(ctx)) return { error: 'Only the owner or a manager can make purchase orders' }
+  if (!canOrder(ctx)) return { error: "You don't have access to make purchase orders" }
 
   const lines = await loadOpenPending(ctx.supabase, ctx.tenantId)
   const need = new Map()

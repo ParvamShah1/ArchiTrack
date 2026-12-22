@@ -1,16 +1,17 @@
 import { getSite, updateSite } from '@/app/actions/sites'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import SalespersonPicker from '@/components/salesperson-picker'
 
 export default async function EditSitePage({ params }) {
   const { id } = await params
-  const [site, tenant, role] = await Promise.all([getSite(id), getTenant(), getUserRole()])
+  const [site, tenant, perms] = await Promise.all([getSite(id), getTenant(), getPermissions()])
+  if (!perms['sites.edit']) redirect(`/dashboard/sites/${id}`)
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
@@ -123,7 +124,7 @@ export default async function EditSitePage({ params }) {
                 salespersons={salespersons}
                 defaultValue={site.salesperson_ids || []}
                 legacyText={site.salesperson_ids?.length ? '' : (site.salesperson || '')}
-                canAdd={role === 'owner'}
+                canAdd={perms['salespersons.manage']}
               />
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site.</p>
             </div>

@@ -4,23 +4,19 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
 // Warehouses: physical locations a tenant's stock is split across. Sizes,
 // thicknesses, grades and companies are shared; only quantities differ.
 
-async function requireManager(action) {
-  const role = await getUserRole()
-  if (role !== 'owner' && role !== 'manager') {
-    return { error: `Only owners and managers can ${action}` }
-  }
-  return null
+async function requireManager() {
+  const denied = await permissionError('inventory.warehouses')
+  return denied ? { error: denied } : null
 }
 
 async function blockViewer() {
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot move stock' }
-  return null
+  const denied = await permissionError('inventory.transfer')
+  return denied ? { error: denied } : null
 }
 
 // All warehouses for the current tenant, default first. Every tenant has at

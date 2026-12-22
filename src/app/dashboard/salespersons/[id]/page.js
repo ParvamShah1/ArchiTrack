@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { ArrowLeft, MapPin } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonDetail } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
 import PeriodBar from '../period-bar'
@@ -11,8 +11,7 @@ import { resolvePeriod, periodQuery, inr } from '../periods'
 // One salesperson: numbers for the period, all their sites, and their
 // challans in the period. Owner only.
 export default async function SalespersonDetailPage({ params, searchParams }) {
-  const role = await getUserRole()
-  if (role !== 'owner') redirect('/dashboard')
+  await requirePermissionPage('salespersons.view')
 
   const { id } = await params
   const period = resolvePeriod(await searchParams)

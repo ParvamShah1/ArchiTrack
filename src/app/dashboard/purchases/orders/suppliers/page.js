@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getSupplierSetup } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
@@ -10,9 +10,9 @@ import SuppliersEditor from './suppliers-editor'
 // Purchases → Purchase orders → Suppliers: who supplies each product type,
 // with an optional different supplier for single companies.
 export default async function SuppliersPage() {
-  const [tenant, role] = await Promise.all([getTenant(), getUserRole()])
+  const [tenant, allowed] = await Promise.all([getTenant(), can('purchases.orders')])
   if (!isFeatureEnabled(tenant, 'purchase_orders') || !isFeatureEnabled(tenant, 'inventory')) redirect('/dashboard/purchases')
-  if (role !== 'owner' && role !== 'manager') redirect('/dashboard/purchases')
+  if (!allowed) redirect('/dashboard/purchases')
 
   const setup = await getSupplierSetup()
 

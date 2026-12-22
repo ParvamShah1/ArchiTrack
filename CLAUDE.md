@@ -48,6 +48,13 @@ All data mutations and queries go through Server Actions (`'use server'`). Each 
 - `owner` has same permissions as `manager` but cannot be removed
 - Dashboard sales reports are manager/owner-only
 
+### Per-staff access (permissions)
+The owner can change what each non-owner member may see and do (Settings → Team → Access). `src/lib/permissions.js` lists every permission (`module.action`, e.g. `challans.delete`) with its **default per role, which is exactly what that role could do before** — a member with nothing custom behaves as their role always did. Only the boxes that differ from the role default are stored, in `tenant_members.permissions` (JSON, NULL = role defaults; written server-side only — a DB trigger stops logged-in users changing `role`/`permissions` directly).
+- Server: `permissionError('challans.edit')` in actions, `requirePermissionPage(...)` / `can(...)` / `getPermissions()` in pages and layouts (`src/lib/permission-guard.js`). **Check a permission, not a role**, for anything in that list; hiding a button is never the only protection.
+- Client: `const can = useCan()` (`src/components/permissions-context.js`, set by the dashboard layout).
+- Owner always has everything. A module's `view` off switches off the rest of that module. Settings, team and challan headers stay owner-only (role check).
+- New feature → add its permissions to `PERMISSION_MODULES` with role defaults; the Access screen picks them up.
+
 ### Route Structure
 All app routes are under `src/app/`:
 - `/login` — auth page (generic branding)

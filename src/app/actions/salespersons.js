@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { revalidatePath } from 'next/cache'
 import { featureOffError } from '@/lib/feature-guard'
 import { attachSalespersonNames } from '@/lib/salespersons'
@@ -12,13 +13,17 @@ import { attachSalespersonNames } from '@/lib/salespersons'
 // the list, matching and statistics are owner-only; picking a salesperson on
 // a form is open to everyone who can create records.
 
-async function context({ ownerOnly = false } = {}) {
+async function context({ ownerOnly = false, permission = null } = {}) {
   const featureOff = await featureOffError('salespersons')
   if (featureOff) return { error: featureOff }
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
   if (ownerOnly && (await getUserRole()) !== 'owner') {
     return { error: 'Only the business owner can do this' }
+  }
+  if (permission) {
+    const denied = await permissionError(permission)
+    if (denied) return { error: denied }
   }
   return { supabase: await createClient(), tenantId }
 }
@@ -44,7 +49,7 @@ export async function getSalespersons() {
 }
 
 export async function createSalesperson(name) {
-  const ctx = await context({ ownerOnly: true })
+  const ctx = await context({ permission: 'salespersons.manage' })
   if (ctx.error) return { error: ctx.error }
   const clean = (name || '').trim().replace(/\s+/g, ' ')
   if (!clean) return { error: 'Name is required' }
@@ -128,7 +133,7 @@ export async function applySalespersonMatch(spelling, salespersonIds, ignored = 
 // ---------------------------------------------------------------------------
 
 export async function getSalespersonStats({ from, to }) {
-  const ctx = await context({ ownerOnly: true })
+  const ctx = await context({ permission: 'salespersons.view' })
   if (ctx.error) return { error: ctx.error }
 
   const monthsFrom = new Date(to)
@@ -164,7 +169,7 @@ export async function getSalespersonStats({ from, to }) {
 
 /** One salesperson: their sites (any time) and their challans in the period. */
 export async function getSalespersonDetail(id, { from, to }) {
-  const ctx = await context({ ownerOnly: true })
+  const ctx = await context({ permission: 'salespersons.view' })
   if (ctx.error) return { error: ctx.error }
 
   const [person, sites, challans, stats, pending] = await Promise.all([

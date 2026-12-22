@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { featureOffError } from '@/lib/feature-guard'
 import { productKey } from '@/lib/item-name-key'
 import { parseStockLevel, byUrgency, STOCK_LEVEL_MAX } from '@/lib/stock-levels'
@@ -19,8 +19,8 @@ async function context({ manage = true } = {}) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
   if (manage) {
-    const role = await getUserRole()
-    if (role !== 'owner' && role !== 'manager') return { error: 'Only the owner or a manager can see stock alerts' }
+    const denied = await permissionError('inventory.stock_alerts')
+    if (denied) return { error: denied }
   }
   return { supabase: await createClient(), tenantId }
 }

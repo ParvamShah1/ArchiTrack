@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { getUserRole } from './auth'
+import { can } from '@/lib/permission-guard'
 import { productKey, realItemName } from '@/lib/item-name-key'
 
 // All product types, in the business's own order. Read from product_types:
@@ -254,7 +255,10 @@ export async function getSalesByItem({ productType = null, companyId = null, gra
   const tenantId = await getTenantId()
   if (!tenantId) return { ...empty, error: 'No tenant selected' }
   const role = await getUserRole()
-  if (role !== 'owner' && role !== 'manager') return { ...empty, error: 'Only the owner or a manager can see sales reports' }
+  // Owner and manager as before, plus anyone the owner gave the dashboard to
+  if (role !== 'owner' && role !== 'manager' && !(await can('dashboard.view'))) {
+    return { ...empty, error: 'Only the owner or a manager can see sales reports' }
+  }
   const supabase = await createClient()
 
   const { lines, error } = await readSalesLines(supabase, tenantId, { productType, companyId, grade, inventoryId, startDate, endDate })

@@ -1,5 +1,5 @@
 import { getCreditorWithPaymentDetails, getCreditorPayments } from '@/app/actions/creditor-payments'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -17,15 +17,14 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
   const startDate = resolvedSearchParams?.startDate
   const endDate = resolvedSearchParams?.endDate
 
-  const [userRole, result, paymentsResult] = await Promise.all([
-    getUserRole(),
+  // The ledger is owner-only unless the owner gave this member access
+  const perms = await getPermissions()
+  if (!perms['creditors.ledger']) redirect('/dashboard/creditors')
+
+  const [result, paymentsResult] = await Promise.all([
     getCreditorWithPaymentDetails(id, { filter, year, startDate, endDate }),
     getCreditorPayments(id, { filter, year, startDate, endDate }),
   ])
-
-  if (userRole !== 'owner') {
-    redirect('/dashboard/creditors')
-  }
 
   if (result.error) {
     return (
@@ -61,11 +60,13 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
             )}
           </div>
 
+          {perms['creditors.payments'] && (
           <RecordCreditorPaymentButton
             creditorId={id}
             creditorName={creditor.name}
             totalPending={total_pending}
           />
+          )}
         </div>
       </div>
 
@@ -151,7 +152,7 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
-        <CreditorPaymentHistory payments={payments} creditorId={id} />
+        <CreditorPaymentHistory payments={payments} creditorId={id} canDelete={perms['creditors.payments_delete']} />
       </div>
     </div>
   )

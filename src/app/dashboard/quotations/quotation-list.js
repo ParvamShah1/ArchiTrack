@@ -7,9 +7,7 @@ import { deleteQuotation } from '@/app/actions/quotations'
 import Pagination from '@/app/components/pagination'
 import SearchInput from '@/app/components/search-input'
 
-export default function QuotationList({ quotations, userRole, currentPage, totalCount, pageSize, hasSearch }) {
-  const canEdit = userRole !== 'viewer'
-  const canDelete = userRole === 'owner'
+export default function QuotationList({ quotations, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
   const router = useRouter()
 
   async function handleDelete(id, quotationNumber) {

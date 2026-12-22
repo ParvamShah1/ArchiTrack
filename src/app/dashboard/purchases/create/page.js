@@ -5,10 +5,12 @@ import { getPOReceivePrefill } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import CreatePurchaseForm from './create-purchase-form'
+import { requirePermissionPage } from '@/lib/permission-guard'
 
 // ?po=<id>: "Receive goods" from a purchase order — the bill starts with the
 // supplier and every pending line (quantity pending, last rate paid).
 export default async function CreatePurchasePage({ searchParams }) {
+  await requirePermissionPage('purchases.create', '/dashboard/purchases')
   const [creditors, tenant, params] = await Promise.all([getCreditors(), getTenant(), searchParams])
   const stockEnabled = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory')
   const prefill = stockEnabled && params?.po ? await getPOReceivePrefill(params.po) : null

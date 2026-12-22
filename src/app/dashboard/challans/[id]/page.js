@@ -1,6 +1,6 @@
 import { getChallan } from '@/app/actions/challans'
 import { getReturnsForChallan } from '@/app/actions/returns'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { ArrowLeft, Printer, Edit, StickyNote, Undo2 } from 'lucide-react'
@@ -15,13 +15,13 @@ export default async function ChallanViewPage({ params, searchParams }) {
   const fromUrl = resolvedSearchParams?.from || '/dashboard/challans'
   const backLabel = fromUrl.includes('/payments') ? 'Back to Payments' : 'Back to Challans'
 
-  const [challan, tenant, returns, role] = await Promise.all([
+  const [challan, tenant, returns, perms] = await Promise.all([
     getChallan(id),
     getTenant(),
     getReturnsForChallan(id),
-    getUserRole(),
+    getPermissions(),
   ])
-  const canRecordReturn = role && role !== 'viewer'
+  const canRecordReturn = perms['challans.returns']
   const returnedTotal = returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
 
   if (!challan) {
@@ -59,6 +59,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
                 Record Return
               </Link>
             )}
+            {perms['challans.edit'] && (
             <Link
               href={`/dashboard/challans/${id}/edit`}
               className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
@@ -66,6 +67,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
               <Edit size={18} />
               Edit Challan
             </Link>
+            )}
           </div>
         </div>
       </div>
@@ -88,7 +90,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
               ₹{returnedTotal.toLocaleString('en-IN')} credited
             </p>
           </div>
-          <ReturnsList returns={returns} canDelete={role === 'owner'} />
+          <ReturnsList returns={returns} canDelete={perms['challans.returns_delete']} />
         </div>
       )}
 

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { getUserRole } from '@/app/actions/auth'
+import { can } from '@/lib/permission-guard'
 import { getPurchaseOrder, getPOCreditors } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
@@ -9,9 +9,9 @@ import { resolveLetterhead } from '@/lib/utils'
 import PODetail from './po-detail'
 
 export default async function PurchaseOrderPage({ params }) {
-  const [{ id }, tenant, role] = await Promise.all([params, getTenant(), getUserRole()])
+  const [{ id }, tenant, allowed] = await Promise.all([params, getTenant(), can('purchases.orders')])
   if (!isFeatureEnabled(tenant, 'purchase_orders') || !isFeatureEnabled(tenant, 'inventory')) redirect('/dashboard/purchases')
-  if (role !== 'owner' && role !== 'manager') redirect('/dashboard/purchases')
+  if (!allowed) redirect('/dashboard/purchases')
 
   const [data, creditors] = await Promise.all([getPurchaseOrder(id), getPOCreditors()])
   if (data.error === 'Purchase order not found') notFound()

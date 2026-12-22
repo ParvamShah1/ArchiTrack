@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation'
 import { getDashboardStats } from '@/app/actions/dashboard'
 import { getUserRole } from '@/app/actions/auth'
 import { getTenant } from '@/lib/tenant'
-import { isFeatureEnabled, staffLandingPath } from '@/lib/features'
+import { isFeatureEnabled } from '@/lib/features'
+import { getPermissions } from '@/lib/permission-guard'
+import { landingPath } from '@/lib/permissions'
 import DashboardReports, { DashboardReportsSkeleton } from './dashboard-reports'
 import CodeToCodeInsights, { CodeToCodeInsightsSkeleton } from './code-to-code-insights'
 import StockAlertCards, { StockAlertCardsSkeleton } from './stock-alert-cards'
@@ -17,23 +19,28 @@ const inr = (n) => {
 }
 
 export default async function DashboardPage() {
-  // The dashboard surface (sales tiles, charts, KPIs) is owner-only.
-  // Staff/viewer get bounced to the challans list as a useful landing page
-  // (or the first section that's on, if the super admin switched challans off).
-  const [role, tenant] = await Promise.all([getUserRole(), getTenant()])
+  // The dashboard surface (sales tiles, charts, KPIs) is owner-only unless the
+  // owner gave a member access to it. Everyone else gets bounced to the
+  // challans list as a useful landing page (or the first section that's on
+  // and that they may see).
+  const [role, tenant, permissions] = await Promise.all([getUserRole(), getTenant(), getPermissions()])
   const challansOn = isFeatureEnabled(tenant, 'challans')
-  const codeToCodeOn = isFeatureEnabled(tenant, 'code_to_code')
+  const codeToCodeOn = isFeatureEnabled(tenant, 'code_to_code') && permissions['code_to_code.view']
   const customersOn = isFeatureEnabled(tenant, 'customers')
   const inventoryOn = isFeatureEnabled(tenant, 'inventory')
-  const stockAlertsOn = inventoryOn && isFeatureEnabled(tenant, 'stock_alerts')
-  const purchaseOrdersOn = inventoryOn && isFeatureEnabled(tenant, 'purchase_orders')
-  if (role && role !== 'owner') {
-    const landing = staffLandingPath(tenant)
+  const stockAlertsOn = inventoryOn && isFeatureEnabled(tenant, 'stock_alerts') && permissions['inventory.stock_alerts']
+  const purchaseOrdersOn = inventoryOn && isFeatureEnabled(tenant, 'purchase_orders') && permissions['purchases.orders']
+  if (role && !permissions['dashboard.view']) {
+    const landing = landingPath(permissions, (key) => isFeatureEnabled(tenant, key))
     if (landing) redirect(landing)
     return (
       <div>
         <h1 className="text-3xl font-bold text-neutral-900 dark:text-white">Dashboard</h1>
-        <p className="text-neutral-500 mt-2">No sections are enabled for this business yet.</p>
+        <p className="text-neutral-500 mt-2">
+          {role === 'owner'
+            ? 'No sections are enabled for this business yet.'
+            : 'You don\u2019t have access to any section yet. Ask the business owner to give you access in Settings \u2192 Team.'}
+        </p>
       </div>
     )
   }

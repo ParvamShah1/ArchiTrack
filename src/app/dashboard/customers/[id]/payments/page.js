@@ -1,7 +1,7 @@
 import { getCustomerWithPaymentDetails } from '@/app/actions/customers'
 import { getPaymentsByCustomer } from '@/app/actions/payments'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import CustomerChallans from './customer-challans'
 import { formatDate } from '@/lib/utils'
@@ -28,9 +28,11 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const endDate = resolvedSearchParams?.endDate
   const siteId = resolvedSearchParams?.site
 
-  // Fetch role, customer details + payments concurrently — role check still gates rendering below
-  const [userRole, result, paymentsResult, sites, tenant] = await Promise.all([
-    getUserRole(),
+  // The ledger is owner-only unless the owner gave this member access
+  const perms = await getPermissions()
+  if (!perms['customers.ledger']) redirect('/dashboard/customers')
+
+  const [result, paymentsResult, sites, tenant] = await Promise.all([
     getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
     getPaymentsByCustomer(id, { filter, year, startDate, endDate, siteId }),
     getSitesByCustomer(id),
@@ -40,10 +42,6 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
   // Pending items: what this customer ordered that wasn't in stock
   const pendingCount = isPendingItemsEnabled(tenant) ? await getPendingCount(id) : 0
-
-  if (userRole !== 'owner') {
-    redirect('/dashboard/customers')
-  }
 
   if (result.error) {
     return (
@@ -96,6 +94,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               periodStart={period_start ?? null}
               periodEnd={period_end ?? null}
             />
+            {perms['customers.payments'] && (
             <RecordPaymentButton
               customerId={id}
               customerName={customer.name}
@@ -103,6 +102,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               challans={challans}
               sites={sites}
             />
+            )}
           </div>
         </div>
       </div>
@@ -207,14 +207,14 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
           <h2 className="text-xl font-bold text-brand mb-1">Goods Returned</h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">Credited against this customer&apos;s balance.</p>
-          <ReturnsList returns={returns} showChallan canDelete={userRole === 'owner'} fromPath={`/dashboard/customers/${id}/payments`} />
+          <ReturnsList returns={returns} showChallan canDelete={perms['challans.returns_delete']} fromPath={`/dashboard/customers/${id}/payments`} />
         </div>
       )}
 
       {/* Payment History Section */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
-        <PaymentHistory payments={payments} customerId={id} />
+        <PaymentHistory payments={payments} customerId={id} canDelete={perms['customers.payments_delete']} />
       </div>
     </div>
   )

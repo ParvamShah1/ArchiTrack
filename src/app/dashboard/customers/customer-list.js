@@ -5,7 +5,7 @@ import DeleteCustomerButton from './delete-button'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function CustomerList({ customers, isManager, isViewer, currentPage, totalCount, pageSize, hasSearch }) {
+export default function CustomerList({ customers, isManager, isViewer, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
   return (
     <div className="space-y-4">
       <SearchInput placeholder="Search by name, phone, email, area, city or station..." />
@@ -76,7 +76,7 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                         Edit
                       </Link>
                     )}
-                    {isManager && (
+                    {canDelete && (
                       <DeleteCustomerButton id={customer.id} name={customer.name} />
                     )}
                   </div>
@@ -168,7 +168,7 @@ export default function CustomerList({ customers, isManager, isViewer, currentPa
                             Edit
                           </Link>
                         )}
-                        {isManager && (
+                        {canDelete && (
                           <DeleteCustomerButton id={customer.id} name={customer.name} />
                         )}
                       </div>

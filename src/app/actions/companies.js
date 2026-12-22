@@ -5,7 +5,7 @@ import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
 // "Show company name on items" checkbox: only read when the form has it, so
 // forms without the switch never change it.
@@ -14,10 +14,9 @@ function showNameFrom(formData) {
   return formData.get('show_name_on_items') === 'on'
 }
 
-async function blockViewer() {
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot modify companies' }
-  return null
+async function blockViewer(key = 'inventory.edit') {
+  const denied = await permissionError(key)
+  return denied ? { error: denied } : null
 }
 
 // Get all companies, optionally filtered by product type
@@ -132,7 +131,7 @@ export async function updateCompany(id, formData) {
 export async function deleteCompany(id) {
   const featureOff = await featureOffError('inventory')
   if (featureOff) return { error: featureOff }
-  const blocked = await blockViewer()
+  const blocked = await blockViewer('inventory.delete')
   if (blocked) return blocked
 
   const supabase = await createClient()

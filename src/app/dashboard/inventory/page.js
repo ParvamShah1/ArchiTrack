@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Package, Tags, Gauge, AlertTriangle, ChevronRight, ClipboardList, TableProperties } from 'lucide-react'
 import { getInventory } from '@/app/actions/inventory'
 import { getProductTypes } from '@/app/actions/product-types'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { autoFillPurchaseOrders } from '@/app/actions/purchase-orders'
 import { getItemNameData } from '@/app/actions/item-names'
@@ -13,19 +13,18 @@ import InitializeInventoryButton from './initialize-inventory-button'
 import InventorySearch from './inventory-search'
 
 export default async function InventoryPage() {
-  const [inventory, productTypes, userRole, tenant] = await Promise.all([
+  const [inventory, productTypes, perms, tenant] = await Promise.all([
     getInventory(),
     getProductTypes(),
-    getUserRole(),
+    getPermissions(),
     getTenant(),
   ])
-  const isViewer = userRole === 'viewer'
-  // Item names (wholesale feature): owner/manager manage them here
-  const canManage = userRole === 'owner' || userRole === 'manager'
-  const showItemNames = isFeatureEnabled(tenant, 'item_aliases') && canManage
-  // Stock alerts (wholesale feature): owner/manager set levels and see the counts here
-  const showStockAlerts = isFeatureEnabled(tenant, 'stock_alerts') && canManage
-  const showPurchaseOrders = isFeatureEnabled(tenant, 'purchase_orders') && canManage
+  const isViewer = !perms['inventory.edit']
+  // Item names (wholesale feature): owner/manager manage them here by default
+  const showItemNames = isFeatureEnabled(tenant, 'item_aliases') && perms['inventory.item_names']
+  // Stock alerts (wholesale feature): owner/manager set levels and see the counts here by default
+  const showStockAlerts = isFeatureEnabled(tenant, 'stock_alerts') && perms['inventory.stock_alerts']
+  const showPurchaseOrders = isFeatureEnabled(tenant, 'purchase_orders') && perms['purchases.orders']
   if (showPurchaseOrders) await autoFillPurchaseOrders()
   const alerts = showStockAlerts ? await getStockAlerts() : null
   const outCount = alerts?.out.length || 0
@@ -75,7 +74,7 @@ export default async function InventoryPage() {
 
           <div className="flex flex-wrap gap-2">
             {/* Set up items: only useful with a wholesale feature on */}
-            {canManage && hasWholesaleFeature(tenant) && productTypes.length > 0 && (
+            {perms['inventory.setup'] && hasWholesaleFeature(tenant) && productTypes.length > 0 && (
               <Link
                 href="/dashboard/inventory/setup"
                 className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium hover:bg-brand-dark transition-colors"

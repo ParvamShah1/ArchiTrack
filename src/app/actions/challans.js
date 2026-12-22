@@ -6,7 +6,7 @@ import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { isPendingItemsEnabled, checkPendingLinks, recordPending } from '@/lib/pending-items'
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
@@ -155,6 +155,8 @@ export async function getNextChallanNumber() {
 export async function createChallan(formData) {
   const featureOff = await featureOffError('challans')
   if (featureOff) return { error: featureOff }
+  const denied = await permissionError('challans.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -451,8 +453,8 @@ export async function updateChallan(challanId, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('challans.edit')
+  if (denied) return { error: denied }
 
   try {
     // Parse new items from form data
@@ -770,13 +772,8 @@ export async function deleteChallan(id, { restoreStock = false } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  // Check if user is manager
-  const { getUserRole } = await import('./auth')
-  const role = await getUserRole()
-
-  if (role !== 'owner') {
-    return { error: 'Unauthorized: Only owners can delete challans' }
-  }
+  const denied = await permissionError('challans.delete')
+  if (denied) return { error: denied }
 
   // Pull the linked_payment_id + customer_id before deleting so we can clean up
   // the customer ledger entry that was created with this challan.
@@ -868,8 +865,8 @@ export async function setSignedCopyReceived(id, received) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot update challans' }
+  const denied = await permissionError('challans.edit')
+  if (denied) return { error: denied }
 
   const { data: tenant } = await supabase
     .from('tenants')
