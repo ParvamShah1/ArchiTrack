@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId, clearTenantCookie } from '@/lib/tenant'
+import { getMemberships } from '@/lib/request-context'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
@@ -14,16 +15,8 @@ export async function logout() {
   redirect('/login')
 }
 
-// Cached per-request — deduplicates multiple getUser() calls in the same render.
-// Verifies the JWT locally via getClaims() (asymmetric ES256 keys) instead of a
-// network round-trip to the Auth server. Middleware runs on every protected route
-// and refreshes the token, so claims read here are already fresh.
-export const getUser = cache(async () => {
-  const supabase = await createClient()
-  const { data } = await supabase.auth.getClaims()
-  const claims = data?.claims
-  return claims?.sub ? { id: claims.sub, email: claims.email } : null
-})
+// The signed-in user, from the verified login token (lib/request-context.js).
+export const getUser = cache(async () => (await getMemberships()).user)
 
 // True when the current user is a 'viewer' — viewers can create new records
 // (except inventory) but cannot edit or delete anything that already exists.
@@ -55,29 +48,30 @@ export const getUserTenants = cache(async () => {
   return data || []
 })
 
-// Combined fetch for dashboard layout — one Supabase client, fewer roundtrips
+// The parts of a business record the layout needs. It passes userTenants to the
+// browser, so the full record (settings, GSTIN, …) stays out of it.
+const LAYOUT_FIELDS = [
+  'id', 'name', 'slug', 'business_name', 'logo_url', 'brand_color',
+  'brand_text_color', 'is_active', 'disabled_features', 'enabled_features',
+]
+const layoutTenant = (t) => t && Object.fromEntries(LAYOUT_FIELDS.map(k => [k, t[k]]))
+
+// User, role, access and businesses for the dashboard layout and the guards.
+// One database read per page load or button press (lib/request-context.js).
 export const getDashboardContext = cache(async () => {
-  const supabase = await createClient()
-  const user = await getUser()
+  const { user, memberships } = await getMemberships()
   if (!user) return null
 
   const tenantId = await getTenantId()
-
-  // Single query: get this user's membership with tenant info
-  const { data: memberships } = await supabase
-    .from('tenant_members')
-    .select('tenant_id, role, permissions, tenants(id, name, slug, business_name, logo_url, brand_color, brand_text_color, is_active, disabled_features, enabled_features)')
-    .eq('user_id', user.id)
-
-  const allTenants = memberships || []
-  const currentMembership = allTenants.find(m => m.tenant_id === tenantId)
+  const userTenants = memberships.map(m => ({ ...m, tenants: layoutTenant(m.tenants) }))
+  const current = userTenants.find(m => m.tenant_id === tenantId)
 
   return {
     user,
-    role: currentMembership?.role || null,
+    role: current?.role || null,
     // Custom access set by the owner (lib/permissions.js); null = role defaults
-    permissions: currentMembership?.permissions || null,
-    tenant: currentMembership?.tenants || null,
-    userTenants: allTenants,
+    permissions: current?.permissions || null,
+    tenant: current?.tenants || null,
+    userTenants,
   }
 })

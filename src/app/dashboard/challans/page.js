@@ -41,6 +41,7 @@ export default async function ChallansPage({ searchParams }) {
           <div className="flex flex-wrap gap-2 sm:gap-3">
             {pendingOn && (
               <Link
+                prefetch={false}
                 href="/dashboard/challans/pending"
                 className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
               >
@@ -50,6 +51,7 @@ export default async function ChallansPage({ searchParams }) {
             )}
             {walkinOn && perms['challans.create'] && (
             <Link
+              prefetch={false}
               href="/dashboard/challans/create?walkin=true"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
             >
@@ -59,6 +61,7 @@ export default async function ChallansPage({ searchParams }) {
             )}
             {perms['challans.create'] && (
             <Link
+              prefetch={false}
               href="/dashboard/challans/create"
               className="flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors whitespace-nowrap"
             >
@@ -79,6 +82,7 @@ export default async function ChallansPage({ searchParams }) {
           </p>
           {perms['challans.create'] && (
           <Link
+            prefetch={false}
             href="/dashboard/challans/create"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
           >

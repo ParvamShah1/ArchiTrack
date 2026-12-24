@@ -81,6 +81,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, perm
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               title={!showLabels ? link.label : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                 active

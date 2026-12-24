@@ -403,7 +403,7 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     // same way getPaymentsByCustomer scopes in-period ones.
     openingPaymentQuery = supabase
       .from('payments')
-      .select(filters.siteId ? 'amount, site_id, challan_ids, challan:challans(site_id)' : 'amount')
+      .select(filters.siteId ? 'amount, site_id, challan_ids, challan:challans!payments_challan_id_fkey(site_id)' : 'amount')
       .eq('customer_id', customerId)
       .eq('tenant_id', tenantId)
       .lt('payment_date', rangeStart)

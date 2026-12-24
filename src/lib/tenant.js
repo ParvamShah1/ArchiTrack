@@ -1,28 +1,18 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { createClient } from '@/lib/supabase/server'
 import { cache } from 'react'
-
-const TENANT_COOKIE = 'x-tenant-id'
+import { getCurrentMembership, TENANT_COOKIE } from '@/lib/request-context'
 
 export const getTenantId = cache(async () => {
   const cookieStore = await cookies()
   return cookieStore.get(TENANT_COOKIE)?.value || null
 })
 
+// Comes with the membership read (lib/request-context.js), so it costs no
+// database request of its own.
 export const getTenant = cache(async function getTenant() {
-  const tenantId = await getTenantId()
-  if (!tenantId) return null
-
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from('tenants')
-    .select('*')
-    .eq('id', tenantId)
-    .single()
-
-  return data
+  return (await getCurrentMembership())?.tenants || null
 })
 
 export async function setTenantCookie(tenantId) {

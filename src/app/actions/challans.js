@@ -83,7 +83,9 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE,
 }
 
 // Get single challan
-export async function getChallan(id) {
+// `withReturns` also loads the goods returns recorded against it (challan.returns,
+// newest first) in the same request.
+export async function getChallan(id, { withReturns = false } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
   if (!tenantId) return null
@@ -94,7 +96,7 @@ export async function getChallan(id) {
       *,
       challan_items(*),
       letterhead:tenant_letterheads(*),
-      customer_info:customers(gstin)
+      customer_info:customers(gstin)${withReturns ? ', returns:challan_returns(*, challan_return_items(*))' : ''}
     `)
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -103,6 +105,12 @@ export async function getChallan(id) {
   if (error) {
     console.error('Error fetching challan:', error)
     return null
+  }
+
+  if (withReturns) {
+    const newestFirst = (a, b) =>
+      (b.return_date || '').localeCompare(a.return_date || '') || (b.created_at || '').localeCompare(a.created_at || '')
+    data.returns = (data.returns || []).sort(newestFirst)
   }
 
   // Linked salespersons print with their current names from the list

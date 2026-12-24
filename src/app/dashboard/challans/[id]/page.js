@@ -1,5 +1,4 @@
 import { getChallan } from '@/app/actions/challans'
-import { getReturnsForChallan } from '@/app/actions/returns'
 import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
@@ -15,12 +14,12 @@ export default async function ChallanViewPage({ params, searchParams }) {
   const fromUrl = resolvedSearchParams?.from || '/dashboard/challans'
   const backLabel = fromUrl.includes('/payments') ? 'Back to Payments' : 'Back to Challans'
 
-  const [challan, tenant, returns, perms] = await Promise.all([
-    getChallan(id),
+  const [challan, tenant, perms] = await Promise.all([
+    getChallan(id, { withReturns: true }),
     getTenant(),
-    getReturnsForChallan(id),
     getPermissions(),
   ])
+  const returns = challan?.returns || []
   const canRecordReturn = perms['challans.returns']
   const returnedTotal = returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
 

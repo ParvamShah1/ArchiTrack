@@ -107,6 +107,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                 ) : <span />}
                 <div className="flex items-center gap-1">
                   <Link
+                    prefetch={false}
                     href={`/dashboard/challans/${challan.id}`}
                     className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
                     title="View/Print"
@@ -115,6 +116,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                   </Link>
                   {canEdit && (
                     <Link
+                      prefetch={false}
                       href={`/dashboard/challans/${challan.id}/edit`}
                       className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
                       title="Edit"
@@ -211,6 +213,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
                     <Link
+                      prefetch={false}
                       href={`/dashboard/challans/${challan.id}`}
                       className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
                       title="View/Print"
@@ -219,6 +222,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                     </Link>
                     {canEdit && (
                       <Link
+                        prefetch={false}
                         href={`/dashboard/challans/${challan.id}/edit`}
                         className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
                         title="Edit"

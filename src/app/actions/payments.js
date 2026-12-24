@@ -74,6 +74,8 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
   if (!tenantId) return { error: 'No tenant selected', data: [] }
 
   // Embedded challan/site give the reference labels for the history view.
+  // The challan link is named: challans.linked_payment_id is a second link
+  // between the two tables, and an unnamed embed is rejected as ambiguous.
   // Falls back to a plain select until the add_payment_reference.sql
   // migration (which creates the FKs the embeds rely on) is applied.
   function buildQuery(selectClause) {
@@ -134,7 +136,7 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
     return query
   }
 
-  let { data, error } = await buildQuery('*, challan:challans(challan_number, site_id), site:sites(address, flat_number)')
+  let { data, error } = await buildQuery('*, challan:challans!payments_challan_id_fkey(challan_number, site_id), site:sites(address, flat_number)')
 
   if (error) {
     ;({ data, error } = await buildQuery('*'))
