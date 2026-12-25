@@ -37,7 +37,14 @@ export function AddFromStock({ options, disabled, onPick }) {
 }
 
 /** Small note under a bill line that's linked to stock / a PO. */
-export function StockLineNote({ item }) {
+export function StockLineNote({ item, skipped = false }) {
+  if (skipped) {
+    return (
+      <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        Not received · left out of this purchase{item.po_item_id ? ', stays pending on the PO' : ''}
+      </p>
+    )
+  }
   if (!item.inventory_id) return null
   return (
     <p className="mt-1 text-xs text-green-700 dark:text-green-400">

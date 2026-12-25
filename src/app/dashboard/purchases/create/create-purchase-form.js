@@ -111,6 +111,9 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
   const sgstAmount = (taxBase * sgstPercentage) / 100
   const total = subtotal + transportCharges + cgstAmount + sgstAmount
 
+  // Quantity typed as 0: not received, so it's left out when the bill is saved.
+  const isSkipped = (item) => item.quantity !== '' && Number(item.quantity) === 0
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (!selectedCreditorId) {
@@ -121,13 +124,20 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
       alert('Add at least one product')
       return
     }
-    for (const it of items) {
+    // A line left at 0 wasn't received this time: it stays out of this
+    // purchase (and stays pending on the PO), so part of an order can come in.
+    if (items.some(it => parseFloat(it.quantity) < 0)) {
+      alert("Quantity can't be less than 0")
+      return
+    }
+    const received = items.filter(it => parseFloat(it.quantity) > 0)
+    if (received.length === 0) {
+      alert('Enter a quantity for at least one item')
+      return
+    }
+    for (const it of received) {
       if (!String(it.description || '').trim()) {
         alert('Each item needs a description')
-        return
-      }
-      if (!(parseFloat(it.quantity) > 0)) {
-        alert('Quantity must be greater than 0')
         return
       }
     }
@@ -142,7 +152,7 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
     formData.append('transport_charges', transportCharges)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
     formData.append('notes', notes)
-    formData.append('items', JSON.stringify(items.map(it => ({
+    formData.append('items', JSON.stringify(received.map(it => ({
       creditor_product_id: it.creditor_product_id,
       inventory_id: it.inventory_id || null,
       po_item_id: it.po_item_id || null,
@@ -284,14 +294,14 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
                       className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                       required
                     />
-                    <StockLineNote item={item} />
+                    <StockLineNote item={item} skipped={isSkipped(item)} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
                         type="number"
-                        min={item.inventory_id ? 1 : 0.001}
+                        min="0"
                         step={item.inventory_id ? 1 : 0.001}
                         value={item.quantity}
                         onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
@@ -355,12 +365,12 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                           required
                         />
-                        <StockLineNote item={item} />
+                        <StockLineNote item={item} skipped={isSkipped(item)} />
                       </td>
                       <td className="px-4 py-3">
                         <input
                           type="number"
-                          min={item.inventory_id ? 1 : 0.001}
+                          min="0"
                           step={item.inventory_id ? 1 : 0.001}
                           value={item.quantity}
                           onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}

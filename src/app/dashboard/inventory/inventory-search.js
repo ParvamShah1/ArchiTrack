@@ -47,11 +47,6 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
     const hit = n => words.every(w => n.lower.includes(w)) || n.tight.includes(loose)
     return indexed
       .filter(i => words.every(w => i.all.includes(w)) || i.names.some(hit))
-      // Found by another name: show which, under the real name
-      .map(i => ({
-        ...i,
-        matchedAliases: hit(i.names[0]) ? [] : i.names.slice(1).filter(n => hit(n) || words.some(w => n.lower.includes(w))).map(n => n.text),
-      }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indexed, query])
@@ -92,8 +87,9 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-neutral-900 dark:text-neutral-100 break-words">{i.name}</p>
-                        {i.matchedAliases.length > 0 && (
-                          <p className="text-xs text-brand mt-0.5 break-words">Also: {i.matchedAliases.join(', ')}</p>
+                        {/* Every other name, whichever name the search found it by */}
+                        {i.aliases?.length > 0 && (
+                          <p className="text-xs text-brand mt-0.5 break-words">Also: {[...new Set(i.aliases)].join(', ')}</p>
                         )}
                         {multiWarehouse && i.byWarehouse.length > 0 && (
                           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
