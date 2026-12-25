@@ -7,11 +7,14 @@ import { X } from 'lucide-react'
 import Modal from '@/components/modal'
 import { todayLocal } from '@/lib/utils'
 
+const METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
+
 export default function RecordCreditorPaymentButton({ creditorId, creditorName, totalPending }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState('')
   const router = useRouter()
 
   const numericAmount = parseFloat(amount) || 0
@@ -19,6 +22,11 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // The method used to be a required dropdown; the chips need the same check
+    if (!method) {
+      setError('Choose a payment method')
+      return
+    }
     setLoading(true)
     setError(null)
 
@@ -36,6 +44,7 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
     } else {
       e.target.reset()
       setAmount('')
+      setMethod('')
       setLoading(false)
       setError(null)
       setIsOpen(false)
@@ -48,131 +57,107 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
     setLoading(false)
     setError(null)
     setAmount('')
+    setMethod('')
   }
 
   return (
     <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-      >
-        Record Payment
+      <button type="button" onClick={() => setIsOpen(true)} className="btn btn-primary w-full md:w-auto">
+        Pay
       </button>
 
       {isOpen && (
-        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-brand">Record Payment</h2>
-              <button
-                onClick={handleClose}
-                className="p-2 -m-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
-              >
-                <X size={24} />
+        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 rounded-[22px] max-w-md w-full p-5 md:p-6 max-h-[90dvh] overflow-y-auto">
+          <div className="flex justify-between items-center gap-3 mb-4">
+            <h2 className="text-xl font-semibold">Pay creditor</h2>
+            <button type="button" onClick={handleClose} aria-label="Close" className="btn-icon-plain -mr-2">
+              <X size={22} />
+            </button>
+          </div>
+
+          <div className="list-card mb-4">
+            <div className="row !min-h-[52px]">
+              <span className="flex-1 muted">Creditor</span>
+              <span className="font-semibold text-right break-words">{creditorName}</span>
+            </div>
+            <div className="row !min-h-[52px]">
+              <span className="flex-1 muted">{totalPending < 0 ? 'Advance paid now' : 'Pending now'}</span>
+              <span className="row-value">₹{Math.abs(totalPending).toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div>
+              <label htmlFor="creditor-pay-amount" className="field-label">Amount</label>
+              <input
+                id="creditor-pay-amount"
+                type="number"
+                name="amount"
+                step="0.01"
+                min="0.01"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="field tabular-nums"
+              />
+              {totalPending > 0 && (
+                <button type="button" onClick={() => setAmount(String(totalPending))} className="chip mt-2 tabular-nums">
+                  Full amount, ₹{totalPending.toLocaleString('en-IN')}
+                </button>
+              )}
+              {advanceAmount > 0 && (
+                <p className="text-[15px] muted mt-2">
+                  ₹{advanceAmount.toLocaleString('en-IN')} will be recorded as advance against future purchases.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <span id="creditor-pay-method" className="field-label">Payment method</span>
+              <div className="chips" role="group" aria-labelledby="creditor-pay-method">
+                {METHODS.map(m => (
+                  <button key={m} type="button" onClick={() => setMethod(m)} aria-pressed={method === m} className="chip">
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <input type="hidden" name="payment_method" value={method} />
+            </div>
+
+            <div>
+              <label htmlFor="creditor-pay-date" className="field-label">Date</label>
+              <input id="creditor-pay-date" type="date" name="payment_date" required defaultValue={todayLocal()} className="field" />
+            </div>
+
+            <div>
+              <label htmlFor="creditor-pay-notes" className="field-label">Notes (optional)</label>
+              <textarea
+                id="creditor-pay-notes"
+                name="notes"
+                rows="2"
+                className="field resize-none"
+                placeholder="Cheque number, transaction id, remarks"
+              />
+            </div>
+
+            {totalPending > 0 && (
+              <div className="flex justify-between gap-3">
+                <span className="muted">Left after this</span>
+                <span className="font-semibold tabular-nums">₹{Math.max(totalPending - numericAmount, 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
+
+            {error && <p className="status-bad" role="alert">{error}</p>}
+
+            <div className="flex flex-col-reverse md:flex-row md:justify-end gap-2.5 pt-1">
+              <button type="button" onClick={handleClose} className="btn btn-secondary" disabled={loading}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={loading}>
+                {loading ? 'Saving…' : 'Save payment'}
               </button>
             </div>
-
-            <div className="mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl">
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">Creditor</p>
-              <p className="font-semibold text-lg">{creditorName}</p>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
-                {totalPending < 0 ? 'Current Advance Paid' : 'Pending to Pay'}
-              </p>
-              <p className={`font-bold text-xl ${totalPending < 0 ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'}`}>
-                ₹{Math.abs(totalPending).toLocaleString('en-IN')}
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Amount *
-                </label>
-                <input
-                  type="number"
-                  name="amount"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                  placeholder="Enter amount"
-                />
-                {advanceAmount > 0 && (
-                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-1.5">
-                    ₹{advanceAmount.toLocaleString('en-IN')} will be recorded as advance against future purchases.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Payment Date *
-                </label>
-                <input
-                  type="date"
-                  name="payment_date"
-                  required
-                  defaultValue={todayLocal()}
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Payment Method *
-                </label>
-                <select
-                  name="payment_method"
-                  required
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                >
-                  <option value="">Select method</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Cheque">Cheque</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Card">Card</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Notes (Optional)
-                </label>
-                <textarea
-                  name="notes"
-                  rows="3"
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent resize-none"
-                  placeholder="Cheque number, transaction id, remarks..."
-                />
-              </div>
-
-              {error && (
-                <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg">
-                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="flex-1 px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-lg font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-                  disabled={loading}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast rounded-lg font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-                  disabled={loading}
-                >
-                  {loading ? 'Recording...' : 'Record Payment'}
-                </button>
-              </div>
-            </form>
+          </form>
         </Modal>
       )}
     </>

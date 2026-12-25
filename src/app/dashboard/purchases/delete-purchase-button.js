@@ -5,7 +5,12 @@ import { useRouter } from 'next/navigation'
 import { deletePurchase } from '@/app/actions/purchases'
 import { Trash2 } from 'lucide-react'
 
-export default function DeletePurchaseButton({ purchaseId, purchaseNumber, creditorName, date }) {
+/**
+ * Deletes a purchase bill after a confirm. In a list it is a round icon
+ * button; with `label` it is a full red button (the bill's own screen), and
+ * `redirectTo` is where to go once the bill is gone.
+ */
+export default function DeletePurchaseButton({ purchaseId, purchaseNumber, creditorName, date, label, redirectTo }) {
   const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -19,19 +24,32 @@ export default function DeletePurchaseButton({ purchaseId, purchaseNumber, credi
     if (result.error) {
       alert('Error: ' + result.error)
       setIsDeleting(false)
+    } else if (redirectTo) {
+      router.push(redirectTo)
+      router.refresh()
     } else {
       router.refresh()
     }
   }
 
+  if (label) {
+    return (
+      <button type="button" onClick={handleClick} disabled={isDeleting} className="btn btn-danger w-full md:w-auto print:hidden">
+        {isDeleting ? 'Deleting…' : label}
+      </button>
+    )
+  }
+
   return (
     <button
+      type="button"
       onClick={handleClick}
       disabled={isDeleting}
       title="Delete purchase"
-      className="inline-flex items-center justify-center w-11 h-11 md:w-9 md:h-9 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      aria-label={`Delete purchase ${purchaseNumber || ''}`.trim()}
+      className="btn-icon-plain text-red-700 dark:text-red-400"
     >
-      <Trash2 size={15} />
+      <Trash2 size={18} />
     </button>
   )
 }

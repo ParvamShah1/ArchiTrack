@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import Link from 'next/link'
-import { FileDown, Share2, ListChecks, X } from 'lucide-react'
+import { FileDown, Share2, ListChecks, X, ChevronRight } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { getChallansByIds } from '@/app/actions/challans'
 import { ChallanTemplate } from '@/app/dashboard/challans/[id]/challan-print'
@@ -182,144 +182,139 @@ export default function CustomerChallans({ challans, customerId, customerName, t
   }
 
   const selectedChallans = challans.filter(c => selectedIds.includes(c.id))
+  const selectedTotal = selectedChallans.reduce((sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
   const grandTotal = (fullChallans || []).reduce((sum, c) => sum + (Number(c.total_amount) || 0), 0)
   const canShareFiles = typeof navigator !== 'undefined' && !!navigator.canShare
 
   return (
     <>
-      {/* Selection toolbar */}
-      {!selectMode ? (
-        <div className="flex justify-end mb-4">
-          <button
-            onClick={() => setSelectMode(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl font-medium text-sm transition-colors"
-          >
-            <ListChecks size={17} />
-            Select Multiple
+      <section className="flex flex-col gap-2.5">
+      {/* Heading, with the way into (and out of) combining challans */}
+      <div className="flex items-center justify-between gap-3 min-h-[40px]">
+        <h2 className="section-title">Challans</h2>
+        {!selectMode ? (
+          <button type="button" onClick={() => setSelectMode(true)} className="btn btn-secondary btn-sm">
+            <ListChecks size={18} />
+            Combine challans
           </button>
-        </div>
-      ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            {selectedIds.length > 0
-              ? `${selectedIds.length} selected`
-              : 'Tick challans to combine into one PDF'}
-          </p>
-          <div className="flex gap-2">
-            {selectedIds.length > 0 && (
-              <>
-                <button
-                  onClick={() => handleCombined(false)}
-                  disabled={isGenerating}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
-                >
-                  <FileDown size={17} />
-                  {isGenerating ? 'Preparing...' : `Combined PDF (${selectedIds.length})`}
-                </button>
-                {canShareFiles && (
-                  <button
-                    onClick={() => handleCombined(true)}
-                    disabled={isGenerating}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
-                    aria-label="Share combined PDF"
-                  >
-                    <Share2 size={17} />
-                    Share
-                  </button>
-                )}
-              </>
+        ) : (
+          <button type="button" onClick={exitSelectMode} disabled={isGenerating} className="btn btn-ghost btn-sm">
+            <X size={18} />
+            Cancel
+          </button>
+        )}
+      </div>
+
+      {selectMode && (
+        <div className="card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-4">
+            <label className="flex items-center gap-3 min-h-[44px] cursor-pointer text-[17px] font-semibold">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleAll}
+                className="w-5 h-5 accent-brand"
+              />
+              Select all
+            </label>
+            <span className="muted tabular-nums">
+              {selectedIds.length} {selectedIds.length === 1 ? 'challan' : 'challans'}, ₹{selectedTotal.toLocaleString('en-IN')}
+            </span>
+          </div>
+          <div className="flex gap-2.5">
+            {canShareFiles && (
+              <button
+                type="button"
+                onClick={() => handleCombined(true)}
+                disabled={isGenerating || selectedIds.length === 0}
+                className="btn btn-primary flex-1 md:flex-none"
+              >
+                <Share2 size={18} />
+                {isGenerating ? 'Preparing' : 'Share one PDF'}
+              </button>
             )}
             <button
-              onClick={exitSelectMode}
-              disabled={isGenerating}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
+              type="button"
+              onClick={() => handleCombined(false)}
+              disabled={isGenerating || selectedIds.length === 0}
+              className={`btn flex-1 md:flex-none ${canShareFiles ? 'btn-secondary' : 'btn-primary'}`}
             >
-              <X size={16} />
-              Cancel
+              <FileDown size={18} />
+              {isGenerating && !canShareFiles ? 'Preparing' : 'Download PDF'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Mobile: stacked rows */}
-      <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-        {challans.map((challan) => (
-          <label key={challan.id} className={`flex items-center gap-3 py-3 ${selectMode ? 'cursor-pointer' : ''}`}>
-            {selectMode && (
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(challan.id)}
-                onChange={() => toggle(challan.id)}
-                className="w-5 h-5 flex-shrink-0 accent-brand"
-              />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-neutral-900 dark:text-neutral-100">#{challan.challan_number}</p>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(challan.date)}</p>
+      {/* Phone: rows */}
+      <div className="list-card md:hidden">
+        {challans.map((challan) => {
+          const href = `/dashboard/challans/${challan.id}?from=/dashboard/customers/${customerId}/payments`
+          const body = (
+            <>
+              <span className="flex-1 min-w-0 flex flex-col gap-px">
+                <span className="row-title">#{challan.challan_number}</span>
+                <span className="row-sub">{formatDate(challan.date)}</span>
+              </span>
+              <span className="row-value shrink-0">₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}</span>
+            </>
+          )
+          return selectMode ? (
+            <div key={challan.id} className="row">
+              <label className="flex-1 min-w-0 flex items-center gap-3 min-h-[44px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(challan.id)}
+                  onChange={() => toggle(challan.id)}
+                  className="w-5 h-5 shrink-0 accent-brand"
+                />
+                {body}
+              </label>
+              <Link href={href} className="link shrink-0 min-h-[44px] inline-flex items-center px-1">View</Link>
             </div>
-            <p className="font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
-              ₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}
-            </p>
-            <Link
-              href={`/dashboard/challans/${challan.id}?from=/dashboard/customers/${customerId}/payments`}
-              className="flex-shrink-0 px-3 py-2 text-brand text-sm font-medium hover:underline"
-              onClick={(e) => e.stopPropagation()}
-            >
-              View
+          ) : (
+            <Link key={challan.id} href={href} className="row">
+              {body}
+              <ChevronRight size={20} className="shrink-0 muted" />
             </Link>
-          </label>
-        ))}
+          )
+        })}
       </div>
 
-      {/* Desktop: table */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-neutral-200 dark:border-neutral-800">
+      {/* Computer: table */}
+      <div className="card overflow-hidden hidden md:block">
+        <div className="overflow-x-auto">
+        <table className="tbl">
+          <thead>
             <tr>
-              {selectMode && (
-                <th className="py-3 px-4 w-10">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={toggleAll}
-                    className="w-4 h-4 accent-brand"
-                    aria-label="Select all challans"
-                  />
-                </th>
-              )}
-              <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Challan #</th>
-              <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Date</th>
-              <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Amount</th>
-              <th className="text-center py-3 px-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
+              {selectMode && <th className="w-10"><span className="sr-only">Select</span></th>}
+              <th>Challan</th>
+              <th>Date</th>
+              <th className="num">Amount</th>
+              <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+          <tbody>
             {challans.map((challan) => (
-              <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
+              <tr key={challan.id}>
                 {selectMode && (
-                  <td className="py-3 px-4">
+                  <td>
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(challan.id)}
                       onChange={() => toggle(challan.id)}
-                      className="w-4 h-4 accent-brand"
+                      className="w-5 h-5 accent-brand align-middle"
                       aria-label={`Select challan ${challan.challan_number}`}
                     />
                   </td>
                 )}
-                <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
-                  {challan.challan_number}
-                </td>
-                <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">
-                  {formatDate(challan.date)}
-                </td>
-                <td className="py-3 px-4 text-right font-semibold text-neutral-900 dark:text-neutral-100">
-                  ₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}
-                </td>
-                <td className="py-3 px-4 text-center">
+                <td className="font-semibold">#{challan.challan_number}</td>
+                <td className="whitespace-nowrap">{formatDate(challan.date)}</td>
+                <td className="num font-semibold">₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}</td>
+                <td className="num">
                   <Link
                     href={`/dashboard/challans/${challan.id}?from=/dashboard/customers/${customerId}/payments`}
-                    className="text-brand hover:text-brand-dark text-sm font-medium hover:underline transition-colors"
+                    className="link"
                   >
                     View
                   </Link>
@@ -328,7 +323,9 @@ export default function CustomerChallans({ challans, customerId, customerName, t
             ))}
           </tbody>
         </table>
+        </div>
       </div>
+      </section>
 
       {/* Hidden render source for the combined PDF */}
       {fullChallans && (

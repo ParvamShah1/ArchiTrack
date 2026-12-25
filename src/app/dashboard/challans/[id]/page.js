@@ -2,7 +2,9 @@ import { getChallan } from '@/app/actions/challans'
 import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
-import { ArrowLeft, Printer, Edit, StickyNote, Undo2 } from 'lucide-react'
+import { Edit, Undo2 } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
+import { SignedCopyRow, DeleteChallanButton } from './challan-manage'
 import ReturnsList from '@/components/returns/returns-list'
 import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
@@ -27,73 +29,96 @@ export default async function ChallanViewPage({ params, searchParams }) {
     notFound()
   }
 
+  const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+  const advance = Number(challan.advance_paid) || 0
+  const trackSigned = tenant?.track_signed_challans === true
+  const shortDate = new Date(challan.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
   return (
-    <div>
-      <div className="mb-8 print:hidden">
-        <Link
-          href={fromUrl}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          {backLabel}
-        </Link>
+    <div className="flex flex-col">
+      <ScreenHeader
+        back={fromUrl}
+        backLabel={backLabel}
+        title={`${challan.is_walkin ? 'Receipt' : 'Challan'} ${challan.challan_number}`}
+        sub={`${challan.customer_name}, ${shortDate}`}
+      />
 
-        <div className="flex justify-between items-start gap-3 flex-wrap">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
-              Challan #{challan.challan_number}
-            </h1>
-            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-              {challan.customer_name} • {new Date(challan.date).toLocaleDateString('en-IN')}
-            </p>
-          </div>
+      <div className="hero mb-4 print:hidden flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-1.5">
+          <span className="hero-label">Total</span>
+          <span className="hero-value">{money(challan.total_amount)}</span>
+        </div>
+        {(advance > 0 || returnedTotal > 0) && (
+          <dl className="flex flex-col gap-0.5 text-[15px] tabular-nums">
+            {advance > 0 && (
+              <>
+                <div className="flex justify-between gap-6"><dt className="hero-label">Paid</dt><dd className="font-semibold">{money(advance)}</dd></div>
+                <div className="flex justify-between gap-6"><dt className="hero-label">Still to pay</dt><dd className="font-semibold">{money(Math.max(0, (Number(challan.total_amount) || 0) - advance))}</dd></div>
+              </>
+            )}
+            {returnedTotal > 0 && (
+              <div className="flex justify-between gap-6"><dt className="hero-label">Returned</dt><dd className="font-semibold">{money(returnedTotal)}</dd></div>
+            )}
+          </dl>
+        )}
+      </div>
 
-          <div className="flex flex-wrap gap-2">
+      <ChallanPrint
+        challan={challan}
+        tenant={tenant}
+        actions={
+          <>
+            {perms['challans.edit'] && (
+              <Link href={`/dashboard/challans/${id}/edit`} className="btn btn-secondary">
+                <Edit size={18} />
+                Edit
+              </Link>
+            )}
             {canRecordReturn && (
               <Link
                 href={`/dashboard/challans/${id}/return${resolvedSearchParams?.from ? `?from=${encodeURIComponent(fromUrl)}` : ''}`}
-                className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+                className="btn btn-secondary"
               >
                 <Undo2 size={18} />
-                Record Return
+                Return goods
               </Link>
             )}
-            {perms['challans.edit'] && (
-            <Link
-              href={`/dashboard/challans/${id}/edit`}
-              className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-            >
-              <Edit size={18} />
-              Edit Challan
-            </Link>
-            )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <div className="print:hidden flex flex-col gap-5 mb-6">
+          {trackSigned && (
+            <div className="list-card">
+              <SignedCopyRow challanId={challan.id} received={challan.signed_copy_received === true} canEdit={perms['challans.edit']} />
+            </div>
+          )}
 
-      {challan.notes && (
-        <div className="mb-8 print:hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <StickyNote size={14} className="text-neutral-400 dark:text-neutral-500" />
-            <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Notes</h2>
-          </div>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">{challan.notes}</p>
+          {returns.length > 0 && (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="section-title">Goods returned</h2>
+                <p className="text-[15px] font-semibold tabular-nums">{money(returnedTotal)} credited</p>
+              </div>
+              <div className="card px-4">
+                <ReturnsList returns={returns} canDelete={perms['challans.returns_delete']} />
+              </div>
+            </section>
+          )}
+
+          {challan.notes && (
+            <section className="flex flex-col gap-2.5">
+              <h2 className="section-title">Notes</h2>
+              <p className="card p-4 whitespace-pre-wrap">{challan.notes}</p>
+            </section>
+          )}
+        </div>
+      </ChallanPrint>
+
+      {perms['challans.delete'] && (
+        <div className="print:hidden flex flex-col">
+          <DeleteChallanButton challanId={challan.id} number={challan.challan_number} backHref={fromUrl} />
         </div>
       )}
-
-      {returns.length > 0 && (
-        <div className="mb-8 print:hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-            <h2 className="text-lg font-bold text-brand">Goods Returned</h2>
-            <p className="text-sm font-semibold text-violet-600 dark:text-violet-400">
-              ₹{returnedTotal.toLocaleString('en-IN')} credited
-            </p>
-          </div>
-          <ReturnsList returns={returns} canDelete={perms['challans.returns_delete']} />
-        </div>
-      )}
-
-      <ChallanPrint challan={challan} tenant={tenant} />
     </div>
   )
 }

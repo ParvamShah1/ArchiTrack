@@ -1,13 +1,11 @@
-import LoadingSpinner from '@/app/components/loading-spinner'
-
+// Shown while a dashboard page loads: a title bar and card-shaped blocks.
 export default function Loading() {
   return (
-    <div>
-      <div className="mb-8">
-        <div className="h-9 w-48 bg-neutral-200 dark:bg-neutral-700 rounded-lg animate-pulse"></div>
-        <div className="h-5 w-64 bg-neutral-100 dark:bg-neutral-800 rounded mt-2 animate-pulse"></div>
-      </div>
-      <LoadingSpinner />
+    <div className="flex flex-col gap-4 animate-pulse" role="status" aria-label="Loading">
+      <div className="h-8 w-44 rounded-lg bg-neutral-100 dark:bg-neutral-800" />
+      <div className="h-36 rounded-[22px] bg-neutral-100 dark:bg-neutral-800" />
+      <div className="h-11 w-full max-w-sm rounded-full bg-neutral-100 dark:bg-neutral-800" />
+      <div className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800" />
     </div>
   )
 }

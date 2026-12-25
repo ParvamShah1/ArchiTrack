@@ -50,190 +50,166 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
   }
 
   if (laminates.length === 0) {
-    return (
-      <div className="text-center py-8 text-neutral-600 dark:text-neutral-400">
-        No laminate entries yet. Add your first entry above.
-      </div>
-    )
+    return <p className="muted py-6">No laminates yet.</p>
   }
 
   // "Merino 123, Century 456" → one line per model
   const modelLines = (name) => String(name || '').split(',').map(s => s.trim()).filter(Boolean)
+  const photoCount = (laminate) => laminatePhotoPaths(laminate).length
 
   return (
     <>
-      <div className="space-y-3">
+      <div className="flex flex-col gap-4">
         {roomGroups.map((group) => {
           const isOpen = openRooms.has(group.room)
           return (
-            <div key={group.room} className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-              {/* Room header — tap to expand/collapse */}
-              <button
-                type="button"
-                onClick={() => toggleRoom(group.room)}
-                aria-expanded={isOpen}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-neutral-50 dark:bg-white/[0.03] hover:bg-neutral-100 dark:hover:bg-white/[0.06] transition-colors text-left"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-semibold text-neutral-900 dark:text-neutral-100 truncate">{group.room}</span>
-                  <span className="flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">
-                    {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
-                  </span>
-                </span>
-                <ChevronDown
-                  size={18}
-                  className={`flex-shrink-0 text-neutral-500 dark:text-neutral-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
+            <section key={group.room} className="flex flex-col gap-2">
+              {/* Room heading: tap to show or hide its laminates */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleRoom(group.room)}
+                  aria-expanded={isOpen}
+                  className="flex-1 min-w-0 flex items-center gap-2 min-h-[44px] text-left rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
+                >
+                  <ChevronDown
+                    size={20}
+                    className={`shrink-0 text-neutral-600 dark:text-neutral-400 transition-transform ${isOpen ? '' : '-rotate-90'}`}
+                  />
+                  <span className="section-title truncate">{group.room}</span>
+                  <span className="section-title shrink-0 tabular-nums">{group.entries.length}</span>
+                </button>
+                {onAddToRoom && (
+                  <button
+                    type="button"
+                    onClick={() => onAddToRoom(group.room)}
+                    aria-label={`Add laminate to ${group.room}`}
+                    className="btn btn-secondary h-11 px-4 text-[15px]"
+                  >
+                    <Plus size={18} />
+                    Add laminate
+                  </button>
+                )}
+              </div>
 
               {isOpen && (
-                <div className="border-t border-neutral-200 dark:border-neutral-800">
-                  {/* Mobile: sub-card per entry */}
-                  <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+                <>
+                  {/* Phone: one row per laminate */}
+                  <div className="list-card md:hidden">
                     {group.entries.map((laminate) => (
-                      <div key={laminate.id} className="p-3 space-y-1.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 font-medium text-neutral-900 dark:text-neutral-100">
+                      <div key={laminate.id} className="py-3">
+                        <div className="flex items-start gap-3">
+                          <div className="flex-1 min-w-0 flex flex-col gap-px">
                             {modelLines(laminate.model_name).map((line, i) => (
-                              <p key={i}>{line}</p>
+                              <p key={i} className="row-title">{line}</p>
                             ))}
+                            {laminate.description && <p className="row-sub break-words">{laminate.description}</p>}
+                            {laminate.notes && <p className="row-sub break-words">{laminate.notes}</p>}
                           </div>
-                          <div className="flex gap-1 flex-shrink-0 -mt-1 -mr-1">
+                          <div className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                            {formatLaminateRate(laminate) && <p className="row-value break-words">{formatLaminateRate(laminate)}</p>}
+                            <p className="row-sub tabular-nums">{formatDate(laminate.date)}</p>
+                          </div>
+                        </div>
+                        {(photoCount(laminate) > 0 || can('sites.edit') || can('sites.delete')) && (
+                          <div className="flex items-center gap-1 mt-1 -ml-2.5">
+                            {photoCount(laminate) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setViewingPhoto(laminate)}
+                                className="btn btn-ghost h-11 px-2.5 text-[15px]"
+                              >
+                                <Camera size={18} />
+                                {photoCount(laminate) > 1 ? `Photos (${photoCount(laminate)})` : 'Photo'}
+                              </button>
+                            )}
+                            <span className="flex-1" />
                             {can('sites.edit') && (
-                            <button
-                              onClick={() => setEditingLaminate(laminate)}
-                              className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                              aria-label="Edit entry"
-                            >
-                              <Edit size={18} />
-                            </button>
+                              <button type="button" onClick={() => setEditingLaminate(laminate)} className="btn-icon-plain" aria-label="Edit laminate">
+                                <Edit size={20} />
+                              </button>
                             )}
                             {can('sites.delete') && (
-                            <button
-                              onClick={() => handleDelete(laminate.id)}
-                              className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                              aria-label="Delete entry"
-                            >
-                              <Trash2 size={18} />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(laminate.id)}
+                                className="btn-icon-plain text-red-700 dark:text-red-400 -mr-2.5"
+                                aria-label="Delete laminate"
+                              >
+                                <Trash2 size={20} />
+                              </button>
                             )}
                           </div>
-                        </div>
-                        {laminate.description && (
-                          <p className="text-sm text-neutral-700 dark:text-neutral-300">{laminate.description}</p>
                         )}
-                        {laminate.notes && (
-                          <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes}</p>
-                        )}
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                            {formatDate(laminate.date)}
-                            {formatLaminateRate(laminate) && <span> · Rate {formatLaminateRate(laminate)}</span>}
-                          </p>
-                          {laminatePhotoPaths(laminate).length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setViewingPhoto(laminate)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-600 rounded-lg hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors"
-                            >
-                              <Camera size={14} />
-                              {laminatePhotoPaths(laminate).length > 1 ? `Photos (${laminatePhotoPaths(laminate).length})` : 'Photo'}
-                            </button>
-                          )}
-                        </div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Desktop: table (no Room column — the accordion is the room) */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
-                        <tr>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Model</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Description</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Date</th>
-                          <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Rate</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Notes</th>
-                          <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                        {group.entries.map((laminate) => (
-                          <tr key={laminate.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                            <td className="px-4 py-3">
-                              <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                  {/* Computer: table (no Room column, the heading is the room) */}
+                  <div className="hidden md:block card overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="tbl">
+                        <thead>
+                          <tr>
+                            <th>Model</th>
+                            <th>Description</th>
+                            <th>Date</th>
+                            <th className="num">Rate</th>
+                            <th>Notes</th>
+                            <th><span className="sr-only">Actions</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.entries.map((laminate) => (
+                            <tr key={laminate.id}>
+                              <td className="font-semibold">
                                 {modelLines(laminate.model_name).map((line, i) => (
                                   <p key={i}>{line}</p>
                                 ))}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="text-neutral-700 dark:text-neutral-300 text-sm">{laminate.description}</p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(laminate.date)}</p>
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <p className="text-sm text-neutral-600 dark:text-neutral-400 tabular-nums">
-                                {formatLaminateRate(laminate) || '—'}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes || '—'}</p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex justify-end gap-2">
-                                {laminatePhotoPaths(laminate).length > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingPhoto(laminate)}
-                                    title={laminatePhotoPaths(laminate).length > 1 ? `View ${laminatePhotoPaths(laminate).length} photos` : 'View photo'}
-                                    className="p-2.5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                                  >
-                                    <Camera size={16} />
-                                  </button>
-                                )}
-                                {can('sites.edit') && (
-                                <button
-                                  onClick={() => setEditingLaminate(laminate)}
-                                  className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                                >
-                                  <Edit size={16} />
-                                </button>
-                                )}
-                                {can('sites.delete') && (
-                                <button
-                                  onClick={() => handleDelete(laminate.id)}
-                                  className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Quick-add into this room */}
-                  {onAddToRoom && (
-                    <div className="px-3 py-2 border-t border-neutral-200 dark:border-neutral-800">
-                      <button
-                        type="button"
-                        onClick={() => onAddToRoom(group.room)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-brand hover:bg-brand/10 rounded-lg transition-colors"
-                      >
-                        <Plus size={16} />
-                        Add laminate to {group.room}
-                      </button>
+                              </td>
+                              <td>{laminate.description}</td>
+                              <td className="muted whitespace-nowrap">{formatDate(laminate.date)}</td>
+                              <td className="num font-semibold">{formatLaminateRate(laminate) || ''}</td>
+                              <td className="muted">{laminate.notes || ''}</td>
+                              <td>
+                                <div className="flex justify-end gap-1">
+                                  {photoCount(laminate) > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewingPhoto(laminate)}
+                                      title={photoCount(laminate) > 1 ? `View ${photoCount(laminate)} photos` : 'View photo'}
+                                      aria-label={photoCount(laminate) > 1 ? `View ${photoCount(laminate)} photos` : 'View photo'}
+                                      className="btn-icon-plain"
+                                    >
+                                      <Camera size={18} />
+                                    </button>
+                                  )}
+                                  {can('sites.edit') && (
+                                    <button type="button" onClick={() => setEditingLaminate(laminate)} className="btn-icon-plain" aria-label="Edit laminate">
+                                      <Edit size={18} />
+                                    </button>
+                                  )}
+                                  {can('sites.delete') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDelete(laminate.id)}
+                                      className="btn-icon-plain text-red-700 dark:text-red-400"
+                                      aria-label="Delete laminate"
+                                    >
+                                      <Trash2 size={18} />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  )}
-                </div>
+                  </div>
+                </>
               )}
-            </div>
+            </section>
           )
         })}
       </div>

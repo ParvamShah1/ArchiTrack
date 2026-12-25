@@ -10,7 +10,7 @@ export default function InitializeInventoryButton() {
   const router = useRouter()
 
   async function handleInitialize() {
-    if (!confirm('This will generate all inventory combinations for all companies and products. Continue?')) {
+    if (!confirm('Create a stock item for every company, size and thickness?')) {
       return
     }
 
@@ -20,13 +20,13 @@ export default function InitializeInventoryButton() {
       const result = await initializeInventory()
 
       if (result.error) {
-        alert('❌ Error initializing inventory:\n\n' + result.error + '\n\nPlease make sure you have run the database migration SQL first!')
+        alert('Could not create the stock items.\n\n' + result.error)
       } else {
-        alert(`✅ Success! Created ${result.totalCreated} inventory items.\n\nThe page will now refresh.`)
+        alert(`Created ${result.totalCreated} stock items.`)
         router.refresh()
       }
     } catch (error) {
-      alert('❌ Unexpected error:\n\n' + error.message + '\n\nPlease check the console for details.')
+      alert('Could not create the stock items.\n\n' + error.message)
       console.error('Initialization error:', error)
     }
     
@@ -37,10 +37,10 @@ export default function InitializeInventoryButton() {
     <button
       onClick={handleInitialize}
       disabled={isLoading}
-      className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50"
+      className="btn btn-primary btn-sm"
     >
-      <RefreshCw size={20} className={isLoading ? 'animate-spin' : ''} />
-      {isLoading ? 'Initializing...' : 'Initialize Inventory'}
+      <RefreshCw size={18} className={isLoading ? 'animate-spin' : ''} />
+      {isLoading ? 'Creating…' : 'Create stock items'}
     </button>
   )
 }

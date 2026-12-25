@@ -7,8 +7,7 @@ import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getPermissions } from '@/lib/permission-guard'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import EditChallanForm from './edit-challan-form'
 import { notFound, redirect } from 'next/navigation'
 
@@ -48,19 +47,9 @@ export default async function EditChallanPage({ params }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href={`/dashboard/challans/${id}`}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Challan
-        </Link>
-
-        <h1 className="text-3xl font-bold tracking-tight text-brand">
-          Edit Challan #{challan.challan_number}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Modify challan details and items</p>
+      {/* Computer: page heading. On a phone the form shows its own, one per step. */}
+      <div className="hidden md:block">
+        <ScreenHeader back={`/dashboard/challans/${id}`} title={`Edit challan ${challan.challan_number}`} />
       </div>
 
       <EditChallanForm

@@ -4,10 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { switchTenant } from '@/app/actions/tenant'
 import { ChevronRight } from 'lucide-react'
-import Link from 'next/link'
-
-const interStyle = { fontFamily: 'var(--font-inter), "Helvetica Neue", Helvetica, Arial, sans-serif' }
-const headingStyle = { ...interStyle, letterSpacing: '-0.035em' }
+import AuthShell from '@/app/login/auth-shell'
 
 export default function SelectTenantPage() {
   const [tenants, setTenants] = useState([])
@@ -32,53 +29,34 @@ export default function SelectTenantPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#131315]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#DFFC7F]" />
+      <div className="min-h-dvh grid place-items-center bg-[#FCFCFA] dark:bg-[#131315]" role="status" aria-label="Loading">
+        <div className="w-9 h-9 rounded-full border-[3px] border-neutral-200 dark:border-neutral-800 border-t-[#131315] dark:border-t-[#FAFAFA] animate-spin" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#131315] text-[#FAFAFA] flex flex-col" style={interStyle}>
-      <div className="px-4 sm:px-6 lg:px-10 py-4 sm:py-6">
-        <Link href="/" className="inline-flex items-center hover:opacity-80 transition-opacity">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/architrack-wordmark.png" alt="ArchiTrack" className="h-10 sm:h-12 w-auto" />
-        </Link>
+    <AuthShell title="Choose a shop">
+      <div className="list-card">
+        {tenants.map((membership) => (
+          <button
+            key={membership.tenant_id}
+            onClick={() => switchTenant(membership.tenant_id)}
+            className="row w-full text-left hover:opacity-80 transition-opacity"
+          >
+            <span
+              className="w-3 h-3 shrink-0 rounded-full border border-neutral-200 dark:border-neutral-800"
+              style={{ backgroundColor: membership.tenants?.brand_color || '#B01C1E' }}
+              aria-hidden="true"
+            />
+            <span className="flex-1 min-w-0 flex flex-col gap-px">
+              <span className="row-title">{membership.tenants?.name}</span>
+              <span className="row-sub capitalize">{membership.role}</span>
+            </span>
+            <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
+          </button>
+        ))}
       </div>
-
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-12 relative overflow-hidden">
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -z-0 w-[500px] h-[400px] rounded-full blur-[140px] opacity-15" style={{ background: '#DFFC7F' }} />
-
-        <div className="relative w-full max-w-md">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl sm:text-4xl font-bold mb-3" style={headingStyle}>Select business</h1>
-            <p className="text-[#C9C7C7] text-sm">Choose which business to manage</p>
-          </div>
-
-          <div className="space-y-3">
-            {tenants.map((membership) => (
-              <button
-                key={membership.tenant_id}
-                onClick={() => switchTenant(membership.tenant_id)}
-                className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 hover:border-[#DFFC7F]/40 hover:bg-white/[0.06] transition-all text-left flex items-center gap-4 group"
-              >
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg flex-shrink-0"
-                  style={{ backgroundColor: membership.tenants?.brand_color || '#B01C1E' }}
-                >
-                  {membership.tenants?.name?.charAt(0)?.toUpperCase() || '?'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-[#FAFAFA] truncate" style={headingStyle}>{membership.tenants?.name}</p>
-                  <p className="text-[11px] text-[#6B6B6B] uppercase tracking-wider mt-0.5">{membership.role}</p>
-                </div>
-                <ChevronRight size={18} className="text-[#6B6B6B] group-hover:text-[#DFFC7F] transition-colors" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   )
 }

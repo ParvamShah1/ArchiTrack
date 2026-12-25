@@ -1,7 +1,6 @@
 import { getChallanForReturn } from '@/app/actions/returns'
 import { can } from '@/lib/permission-guard'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { notFound, redirect } from 'next/navigation'
 import ReturnForm from './return-form'
 
@@ -20,22 +19,12 @@ export default async function ChallanReturnPage({ params, searchParams }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href={challanHref}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Challan
-        </Link>
-
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
-          Record Return — Challan #{challan.challan_number}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          {challan.customer_name} • {new Date(challan.date).toLocaleDateString('en-IN')}
-        </p>
-      </div>
+      <ScreenHeader
+        back={challanHref}
+        backLabel="Back to challan"
+        title="Return goods"
+        sub={`#${challan.challan_number}, ${challan.customer_name}`}
+      />
 
       {canReturnAnything ? (
         <ReturnForm
@@ -59,9 +48,7 @@ export default async function ChallanReturnPage({ params, searchParams }) {
           backHref={challanHref}
         />
       ) : (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 text-neutral-600 dark:text-neutral-400">
-          Everything on this challan has already been returned.
-        </div>
+        <p className="muted py-8 text-center">Everything on this challan has already been returned.</p>
       )}
     </div>
   )

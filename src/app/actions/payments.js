@@ -275,3 +275,127 @@ export async function getPaymentYears(customerId) {
   const years = [...new Set(data.map(p => new Date(p.payment_date).getFullYear()))]
   return { data: years.sort((a, b) => b - a) }
 }
+
+const ALL_PAYMENTS_PAGE_SIZE = 50
+// The period total is added up from the amounts, read in blocks of this size
+const TOTAL_BLOCK = 1000
+const TOTAL_MAX_BLOCKS = 50
+
+// Same periods as the customer ledger (getPaymentsByCustomer), as a date range.
+function paymentPeriodRange(filters = {}) {
+  const day = (d) => d.toISOString().split('T')[0]
+  const today = new Date()
+  switch (filters.filter || 'all') {
+    case 'last7days': {
+      const start = new Date(today)
+      start.setDate(today.getDate() - 7)
+      return { from: day(start), to: null }
+    }
+    case 'thisMonth':
+      return { from: day(new Date(today.getFullYear(), today.getMonth(), 1)), to: null }
+    case 'lastMonth':
+      return {
+        from: day(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
+        to: day(new Date(today.getFullYear(), today.getMonth(), 0)),
+      }
+    case 'year': {
+      const y = parseInt(filters.year, 10) || today.getFullYear()
+      return { from: day(new Date(y, 0, 1)), to: day(new Date(y, 11, 31)) }
+    }
+    case 'custom': {
+      const ok = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+      return { from: ok(filters.startDate), to: ok(filters.endDate) }
+    }
+    default:
+      return { from: null, to: null }
+  }
+}
+
+// All money received from customers, newest first: one page of rows plus the
+// total for the chosen period. Read-only. Needs the ledger permission.
+export async function getAllPayments(filters = {}) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff, data: [], count: 0, total: 0, pageSize: ALL_PAYMENTS_PAGE_SIZE }
+  await verifyAccess()
+
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  const pageSize = ALL_PAYMENTS_PAGE_SIZE
+  if (!tenantId) return { error: 'No tenant selected', data: [], count: 0, total: 0, pageSize }
+
+  const page = Math.max(1, parseInt(filters.page, 10) || 1)
+  const { from, to } = paymentPeriodRange(filters)
+  const inPeriod = (query) => {
+    if (from) query = query.gte('payment_date', from)
+    if (to) query = query.lte('payment_date', to)
+    return query
+  }
+
+  const rowsQuery = (selectClause) => inPeriod(
+    supabase
+      .from('payments')
+      .select(selectClause, { count: 'exact' })
+      .eq('tenant_id', tenantId)
+  )
+    .order('payment_date', { ascending: false })
+    .order('id', { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1)
+
+  let { data, count, error } = await rowsQuery('id, amount, payment_date, payment_method, customer_id, challan_id, challan_ids, site_id')
+  // Older databases without the payment-reference columns
+  if (error) {
+    ;({ data, count, error } = await rowsQuery('id, amount, payment_date, payment_method, customer_id'))
+  }
+  if (error) {
+    console.error('Error fetching payments:', error)
+    return { error: error.message, data: [], count: 0, total: 0, pageSize }
+  }
+
+  const rows = data || []
+
+  // Names and challan numbers for this page only
+  const customerIds = [...new Set(rows.map(p => p.customer_id).filter(Boolean))]
+  const challanIds = [...new Set(rows.flatMap(p => (p.challan_ids?.length ? p.challan_ids : [p.challan_id])).filter(Boolean))]
+  const [customersRes, challansRes] = await Promise.all([
+    customerIds.length
+      ? supabase.from('customers').select('id, name').eq('tenant_id', tenantId).in('id', customerIds)
+      : { data: [] },
+    challanIds.length
+      ? supabase.from('challans').select('id, challan_number').eq('tenant_id', tenantId).in('id', challanIds)
+      : { data: [] },
+  ])
+  const customerName = new Map((customersRes.data || []).map(c => [c.id, c.name]))
+  const challanNumber = new Map((challansRes.data || []).map(c => [c.id, c.challan_number]))
+
+  const payments = rows.map(p => ({
+    id: p.id,
+    amount: parseFloat(p.amount) || 0,
+    payment_date: p.payment_date,
+    payment_method: p.payment_method,
+    customer_id: p.customer_id,
+    customer_name: customerName.get(p.customer_id) || '',
+    challan_numbers: (p.challan_ids?.length ? p.challan_ids : [p.challan_id])
+      .map(id => challanNumber.get(id))
+      .filter(n => n != null),
+    against_site: !!p.site_id,
+  }))
+
+  // Total received in the period
+  let total = 0
+  let totalComplete = false
+  for (let block = 0; block < TOTAL_MAX_BLOCKS; block++) {
+    const { data: amounts, error: amountsError } = await inPeriod(
+      supabase.from('payments').select('amount').eq('tenant_id', tenantId)
+    )
+      .order('id', { ascending: true })
+      .range(block * TOTAL_BLOCK, (block + 1) * TOTAL_BLOCK - 1)
+    if (amountsError) break
+    total += (amounts || []).reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
+    if (!amounts || amounts.length < TOTAL_BLOCK) {
+      totalComplete = true
+      break
+    }
+  }
+
+  return { data: payments, count: count || 0, total, totalComplete, page, pageSize }
+}

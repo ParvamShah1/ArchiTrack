@@ -1,6 +1,5 @@
 import { getSite, updateSite } from '@/app/actions/sites'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { notFound, redirect } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
@@ -26,158 +25,112 @@ export default async function EditSitePage({ params }) {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-8">
-        <Link
-          href={`/dashboard/sites/${id}`}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
-        >
-          <ArrowLeft size={20} />
-          Back to Site Details
-        </Link>
-        <h1 className="text-3xl font-bold tracking-tight text-brand">Edit Site</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Update site information</p>
-      </div>
+      <ScreenHeader back={`/dashboard/sites/${id}`} title="Edit site" sub={site.flat_number} />
 
-      {/* Form */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
-        <form action={handleUpdate} className="space-y-6">
-          {/* Customer (Read-only) */}
+      <form action={handleUpdate} className="max-w-2xl">
+        <div className="flex flex-col gap-4 md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:p-6 dark:md:bg-neutral-900 dark:md:border-neutral-800">
           <div>
-            <label className="block text-sm font-medium mb-2">
-              Customer
-            </label>
-            <div className="px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-700 dark:text-neutral-300">
-              {site.customer.name} • {site.customer.phone}
-            </div>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Customer cannot be changed</p>
+            <p className="field-label">Customer</p>
+            <p className="text-[18px] font-semibold break-words">
+              {[site.customer.name, site.customer.phone].filter(Boolean).join(', ')}
+            </p>
+            <p className="page-sub mt-1">The customer of a site cannot be changed.</p>
           </div>
 
-          {/* Site Name */}
           <div>
-            <label htmlFor="flat_number" className="block text-sm font-medium mb-2">
-              Site Name <span className="text-red-500">*</span>
-            </label>
+            <label htmlFor="flat_number" className="field-label">Site name</label>
             <input
               type="text"
               id="flat_number"
               name="flat_number"
               required
               defaultValue={site.flat_number}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
-              placeholder="e.g., A-101, Flat 5B, Villa 3"
+              className="field"
+              placeholder="A-101, Flat 5B, Villa 3"
             />
           </div>
-          {/* Site Owner */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+          <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
             <div>
-              <label htmlFor="owner_name" className="block text-sm font-medium mb-2">
-                Site Owner Name
-              </label>
+              <label htmlFor="owner_name" className="field-label">Site owner name (optional)</label>
               <input
                 type="text"
                 id="owner_name"
                 name="owner_name"
-                defaultValue={site.owner_name || ''}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
-                placeholder="e.g., Mr. Sharma"
+              defaultValue={site.owner_name || ''}
+                className="field"
+                placeholder="Mr. Sharma"
               />
             </div>
             <div>
-              <label htmlFor="owner_phone" className="block text-sm font-medium mb-2">
-                Owner Contact
-              </label>
+              <label htmlFor="owner_phone" className="field-label">Owner contact (optional)</label>
               <input
                 type="tel"
                 id="owner_phone"
                 name="owner_phone"
-                defaultValue={site.owner_phone || ''}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+              defaultValue={site.owner_phone || ''}
+                className="field"
                 placeholder="Phone number"
               />
             </div>
           </div>
 
-          {/* Address */}
           <div>
-            <label htmlFor="address" className="block text-sm font-medium mb-2">
-              Site Address <span className="text-red-500">*</span>
-            </label>
+            <label htmlFor="address" className="field-label">Site address</label>
             <textarea
               id="address"
               name="address"
               required
               rows={3}
               defaultValue={site.address}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
-              placeholder="Enter complete address"
+              className="field resize-none"
+              placeholder="Complete address"
             />
           </div>
 
-          {/* Salesperson — picked from the list when the Salespersons feature is on */}
+          {/* Salesperson: picked from the list when the Salespersons feature is on */}
           {salespersonsOn ? (
             <div>
-              <label className="block text-sm font-medium mb-2">
-                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-              </label>
+              <label className="field-label">Salesperson (optional)</label>
               <SalespersonPicker
                 salespersons={salespersons}
                 defaultValue={site.salesperson_ids || []}
                 legacyText={site.salesperson_ids?.length ? '' : (site.salesperson || '')}
                 canAdd={perms['salespersons.manage']}
               />
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site.</p>
+              <p className="page-sub mt-1.5">Fills into challans for this site.</p>
             </div>
           ) : (
             <div>
-              <label htmlFor="salesperson" className="block text-sm font-medium mb-2">
-                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-              </label>
+              <label htmlFor="salesperson" className="field-label">Salesperson (optional)</label>
               <input
                 type="text"
                 id="salesperson"
                 name="salesperson"
-                defaultValue={site.salesperson || ''}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
-                placeholder="Name of the salesperson for this site"
+              defaultValue={site.salesperson || ''}
+                className="field"
+                placeholder="Salesperson for this site"
               />
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site. Leave blank to skip.</p>
+              <p className="page-sub mt-1.5">Fills into challans for this site.</p>
             </div>
           )}
 
-
-          {/* Additional Details */}
           <div>
-            <label htmlFor="additional_details" className="block text-sm font-medium mb-2">
-              Additional Site Details <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
+            <label htmlFor="additional_details" className="field-label">Other details (optional)</label>
             <textarea
               id="additional_details"
               name="additional_details"
               rows={2}
               defaultValue={site.additional_details || ''}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
-              placeholder="Any other details about this site"
+              className="field resize-none"
             />
           </div>
+        </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <button
-              type="submit"
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-            >
-              Update Site
-            </button>
-            <Link
-              href={`/dashboard/sites/${id}`}
-              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
-            >
-              Cancel
-            </Link>
-          </div>
-        </form>
-      </div>
+        <div className="action-bar">
+          <button type="submit" className="btn btn-primary btn-lg">Save site</button>
+        </div>
+      </form>
     </div>
   )
 }

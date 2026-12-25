@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { inviteTeamMember, updateTeamMemberRole, removeTeamMember, resendTeamInvite } from '@/app/actions/team'
-import { UserPlus, Trash2, Send, X, User, ShieldCheck } from 'lucide-react'
+import { Plus, Trash2, Send, X } from 'lucide-react'
 import SettingsRow from './settings-row'
 import AccessEditor from './access-editor'
 import { hasCustomAccess } from '@/lib/permissions'
@@ -76,85 +76,72 @@ export default function TeamEditor({ members = [], loadError = null, tenant = nu
     else setNotice(`Invite re-sent to ${m.email}.`)
   }
 
-  const inputClass = 'w-full px-4 py-3 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
+  const roleWord = (r) => (r === 'owner' ? 'Owner' : r === 'manager' ? 'Manager' : ROLE_OPTIONS.find(o => o.value === r)?.label || r)
 
   return (
     <SettingsRow
       title="Team"
-      hint="People who can log in to this business. Invite staff by email — they set their own password from their own phone. Use Access to choose exactly what each person can see and do."
+      hint="People who can log in to this business. Invite staff by email; they set their own password from their own phone. Use Access to choose exactly what each person can see and do."
       action={!isOpen && (
-        <button
-          onClick={() => { setIsOpen(true); setNotice('') }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
-        >
-          <UserPlus size={16} /> Invite Member
+        <button onClick={() => { setIsOpen(true); setNotice('') }} className="btn btn-primary">
+          <Plus size={20} /> Invite
         </button>
       )}
     >
       {loadError && (
-        <p className="text-sm text-red-600 dark:text-red-400 mb-2">Couldn&apos;t load your team: {loadError}</p>
+        <p role="alert" className="status-bad mb-2">Couldn&apos;t load your team: {loadError}</p>
       )}
 
-      {members.map(m => {
-        const isOwner = m.role === 'owner'
-        return (
-          <div key={m.id} className="border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 mb-2 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-neutral-100 dark:bg-white/5 hidden sm:flex items-center justify-center text-neutral-600 dark:text-neutral-300">
-                <User size={18} />
-              </div>
-              <div className="min-w-0">
-                <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{m.email}</div>
-                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                  {isOwner && (
-                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">Owner</span>
-                  )}
-                  {m.is_you && (
-                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300">You</span>
-                  )}
-                  {m.invite_pending && (
-                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Invite pending</span>
-                  )}
-                  {!isOwner && hasCustomAccess(m.role, m.permissions) && (
-                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">Custom access</span>
-                  )}
+      {members.length > 0 && (
+        <div className="list-card">
+          {members.map(m => {
+            const isOwner = m.role === 'owner'
+            return (
+              <div key={m.id} className="py-3 flex flex-col md:flex-row md:items-center gap-x-4 gap-y-2.5">
+                <div className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title break-all">{m.email}</span>
+                  <span className="row-sub">
+                    {roleWord(m.role)}
+                    {m.is_you && ' · You'}
+                    {m.invite_pending && <> · <span className="status-warn">Invite pending</span></>}
+                    {!isOwner && hasCustomAccess(m.role, m.permissions) && ' · Custom access'}
+                  </span>
                 </div>
-              </div>
-            </div>
 
-            {!isOwner && (
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <select
-                  value={m.role}
-                  onChange={(e) => handleRoleChange(m, e.target.value)}
-                  disabled={busyId === m.id}
-                  aria-label={`Role for ${m.email}`}
-                  className="flex-1 sm:flex-none min-h-[44px] px-3 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand disabled:opacity-50"
-                >
-                  {(m.role === 'manager' ? [MANAGER_OPTION, ...ROLE_OPTIONS] : ROLE_OPTIONS).map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
-                </select>
-                <button onClick={() => setAccessFor(m)} disabled={busyId === m.id}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-sm font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
-                  <ShieldCheck size={16} /> Access
-                </button>
-                {m.invite_pending && (
-                  <button onClick={() => handleResend(m)} disabled={busyId === m.id} title="Resend invite email"
-                    className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
-                    <Send size={17} />
-                  </button>
+                {!isOwner && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <select
+                      value={m.role}
+                      onChange={(e) => handleRoleChange(m, e.target.value)}
+                      disabled={busyId === m.id}
+                      aria-label={`Role for ${m.email}`}
+                      className="field field-sm flex-1 md:flex-none md:w-32"
+                    >
+                      {(m.role === 'manager' ? [MANAGER_OPTION, ...ROLE_OPTIONS] : ROLE_OPTIONS).map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                    </select>
+                    <button onClick={() => setAccessFor(m)} disabled={busyId === m.id} className="btn btn-secondary btn-sm h-11">
+                      Access
+                    </button>
+                    {m.invite_pending && (
+                      <button onClick={() => handleResend(m)} disabled={busyId === m.id} title="Resend invite email" aria-label={`Resend invite email to ${m.email}`}
+                        className="btn-icon-plain">
+                        <Send size={20} />
+                      </button>
+                    )}
+                    <button onClick={() => handleRemove(m)} disabled={busyId === m.id} title="Remove from team" aria-label={`Remove ${m.email} from team`}
+                      className="btn-icon-plain -mr-2 text-red-700 dark:text-red-400">
+                      <Trash2 size={20} />
+                    </button>
+                  </div>
                 )}
-                <button onClick={() => handleRemove(m)} disabled={busyId === m.id} title="Remove from team"
-                  className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50">
-                  <Trash2 size={17} />
-                </button>
               </div>
-            )}
-          </div>
-        )
-      })}
+            )
+          })}
+        </div>
+      )}
 
       {notice && (
-        <p className="text-emerald-700 dark:text-emerald-400 text-sm mt-2">{notice}</p>
+        <p role="status" className="status-ok mt-3">{notice}</p>
       )}
 
       {accessFor && (
@@ -172,47 +159,38 @@ export default function TeamEditor({ members = [], loadError = null, tenant = nu
       )}
 
       {isOpen && (
-        <form onSubmit={handleInvite}
-          className="mt-4 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-5 bg-neutral-50 dark:bg-neutral-900 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">Invite Member</h3>
-            <button type="button" onClick={() => setIsOpen(false)} aria-label="Cancel"
-              className="inline-flex items-center justify-center w-11 h-11 -m-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 rounded-lg">
-              <X size={18} />
+        <form onSubmit={handleInvite} className="card mt-3 p-4 md:p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[19px] font-semibold">Invite member</h3>
+            <button type="button" onClick={() => setIsOpen(false)} aria-label="Cancel" className="btn-icon-plain -mr-2">
+              <X size={22} />
             </button>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Email</label>
-            <input name="email" type="email" required autoComplete="off" placeholder="staff@example.com" className={inputClass} />
+            <label htmlFor="invite_email" className="field-label">Email</label>
+            <input id="invite_email" name="email" type="email" required autoComplete="off" placeholder="staff@example.com" className="field" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Role</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <span id="invite_role_label" className="field-label">Role</span>
+            <input type="hidden" name="role" value={role} />
+            <div className="chips" role="radiogroup" aria-labelledby="invite_role_label">
               {ROLE_OPTIONS.map(r => (
-                <label key={r.value}
-                  className={`flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                    role === r.value
-                      ? 'border-brand bg-brand/5'
-                      : 'border-neutral-200 dark:border-neutral-800 hover:bg-white dark:hover:bg-white/5'
-                  }`}>
-                  <input type="radio" name="role" value={r.value} checked={role === r.value}
-                    onChange={() => setRole(r.value)} className="mt-1 accent-[var(--color-brand)]" />
-                  <span>
-                    <span className="block text-sm font-semibold">{r.label}</span>
-                    <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{r.desc}</span>
-                  </span>
-                </label>
+                <button key={r.value} type="button" role="radio" aria-checked={role === r.value}
+                  onClick={() => setRole(r.value)} className={`chip ${role === r.value ? 'chip-on' : ''}`}>
+                  {r.label}
+                </button>
               ))}
             </div>
+            <p className="page-sub mt-2.5">
+              {ROLE_OPTIONS.find(r => r.value === role)?.desc} You can change what each person sees after inviting them.
+            </p>
           </div>
-          <div className="flex flex-col-reverse sm:flex-row gap-3">
-            <button type="button" onClick={() => setIsOpen(false)} disabled={saving}
-              className="flex-1 px-4 py-2.5 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-xl font-medium transition-colors disabled:opacity-50">
+          <div className="flex flex-col-reverse md:flex-row md:justify-end gap-3">
+            <button type="button" onClick={() => setIsOpen(false)} disabled={saving} className="btn btn-secondary">
               Cancel
             </button>
-            <button type="submit" disabled={saving}
-              className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast hover:bg-brand-dark rounded-xl font-medium transition-colors disabled:opacity-50">
-              {saving ? 'Sending...' : 'Send Invite'}
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? 'Sending…' : 'Send invite'}
             </button>
           </div>
         </form>

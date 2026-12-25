@@ -23,8 +23,8 @@ body {
 }
 
 body {
-  background: #FAFAFA;
-  color: #0a0a0a;
+  background: #FCFCFA;
+  color: #131315;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -35,8 +35,8 @@ html.dark {
   color-scheme: dark;
 }
 html.dark body {
-  background: #0a0a0a;
-  color: #f5f5f5;
+  background: #131315;
+  color: #FAFAFA;
 }
 
 /* Custom scrollbar */
@@ -50,7 +50,7 @@ html.dark body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d4;
+  background: #CFCFC6;
   border-radius: 4px;
 }
 
@@ -60,6 +60,126 @@ html.dark body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-brand);
+}
+
+/* ============================================================
+   UI kit (the redesign's shared look). Use these class names on
+   pages instead of repeating long utility lists. Sizes follow the
+   design: 44px+ touch targets, pill buttons, 20px cards.
+   ============================================================ */
+@layer components {
+  /* --- Buttons: pills --- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-12 px-[22px] rounded-full font-semibold whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-brand text-brand-contrast hover:bg-brand-dark disabled:bg-neutral-100 disabled:text-neutral-600 dark:disabled:bg-neutral-800 dark:disabled:text-neutral-400;
+  }
+  .btn-secondary {
+    @apply bg-white text-neutral-950 border border-neutral-200 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-50 dark:border-neutral-800 dark:hover:bg-white/5 disabled:opacity-50;
+  }
+  .btn-dark {
+    @apply bg-neutral-950 text-white hover:bg-neutral-700 dark:bg-neutral-50 dark:text-neutral-950 dark:hover:bg-neutral-200 disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply bg-white text-red-700 border border-neutral-200 hover:bg-red-50 dark:bg-neutral-900 dark:text-red-400 dark:border-neutral-800 dark:hover:bg-red-500/10 disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply text-neutral-950 hover:bg-neutral-100 dark:text-neutral-50 dark:hover:bg-white/10 disabled:opacity-50;
+  }
+  /* The one main action of a screen (Save, Create challan) */
+  .btn-lg { @apply h-[58px] px-8 text-[19px]; }
+  .btn-sm { @apply h-10 px-4 text-[15px]; }
+  /* Round icon-only button; always give it an aria-label */
+  .btn-icon {
+    @apply inline-grid place-items-center shrink-0 w-[46px] h-[46px] rounded-full transition-colors bg-white text-neutral-950 border border-neutral-200 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-50 dark:border-neutral-800 dark:hover:bg-white/5 disabled:opacity-50;
+  }
+  .btn-icon-plain {
+    @apply inline-grid place-items-center shrink-0 w-11 h-11 rounded-full transition-colors text-neutral-950 hover:bg-neutral-100 dark:text-neutral-50 dark:hover:bg-white/10 disabled:opacity-50;
+  }
+  .link {
+    @apply font-semibold underline underline-offset-[3px] hover:opacity-80;
+  }
+
+  /* --- Filter chips (a row of them scrolls sideways on a phone: .chips) --- */
+  .chips {
+    @apply flex gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    @apply inline-flex items-center justify-center gap-1.5 shrink-0 h-11 px-4 rounded-full font-semibold whitespace-nowrap transition-colors cursor-pointer bg-white text-neutral-950 border border-neutral-200 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-50 dark:border-neutral-800 dark:hover:bg-white/5;
+  }
+  .chip-on, .chip[aria-pressed='true'], .chip[aria-current='page'], .chip[aria-selected='true'] {
+    @apply bg-neutral-950 text-white border-neutral-950 hover:bg-neutral-950 dark:bg-neutral-50 dark:text-neutral-950 dark:border-neutral-50 dark:hover:bg-neutral-50;
+  }
+
+  /* --- Form fields --- */
+  .field-label {
+    @apply block mb-1.5 text-base text-neutral-600 dark:text-neutral-400;
+  }
+  .field {
+    @apply block w-full h-[54px] px-4 rounded-[14px] border border-neutral-300 bg-white text-[18px] font-semibold text-neutral-950 placeholder:font-normal placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 disabled:text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-500 dark:disabled:bg-neutral-800;
+  }
+  textarea.field { @apply h-auto min-h-[96px] py-3 leading-snug; }
+  select.field { @apply pr-10; }
+  /* Compact field for table cells and dense desktop forms */
+  .field-sm { @apply h-11 px-3 rounded-xl text-base; }
+  /* Search box: a pill with an icon before the input */
+  .search {
+    @apply flex items-center gap-2.5 h-[52px] px-4 rounded-full bg-white text-neutral-600 border border-neutral-200 focus-within:ring-2 focus-within:ring-brand dark:bg-neutral-900 dark:text-neutral-400 dark:border-neutral-800;
+  }
+  .search input {
+    @apply flex-1 min-w-0 h-11 border-0 bg-transparent text-[17px] text-neutral-950 placeholder:text-neutral-600 focus:outline-none dark:text-neutral-50 dark:placeholder:text-neutral-400;
+  }
+
+  /* --- Surfaces --- */
+  .card {
+    @apply rounded-2xl bg-white border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-800;
+  }
+  /* Card of rows: put .row items inside */
+  .list-card {
+    @apply flex flex-col rounded-2xl bg-white border border-neutral-200 px-4 divide-y divide-neutral-100 dark:bg-neutral-900 dark:border-neutral-800 dark:divide-neutral-800;
+  }
+  .row {
+    @apply flex items-center gap-3 min-h-[64px] py-2.5;
+  }
+  .row-title { @apply text-[17px] font-semibold leading-tight break-words; }
+  .row-sub { @apply text-[15px] text-neutral-600 dark:text-neutral-400; }
+  .row-value { @apply text-[17px] font-semibold tabular-nums; }
+  /* Dark summary card (totals at the top of a screen) */
+  .hero {
+    @apply rounded-[22px] bg-neutral-950 text-white dark:bg-neutral-900 p-5;
+  }
+  .hero-label { @apply text-[15px] text-[#B9B9BE]; }
+  .hero-value { @apply text-[32px] font-semibold leading-none tracking-tight tabular-nums; }
+
+  /* --- Headings --- */
+  .page-title { @apply text-2xl md:text-[28px] font-semibold leading-tight tracking-tight break-words; }
+  .page-sub { @apply text-[15px] text-neutral-600 dark:text-neutral-400; }
+  .section-title { @apply text-base font-medium text-neutral-600 dark:text-neutral-400; }
+  .muted { @apply text-neutral-600 dark:text-neutral-400; }
+  /* Small status words: colour plus weight, no tinted box */
+  .status-warn { @apply font-semibold text-[#8A4B00] dark:text-[#F2B366]; }
+  .status-ok { @apply font-semibold text-[#1F6B2D] dark:text-[#8FD49B]; }
+  .status-bad { @apply font-semibold text-red-700 dark:text-red-400; }
+  .badge-count {
+    @apply inline-grid place-items-center min-w-[28px] h-7 px-2 rounded-full bg-brand text-brand-contrast text-sm font-semibold tabular-nums;
+  }
+
+  /* --- Tables (computer): wrap in <div class="card overflow-hidden"><div class="overflow-x-auto"> --- */
+  .tbl { @apply w-full border-separate border-spacing-0 tabular-nums; }
+  .tbl th { @apply text-left whitespace-nowrap px-5 py-2.5 text-sm font-medium text-neutral-600 border-b border-neutral-100 dark:text-neutral-400 dark:border-neutral-800; }
+  .tbl td { @apply px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800; }
+  .tbl tbody tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:hover td { @apply bg-neutral-50 dark:bg-white/5; }
+  .tbl .num { @apply text-right; }
+
+  /* --- A screen's main action, pinned to the bottom on a phone --- */
+  .action-bar {
+    @apply fixed bottom-0 inset-x-0 z-20 flex flex-col gap-3 px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-neutral-100 dark:bg-neutral-900 dark:border-neutral-800 md:static md:flex-row md:justify-end md:mt-6 md:px-0 md:py-0 md:bg-transparent md:border-0 dark:md:bg-transparent print:hidden;
+  }
+  .action-bar > .btn { @apply w-full md:w-auto; }
 }
 
 /* Force the challan print template back to light no matter the dashboard theme */

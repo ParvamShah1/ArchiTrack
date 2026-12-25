@@ -14,7 +14,7 @@ import { createSalesperson } from '@/app/actions/salespersons'
 const MAX = 2
 const ADD_NEW = '__add_new__'
 
-const selectClass = 'w-full px-4 py-3 text-base sm:text-sm bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
+const selectClass = 'field flex-1 min-w-0'
 
 export default function SalespersonPicker({
   salespersons = [],
@@ -92,7 +92,7 @@ export default function SalespersonPicker({
   function renderSlot(slot) {
     if (adding === slot) {
       return (
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <input
             type="text"
             value={newName}
@@ -103,34 +103,34 @@ export default function SalespersonPicker({
             className={selectClass}
           />
           <button type="button" onClick={handleAdd} disabled={saving || !newName.trim()}
-            className="px-4 min-h-[44px] bg-brand text-brand-contrast rounded-xl font-medium text-sm disabled:opacity-50">
+            className="btn btn-primary shrink-0">
             {saving ? 'Adding…' : 'Add'}
           </button>
           <button type="button" onClick={() => setAdding(null)} aria-label="Cancel"
-            className="inline-flex items-center justify-center w-11 h-11 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl">
-            <X size={18} />
+            className="btn-icon-plain">
+            <X size={20} />
           </button>
         </div>
       )
     }
     return (
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <select
           value={ids[slot] || ''}
           onChange={(e) => handleSelect(slot, e.target.value)}
           aria-label={slot === 0 ? label : `Second ${label.toLowerCase()}`}
           className={selectClass}
         >
-          <option value="">{slot === 0 ? '— No salesperson —' : '— Pick second salesperson —'}</option>
+          <option value="">{slot === 0 ? 'No salesperson' : 'Pick second salesperson'}</option>
           {optionsFor(slot).map(s => (
             <option key={s.id} value={s.id}>{s.name}{s.is_active === false ? ' (inactive)' : ''}</option>
           ))}
-          {canAdd && <option value={ADD_NEW}>+ Add new salesperson…</option>}
+          {canAdd && <option value={ADD_NEW}>+ Add new salesperson</option>}
         </select>
         {slot === 1 && (
           <button type="button" onClick={() => { setSlot(1, ''); setShowSecond(false) }} aria-label="Remove second salesperson"
-            className="inline-flex items-center justify-center w-11 h-11 flex-shrink-0 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl">
-            <X size={18} />
+            className="btn-icon-plain">
+            <X size={20} />
           </button>
         )}
       </div>
@@ -143,10 +143,10 @@ export default function SalespersonPicker({
       {ids.length === 0 && legacy && (
         <>
           <input type="hidden" name="salesperson_legacy" value={legacy} />
-          <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
-            <span className="min-w-0 flex-1">Old entry: <span className="font-semibold">“{legacy}”</span> — kept as typed until you pick a salesperson.</span>
+          <div className="flex items-center gap-2 text-[15px] status-warn font-normal">
+            <span className="min-w-0 flex-1">Old entry: <span className="font-semibold">“{legacy}”</span> is kept as typed until you pick a salesperson.</span>
             <button type="button" onClick={clearLegacy}
-              className="px-2 min-h-[32px] rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10">
+              className="btn btn-ghost btn-sm shrink-0">
               Remove
             </button>
           </div>
@@ -156,15 +156,15 @@ export default function SalespersonPicker({
       {(showSecond || ids.length > 1) ? renderSlot(1) : (
         ids.length === 1 && adding === null && (
           <button type="button" onClick={() => setShowSecond(true)}
-            className="inline-flex items-center gap-1.5 text-sm text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 min-h-[44px]">
-            <Plus size={16} /> Add second salesperson
+            className="btn btn-ghost btn-sm h-11 -ml-2">
+            <Plus size={18} /> Add second salesperson
           </button>
         )
       )}
       {list.length === 0 && !canAdd && (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">No salespersons yet — the owner can add them in Settings → Salespersons.</p>
+        <p className="text-[15px] muted">No salespersons yet. The owner can add them in Settings → Salespersons.</p>
       )}
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-[15px] status-bad">{error}</p>}
     </div>
   )
 }

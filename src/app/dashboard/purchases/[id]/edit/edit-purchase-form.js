@@ -4,11 +4,9 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { updatePurchase } from '@/app/actions/purchases'
 import { getCreditorProducts } from '@/app/actions/creditors'
-import { Plus, Trash2, Package } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
-import SearchableSelect from '@/components/searchable-select'
-import { useStockOptions, AddFromStock, StockLineNote, stockLine } from '@/components/purchases/stock-picker'
-import { autoGrowTextarea } from '@/lib/utils'
+import { useStockOptions, stockLine } from '@/components/purchases/stock-picker'
+import PurchaseFormView from '@/components/purchases/purchase-form-view'
 
 export default function EditPurchaseForm({ purchase, creditors, initialProducts, stockEnabled = false }) {
   const router = useRouter()
@@ -177,405 +175,45 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts,
   }))
 
   return (
-    <form
+    <PurchaseFormView
       onSubmit={handleSubmit}
       onKeyDown={handleEnterNav}
-      className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 md:p-8"
-    >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Creditor <span className="text-red-500">*</span>
-          </label>
-          <SearchableSelect
-            value={selectedCreditorId}
-            onChange={handleCreditorChange}
-            required
-            placeholder="Search creditor..."
-            options={creditors.map(c => ({ value: c.id, label: c.name }))}
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Purchase / Challan No.
-          </label>
-          <input
-            type="text"
-            value={purchaseNumber}
-            onChange={(e) => setPurchaseNumber(e.target.value)}
-            placeholder="From supplier's challan (optional)"
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Date <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        {stockEnabled && (
-          <AddFromStock options={stockOptions} disabled={!selectedCreditorId} onPick={addStockItem} />
-        )}
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Add Product
-          </label>
-          <SearchableSelect
-            value=""
-            onChange={(id) => { if (id) addProductItem(id) }}
-            disabled={!selectedCreditorId || loadingProducts || productOptions.length === 0}
-            placeholder={
-              !selectedCreditorId
-                ? 'Select a creditor first'
-                : loadingProducts
-                  ? 'Loading products...'
-                  : productOptions.length === 0
-                    ? 'This creditor has no products yet'
-                    : 'Search product...'
-            }
-            options={productOptions}
-          />
-        </div>
-        <div className="flex items-end">
-          <button
-            type="button"
-            onClick={addCustomItem}
-            disabled={!selectedCreditorId}
-            className="flex items-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Plus size={20} />
-            Add Custom Item
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-8">
-        <h3 className="text-lg font-semibold mb-4">Items</h3>
-
-        {items.length === 0 ? (
-          <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl p-12 text-center">
-            <Package size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
-            <p className="text-neutral-600 dark:text-neutral-400">No items added yet</p>
-          </div>
-        ) : (
-          <>
-            <div className="md:hidden space-y-4">
-              {items.map(item => (
-                <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
-                    <textarea
-                      rows={1}
-                      data-enter-nav
-                      value={item.description}
-                      onChange={(e) => updateItem(item.id, 'description', e.target.value)}
-                      onInput={autoGrowTextarea}
-                      placeholder="Product name"
-                      className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
-                      required
-                    />
-                    <StockLineNote item={item} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
-                      <input
-                        type="number"
-                        min={item.inventory_id ? 1 : 0.001}
-                        step={item.inventory_id ? 1 : 0.001}
-                        value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.rate}
-                        placeholder={stockEnabled ? 'Later' : undefined}
-                        onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
-                        className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-neutral-200 dark:border-neutral-800">
-                    <div>
-                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase">Amount</label>
-                      <span className="text-lg font-bold text-neutral-900 dark:text-neutral-100">₹{(item.amount || 0).toFixed(2)}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeItem(item.id)}
-                      className="text-red-600 dark:text-red-400 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors"
-                    >
-                      <Trash2 size={20} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden md:block border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-neutral-100 dark:bg-neutral-800">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
-                    <th className="px-4 py-3 text-center text-sm font-semibold w-32">Qty</th>
-                    <th className="px-4 py-3 text-right text-sm font-semibold w-32">Rate</th>
-                    <th className="px-4 py-3 text-right text-sm font-semibold w-32">Amount</th>
-                    <th className="px-4 py-3 w-16"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                  {items.map(item => (
-                    <tr key={item.id}>
-                      <td className="px-4 py-3">
-                        <textarea
-                          rows={1}
-                          data-enter-nav
-                          value={item.description}
-                          onChange={(e) => updateItem(item.id, 'description', e.target.value)}
-                          onInput={autoGrowTextarea}
-                          placeholder="Product name"
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
-                          required
-                        />
-                        <StockLineNote item={item} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <input
-                          type="number"
-                          min={item.inventory_id ? 1 : 0.001}
-                          step={item.inventory_id ? 1 : 0.001}
-                          value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
-                          required
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.rate}
-                          placeholder={stockEnabled ? 'Later' : undefined}
-                          onChange={(e) => updateItem(item.id, 'rate', e.target.value)}
-                          className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-right focus:outline-none focus:ring-2 focus:ring-brand"
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                        ₹{(item.amount || 0).toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.id)}
-                          className="p-2 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-neutral-50 dark:bg-neutral-900">
-                  <tr className="border-t border-neutral-200 dark:border-neutral-800">
-                    <td colSpan="5" className="px-4 py-2">
-                      <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
-                        <input
-                          type="checkbox"
-                          checked={taxIncludesCharges}
-                          onChange={(e) => setTaxIncludesCharges(e.target.checked)}
-                          className="accent-brand"
-                        />
-                        <span>Apply GST after Transport <span className="text-neutral-500 dark:text-neutral-500">(tax base includes charges)</span></span>
-                      </label>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan="3" className="px-4 py-2 text-right text-sm">Subtotal</td>
-                    <td className="px-4 py-2 text-right font-semibold tabular-nums">₹{subtotal.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                  <tr>
-                    <td colSpan="2" className="px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={cgstPercentage}
-                          onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                          placeholder="0"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right text-sm">CGST ({cgstPercentage}%)</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₹{cgstAmount.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                  <tr>
-                    <td colSpan="2" className="px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={sgstPercentage}
-                          onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                          placeholder="0"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right text-sm">SGST ({sgstPercentage}%)</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₹{sgstAmount.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                  <tr>
-                    <td colSpan="2" className="px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-sm text-neutral-600 dark:text-neutral-400">Transport</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={transportCharges}
-                          onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
-                          placeholder="0.00"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right text-sm">Transport Charges</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₹{transportCharges.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                  <tr className="border-t-2 border-neutral-300 dark:border-neutral-700">
-                    <td colSpan="3" className="px-4 py-4 text-right font-semibold text-lg">Total</td>
-                    <td className="px-4 py-4 text-right font-bold text-xl tabular-nums">₹{total.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            <div className="md:hidden mt-4 bg-neutral-50 dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
-              <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={taxIncludesCharges}
-                  onChange={(e) => setTaxIncludesCharges(e.target.checked)}
-                  className="mt-0.5 accent-brand"
-                />
-                <span>Apply GST after Transport <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + transport)</span></span>
-              </label>
-              <div className="flex justify-between text-sm">
-                <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
-                <span className="font-semibold tabular-nums">₹{subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={cgstPercentage}
-                    onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                    placeholder="0"
-                  />
-                </div>
-                <span className="tabular-nums">₹{cgstAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={sgstPercentage}
-                    onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                    placeholder="0"
-                  />
-                </div>
-                <span className="tabular-nums">₹{sgstAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm gap-4">
-                <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-400 dark:text-neutral-500">₹</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={transportCharges}
-                    onChange={(e) => setTransportCharges(parseFloat(e.target.value) || 0)}
-                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-between items-center pt-3 border-t border-neutral-300 dark:border-neutral-700 font-bold text-lg">
-                <span>Total</span>
-                <span className="tabular-nums">₹{total.toFixed(2)}</span>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="mb-8">
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-          Notes (optional)
-        </label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          placeholder="Invoice number, remarks, etc."
-          className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-        />
-      </div>
-
-      <div className="flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => router.push(`/dashboard/purchases/${purchase.id}`)}
-          className="px-6 py-3 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 rounded-xl font-medium transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isSubmitting || items.length === 0}
-          className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? 'Saving...' : 'Save Changes'}
-        </button>
-      </div>
-    </form>
+      creditors={creditors}
+      selectedCreditorId={selectedCreditorId}
+      onCreditorChange={handleCreditorChange}
+      purchaseNumber={purchaseNumber}
+      onPurchaseNumberChange={setPurchaseNumber}
+      date={date}
+      onDateChange={setDate}
+      stockEnabled={stockEnabled}
+      stockOptions={stockOptions}
+      onAddStock={addStockItem}
+      productOptions={productOptions}
+      loadingProducts={loadingProducts}
+      onAddProduct={addProductItem}
+      onAddCustom={addCustomItem}
+      items={items}
+      onItemChange={updateItem}
+      onItemRemove={removeItem}
+      quantityMin={(item) => (item.inventory_id ? 1 : 0.001)}
+      cgstPercentage={cgstPercentage}
+      onCgstChange={setCgstPercentage}
+      sgstPercentage={sgstPercentage}
+      onSgstChange={setSgstPercentage}
+      transportCharges={transportCharges}
+      onTransportChange={setTransportCharges}
+      taxIncludesCharges={taxIncludesCharges}
+      onTaxIncludesChargesChange={setTaxIncludesCharges}
+      subtotal={subtotal}
+      cgstAmount={cgstAmount}
+      sgstAmount={sgstAmount}
+      total={total}
+      notes={notes}
+      onNotesChange={setNotes}
+      onCancel={() => router.push(`/dashboard/purchases/${purchase.id}`)}
+      isSubmitting={isSubmitting}
+      submitLabel="Save changes"
+      submittingLabel="Saving…"
+    />
   )
 }

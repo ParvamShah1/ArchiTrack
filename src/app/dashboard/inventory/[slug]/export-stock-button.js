@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { FileDown } from 'lucide-react'
 import Modal from '@/components/modal'
 import { getInventoryDims } from '@/lib/inventory-dims'
 
@@ -239,66 +238,49 @@ export default function ExportStockButton({ companies, measurements, thicknesses
 
   return (
     <>
-      <button
-        onClick={openModal}
-        className="flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto"
-      >
-        <FileDown size={20} />
+      <button type="button" onClick={openModal} className="btn btn-secondary">
         Export PDF
       </button>
 
       {open && (
         <Modal onClose={() => !generating && setOpen(false)}>
-          <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-1">
-            Export Stock PDF
-          </h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            Choose the companies to include in the {productType.toLowerCase()} stock report{warehouseName ? ` for ${warehouseName}` : ''}
+          <h2 className="text-xl font-semibold mb-1">Export stock PDF</h2>
+          <p className="muted text-[15px] mb-4">
+            Choose the companies to include in the {productType.toLowerCase()} stock report{warehouseName ? ` for ${warehouseName}` : ''}.
           </p>
 
-          <label className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-800 cursor-pointer mb-2 min-h-[44px]">
+          <label className="flex items-center gap-3 min-h-[48px] cursor-pointer">
             <input
               type="checkbox"
               checked={allSelected}
               onChange={toggleAll}
               className="w-5 h-5 accent-brand"
             />
-            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-              Select All ({companies.length})
+            <span className="text-[17px] font-semibold">
+              All companies ({companies.length})
             </span>
           </label>
 
-          <div className="max-h-64 overflow-y-auto border border-neutral-200 dark:border-neutral-800 rounded-lg divide-y divide-neutral-100 dark:divide-neutral-800 mb-5">
+          <div className="max-h-[45dvh] overflow-y-auto card rounded-xl px-3 divide-y divide-neutral-100 dark:divide-neutral-800 mb-5">
             {companies.map(company => (
-              <label
-                key={company.id}
-                className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 min-h-[44px]"
-              >
+              <label key={company.id} className="flex items-center gap-3 min-h-[48px] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={selected.has(company.id)}
                   onChange={() => toggleCompany(company.id)}
                   className="w-5 h-5 accent-brand"
                 />
-                <span className="text-neutral-800 dark:text-neutral-200">{company.name}</span>
+                <span className="text-[17px] break-words min-w-0">{company.name}</span>
               </label>
             ))}
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row gap-3">
-            <button
-              onClick={() => setOpen(false)}
-              disabled={generating}
-              className="flex-1 px-4 py-2.5 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-xl font-medium transition-colors disabled:opacity-50"
-            >
+          <div className="flex flex-col-reverse sm:flex-row gap-2.5">
+            <button type="button" onClick={() => setOpen(false)} disabled={generating} className="btn btn-secondary flex-1">
               Cancel
             </button>
-            <button
-              onClick={handleDownload}
-              disabled={selected.size === 0 || generating}
-              className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast hover:bg-brand-dark rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {generating ? 'Generating...' : `Download (${selected.size})`}
+            <button type="button" onClick={handleDownload} disabled={selected.size === 0 || generating} className="btn btn-primary flex-1">
+              {generating ? 'Making PDF…' : `Export PDF (${selected.size})`}
             </button>
           </div>
         </Modal>

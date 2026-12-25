@@ -33,71 +33,43 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-bold text-brand">Edit Laminate Entry</h3>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-          >
-            <X size={20} />
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-5 md:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
+        <div className="flex justify-between items-center gap-3 mb-4">
+          <h3 className="text-[22px] font-semibold leading-tight">Edit laminate</h3>
+          <button type="button" onClick={onClose} className="btn-icon-plain -mr-2" aria-label="Close">
+            <X size={22} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Room */}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
             <div>
-              <label htmlFor="room" className="block text-sm font-medium mb-2">
-                Room <span className="text-red-500">*</span>
-              </label>
+              <label htmlFor="room" className="field-label">Room</label>
               <input
                 type="text"
                 id="room"
                 name="room"
                 defaultValue={laminate.room}
                 required
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                placeholder="e.g., Living Room"
+                className="field"
+                placeholder="Living room"
               />
             </div>
 
-            {/* Model Name */}
             <div>
-              <label htmlFor="model_name" className="block text-sm font-medium mb-2">
-                Model No. <span className="text-red-500">*</span>
-              </label>
+              <label htmlFor="model_name" className="field-label">Model number</label>
               <input
                 type="text"
                 id="model_name"
                 name="model_name"
                 required
                 defaultValue={laminate.model_name}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                placeholder="e.g., Premium Oak"
+                className="field"
               />
             </div>
 
-            {/* Date */}
             <div>
-              <label htmlFor="date" className="block text-sm font-medium mb-2">
-                Date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                id="date"
-                name="date"
-                required
-                defaultValue={laminate.date}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-            </div>
-
-            {/* Rate */}
-            <div>
-              <label htmlFor="rate" className="block text-sm font-medium mb-2">
-                Rate <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-              </label>
+              <label htmlFor="rate" className="field-label">Rate (optional)</label>
               <input
                 type="text"
                 id="rate"
@@ -105,33 +77,38 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
                 maxLength={60}
                 autoComplete="off"
                 defaultValue={rateInputValue(laminate)}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                placeholder="e.g., 120/sqft or 1250 per sheet"
+                className="field"
+                placeholder="120/sqft or 1250 per sheet"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="date" className="field-label">Date</label>
+              <input
+                type="date"
+                id="date"
+                name="date"
+                required
+                defaultValue={laminate.date}
+                className="field"
               />
             </div>
           </div>
 
-          {/* Description */}
           <div>
-            <label htmlFor="description" className="block text-sm font-medium mb-2">
-              Description <span className="text-red-500">*</span>
-            </label>
+            <label htmlFor="description" className="field-label">Description</label>
             <textarea
               id="description"
               name="description"
               required
               rows={2}
               defaultValue={laminate.description}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-              placeholder="Describe the laminate details"
+              className="field resize-none"
             />
           </div>
 
-          {/* Photo */}
           <div>
-            <label className="block text-sm font-medium mb-2">
-              Photos <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
+            <p className="field-label">Photos (optional)</p>
             <PhotoInput
               newFiles={photoFiles}
               onNewFiles={setPhotoFiles}
@@ -140,35 +117,22 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
             />
           </div>
 
-          {/* Notes */}
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium mb-2">
-              Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
+            <label htmlFor="notes" className="field-label">Notes (optional)</label>
             <textarea
               id="notes"
               name="notes"
               rows={2}
               defaultValue={laminate.notes || ''}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-              placeholder="Additional notes"
+              className="field resize-none"
             />
           </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-            >
-              {isSubmitting ? 'Updating...' : 'Update Entry'}
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1">
+              {isSubmitting ? 'Saving...' : 'Save laminate'}
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-            >
+            <button type="button" onClick={onClose} className="btn btn-secondary">
               Cancel
             </button>
           </div>

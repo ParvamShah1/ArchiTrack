@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { notFound } from 'next/navigation'
 import { getPurchase } from '@/app/actions/purchases'
 import { getCreditors, getCreditorProducts } from '@/app/actions/creditors'
@@ -27,20 +26,12 @@ export default async function EditPurchasePage({ params }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href={`/dashboard/purchases/${id}`}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Purchase
-        </Link>
-
-        <h1 className="text-3xl font-bold tracking-tight text-brand">
-          {purchase.purchase_number ? `Edit Purchase #${purchase.purchase_number}` : 'Edit Purchase'}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Modify items, rates and totals</p>
-      </div>
+      <ScreenHeader
+        back={`/dashboard/purchases/${id}`}
+        backLabel="Back to the bill"
+        title={purchase.purchase_number ? `Edit bill ${purchase.purchase_number}` : 'Edit bill'}
+        sub={purchase.creditor?.name || undefined}
+      />
 
       <EditPurchaseForm
         purchase={purchase}

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createWarehouse, updateWarehouse, deleteWarehouse, setDefaultWarehouse } from '@/app/actions/warehouses'
-import { Warehouse, Plus, Trash2, Pencil, X, Star } from 'lucide-react'
+import { Plus, Trash2, Pencil, X } from 'lucide-react'
 import SettingsRow from './settings-row'
 
 export default function WarehousesEditor({ warehouses = [] }) {
@@ -58,96 +58,80 @@ export default function WarehousesEditor({ warehouses = [] }) {
 
   function closeForm() { setIsOpen(false); setEditing(null) }
 
-  const inputClass = 'w-full px-4 py-3 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
-
   return (
     <SettingsRow
       title="Warehouses"
       hint="Places you keep stock. Sizes, thicknesses, grades and companies are shared; only quantities differ. With more than one, a warehouse picker and Transfer Stock button appear on the inventory pages."
       action={!showForm && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium text-sm transition-colors"
-        >
-          <Plus size={16} /> Add Warehouse
+        <button onClick={() => setIsOpen(true)} className="btn btn-primary">
+          <Plus size={20} /> Add
         </button>
       )}
     >
-
-      {warehouses.map(w => (
-        <div key={w.id} className="border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 mb-2 flex items-center gap-3">
-          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-neutral-100 dark:bg-white/5 hidden sm:flex items-center justify-center text-neutral-600 dark:text-neutral-300">
-            <Warehouse size={18} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate">
-              {w.name}
-              {w.is_default && (
-                <span className="ml-2 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">
-                  Default
+      {warehouses.length > 0 && (
+        <div className="list-card">
+          {warehouses.map(w => (
+            <div key={w.id} className="row flex-wrap">
+              <div className="flex-1 min-w-[55%] flex flex-col gap-px">
+                <span className="row-title">{w.name}</span>
+                <span className="row-sub break-words">
+                  {w.address || 'No address'}
+                  {w.is_default && ' · Default'}
                 </span>
-              )}
+              </div>
+              <div className="flex items-center shrink-0 -mr-2">
+                {!w.is_default && (
+                  <button onClick={() => handleSetDefault(w)} disabled={busyId === w.id} className="btn btn-ghost btn-sm h-11">
+                    Make default
+                  </button>
+                )}
+                <button onClick={() => { setEditing(w); setIsOpen(false) }} disabled={busyId === w.id} title="Edit warehouse" aria-label={`Edit warehouse ${w.name}`}
+                  className="btn-icon-plain">
+                  <Pencil size={20} />
+                </button>
+                {warehouses.length > 1 && !w.is_default && (
+                  <button onClick={() => handleDelete(w)} disabled={busyId === w.id} title="Delete warehouse" aria-label={`Delete warehouse ${w.name}`}
+                    className="btn-icon-plain text-red-700 dark:text-red-400">
+                    <Trash2 size={20} />
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="text-sm text-neutral-500 dark:text-neutral-400 truncate">
-              {w.address || 'No address'}
-            </div>
-          </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
-            {!w.is_default && (
-              <button onClick={() => handleSetDefault(w)} disabled={busyId === w.id} title="Make default"
-                className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
-                <Star size={17} />
-              </button>
-            )}
-            <button onClick={() => { setEditing(w); setIsOpen(false) }} disabled={busyId === w.id} title="Edit warehouse"
-              className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
-              <Pencil size={17} />
-            </button>
-            {warehouses.length > 1 && !w.is_default && (
-              <button onClick={() => handleDelete(w)} disabled={busyId === w.id} title="Delete warehouse"
-                className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50">
-                <Trash2 size={17} />
-              </button>
-            )}
-          </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {notice && (
-        <p className="text-emerald-700 dark:text-emerald-400 text-sm mt-2">{notice}</p>
+        <p role="status" className="status-ok mt-3">{notice}</p>
       )}
 
       {showForm && (
-        <form key={editing?.id || 'new'} onSubmit={handleSubmit}
-          className="mt-4 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-5 bg-neutral-50 dark:bg-neutral-900 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">{editing ? 'Edit Warehouse' : 'Add Warehouse'}</h3>
-            <button type="button" onClick={closeForm} aria-label="Cancel"
-              className="inline-flex items-center justify-center w-11 h-11 -m-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 rounded-lg">
-              <X size={18} />
+        <form key={editing?.id || 'new'} onSubmit={handleSubmit} className="card mt-3 p-4 md:p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[19px] font-semibold">{editing ? 'Edit warehouse' : 'Add warehouse'}</h3>
+            <button type="button" onClick={closeForm} aria-label="Cancel" className="btn-icon-plain -mr-2">
+              <X size={22} />
             </button>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Name</label>
-            <input name="name" required defaultValue={editing?.name || ''} placeholder="e.g. Godown 2" className={inputClass} />
+            <label htmlFor="warehouse_name" className="field-label">Name</label>
+            <input id="warehouse_name" name="name" required defaultValue={editing?.name || ''} placeholder="e.g. Godown 2" className="field" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Address <span className="text-neutral-400 font-normal">(optional)</span></label>
-            <input name="address" defaultValue={editing?.address || ''} placeholder="Area / landmark" className={inputClass} />
+            <label htmlFor="warehouse_address" className="field-label">Address (optional)</label>
+            <input id="warehouse_address" name="address" defaultValue={editing?.address || ''} placeholder="Area / landmark" className="field" />
           </div>
           {!editing && (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="page-sub">
               Every company gets a zero-stock grid in the new warehouse right away.
             </p>
           )}
-          <div className="flex flex-col-reverse sm:flex-row gap-3">
-            <button type="button" onClick={closeForm} disabled={saving}
-              className="flex-1 px-4 py-2.5 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-xl font-medium transition-colors disabled:opacity-50">
+          <div className="flex flex-col-reverse md:flex-row md:justify-end gap-3">
+            <button type="button" onClick={closeForm} disabled={saving} className="btn btn-secondary">
               Cancel
             </button>
-            <button type="submit" disabled={saving}
-              className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast hover:bg-brand-dark rounded-xl font-medium transition-colors disabled:opacity-50">
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add Warehouse'}
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add warehouse'}
             </button>
           </div>
         </form>

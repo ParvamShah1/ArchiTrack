@@ -82,8 +82,9 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
     onNewFiles(newFiles.filter(f => f !== file))
   }
 
-  const thumbClass = 'w-16 h-16 rounded-lg object-cover border border-neutral-200 dark:border-neutral-700'
-  const removeBtnClass = 'absolute -top-1.5 -right-1.5 w-6 h-6 inline-flex items-center justify-center bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 rounded-full shadow'
+  const thumbClass = 'w-16 h-16 rounded-xl object-cover border border-neutral-200 dark:border-neutral-800'
+  // 28px dot with an invisible 44px touch area around it
+  const removeBtnClass = 'absolute -top-2 -right-2 w-7 h-7 inline-flex items-center justify-center bg-neutral-950 text-white dark:bg-neutral-50 dark:text-neutral-950 rounded-full after:absolute after:-inset-2'
 
   return (
     <div>
@@ -116,23 +117,23 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
       )}
 
       {totalCount < MAX_PHOTOS && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
             disabled={compressing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
+            className="btn btn-secondary"
           >
-            {compressing ? <Loader2 size={17} className="animate-spin" /> : <Camera size={17} />}
-            {compressing ? 'Processing...' : 'Take Photo'}
+            {compressing ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
+            {compressing ? 'Processing...' : 'Camera'}
           </button>
           <button
             type="button"
             onClick={() => galleryRef.current?.click()}
             disabled={compressing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-xl font-medium text-sm transition-colors disabled:opacity-50"
+            className="btn btn-secondary"
           >
-            <ImageIcon size={17} />
+            <ImageIcon size={20} />
             Gallery
           </button>
         </div>
@@ -158,16 +159,12 @@ export function PhotoViewer({ paths, title, onClose }) {
   const current = Math.min(index, list.length - 1)
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-4 max-w-lg w-full max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-4 max-w-lg w-full max-h-[90dvh] overflow-y-auto">
       <div className="flex justify-between items-center mb-3">
-        <h3 className="font-semibold text-neutral-900 dark:text-neutral-100 truncate pr-2">
+        <h3 className="text-[17px] font-semibold truncate pr-2">
           {title || 'Photos'}{list.length > 1 ? ` · ${current + 1}/${list.length}` : ''}
         </h3>
-        <button
-          onClick={onClose}
-          className="p-2 -m-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
-          aria-label="Close"
-        >
+        <button type="button" onClick={onClose} className="btn-icon-plain -mr-2" aria-label="Close">
           <X size={20} />
         </button>
       </div>
@@ -219,7 +216,7 @@ export function PhotoViewer({ paths, title, onClose }) {
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Photo ${i + 1}`}
-              className={`w-2 h-2 rounded-full transition-colors ${i === current ? 'bg-neutral-800 dark:bg-white' : 'bg-neutral-300 dark:bg-neutral-600'}`}
+              className={`w-2.5 h-2.5 rounded-full transition-colors ${i === current ? 'bg-neutral-950 dark:bg-neutral-50' : 'bg-neutral-300 dark:bg-neutral-700'}`}
             />
           ))}
         </div>

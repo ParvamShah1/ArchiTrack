@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, ClipboardPaste, X, Trash2, Pencil, Check } from 'lucide-react'
+import { Plus, X, Trash2, Pencil, Check } from 'lucide-react'
 import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
 import { saveItemSheet, renameItemCode } from '@/app/actions/item-setup'
@@ -12,11 +12,12 @@ import { setProductTypeSupplier, setCompanySupplier, setItemSupplier } from '@/a
 import { normalizeCode, cleanCode, parseStock, parsePastedRows } from '@/lib/item-setup'
 import { parseStockLevel } from '@/lib/stock-levels'
 
-const cell = 'w-full px-3 py-2 text-base border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand'
-const changed = 'border-brand ring-1 ring-brand'
-const btn = 'inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl font-medium transition-colors disabled:opacity-50'
-const btnPlain = `${btn} border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5`
-const btnBrand = `${btn} bg-brand text-brand-contrast hover:bg-brand-dark`
+const cell = 'field field-sm'
+// A cell with an unsaved change
+const changed = 'border-neutral-950 ring-1 ring-neutral-950 dark:border-neutral-50 dark:ring-neutral-50'
+const btnPlain = 'btn btn-secondary'
+// Up to this many choices show as chips; more become a list you can search
+const MAX_CHIPS = 12
 
 const str = (v) => (v == null ? '' : String(v))
 let nextId = 1
@@ -250,7 +251,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   }
 
   if (!type) {
-    return <Empty>No product types yet. Add one in <Link href="/dashboard/settings" className="text-brand underline">Settings</Link> first.</Empty>
+    return <Empty>No product types yet. Add one in <Link href="/dashboard/settings" className="link">Settings</Link> first.</Empty>
   }
 
   // The company's supplier shows the product type's until the company has its own
@@ -271,29 +272,57 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
   return (
     <div>
       {/* What the sheet is for */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 mb-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="flex flex-col gap-4 mb-5">
         <div>
-          <label className="block text-sm font-medium mb-1">Product type</label>
-          <SearchableSelect options={productTypes.map(t => ({ value: t.slug, label: t.name }))} value={type.slug} onChange={(v) => v && v !== type.slug && go({ type: v })} searchInPanel />
+          <p className="section-title mb-2">Product type</p>
+          {productTypes.length <= MAX_CHIPS ? (
+            <div className="chips">
+              {productTypes.map(t => (
+                <button key={t.slug} type="button" onClick={() => t.slug !== type.slug && go({ type: t.slug })} aria-pressed={t.slug === type.slug} className="chip">{t.name}</button>
+              ))}
+            </div>
+          ) : (
+            <div className="md:max-w-sm">
+              <SearchableSelect options={productTypes.map(t => ({ value: t.slug, label: t.name }))} value={type.slug} onChange={(v) => v && v !== type.slug && go({ type: v })} searchInPanel />
+            </div>
+          )}
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">Company</label>
-          {companies.length ? (
-            <SearchableSelect options={companies.map(c => ({ value: c.id, label: c.name }))} value={company?.id || ''} onChange={(v) => v && v !== company?.id && go({ company: v })} searchInPanel />
+          <p className="section-title mb-2">Company</p>
+          {!companies.length ? (
+            <Link href={`/dashboard/inventory/${type.slug}/companies/new`} className={btnPlain}><Plus size={20} /> Add a company</Link>
+          ) : companies.length <= MAX_CHIPS ? (
+            <div className="chips">
+              {companies.map(c => (
+                <button key={c.id} type="button" onClick={() => c.id !== company?.id && go({ company: c.id })} aria-pressed={c.id === company?.id} className="chip">{c.name}</button>
+              ))}
+            </div>
           ) : (
-            <Link href={`/dashboard/inventory/${type.slug}/companies/new`} className={btnPlain}><Plus size={18} /> Add a company</Link>
+            <div className="md:max-w-sm">
+              <SearchableSelect options={companies.map(c => ({ value: c.id, label: c.name }))} value={company?.id || ''} onChange={(v) => v && v !== company?.id && go({ company: v })} searchInPanel />
+            </div>
           )}
         </div>
         {multiWarehouse && (
           <div>
-            <label className="block text-sm font-medium mb-1">Stock is for warehouse</label>
-            <SearchableSelect options={warehouses.map(w => ({ value: w.id, label: w.name }))} value={warehouseId} onChange={(v) => v && v !== warehouseId && go({ wh: v })} searchInPanel />
+            <p className="section-title mb-2">Stock is for warehouse</p>
+            {warehouses.length <= MAX_CHIPS ? (
+              <div className="chips">
+                {warehouses.map(w => (
+                  <button key={w.id} type="button" onClick={() => w.id !== warehouseId && go({ wh: w.id })} aria-pressed={w.id === warehouseId} className="chip">{w.name}</button>
+                ))}
+              </div>
+            ) : (
+              <div className="md:max-w-sm">
+                <SearchableSelect options={warehouses.map(w => ({ value: w.id, label: w.name }))} value={warehouseId} onChange={(v) => v && v !== warehouseId && go({ wh: v })} searchInPanel />
+              </div>
+            )}
           </div>
         )}
         {supplier && company && (
-          <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:max-w-3xl">
             <div>
-              <label className="block text-sm font-medium mb-1">Supplier for all {type.name}</label>
+              <label className="field-label">Supplier for all {type.name}</label>
               <SearchableSelect
                 options={supplier.creditors.map(c => ({ value: c.id, label: c.name }))}
                 value={supplier.typeSupplierId}
@@ -304,7 +333,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Supplier for {company.name}</label>
+              <label className="field-label">Supplier for {company.name}</label>
               <SearchableSelect
                 options={supplier.creditors.map(c => ({ value: c.id, label: c.name }))}
                 value={companyOwnSupplier || supplier.typeSupplierId}
@@ -314,10 +343,10 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                 searchInPanel
               />
               {!companyOwnSupplier && supplier.typeSupplierId && (
-                <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Same as all {type.name}</p>
+                <p className="muted text-[15px] mt-1">Same as all {type.name}</p>
               )}
             </div>
-          </>
+          </div>
         )}
       </div>
 
@@ -326,14 +355,13 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
       ) : !axisLabel ? (
         <Empty>
           {type.name} items are a combination of two things (for example size × thickness), so they are set up on the stock grid.{' '}
-          <Link href={`/dashboard/inventory/${type.slug}?company=${company.id}`} className="text-brand underline">Open the grid</Link>
-          {' '}· values are added in <Link href="/dashboard/settings" className="text-brand underline">Settings</Link>.
+          <Link href={`/dashboard/inventory/${type.slug}?company=${company.id}`} className="link">Open the grid</Link>{'. '}Values are added in <Link href="/dashboard/settings" className="link">Settings</Link>.
         </Empty>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-2 mb-3">
-            <button type="button" onClick={() => addRow()} className={btnPlain}><Plus size={18} /> Add row</button>
-            <button type="button" onClick={() => setPasteOpen(true)} className={btnPlain}><ClipboardPaste size={18} /> Paste from Excel</button>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <button type="button" onClick={() => addRow()} className={btnPlain}><Plus size={20} /> Add row</button>
+            <button type="button" onClick={() => setPasteOpen(true)} className={btnPlain}>Paste from Excel</button>
             {levelsOn && (
               <div className="flex items-center gap-2">
                 <input
@@ -342,34 +370,36 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   onChange={(e) => setFillLevel(e.target.value)}
                   placeholder="Low level"
                   aria-label="Low level for all rows"
-                  className={`${cell} w-28 min-h-[44px]`}
+                  className={`${cell} w-28 h-12`}
                 />
                 <button type="button" onClick={applyFillLevel} className={btnPlain}>Set for all rows</button>
               </div>
             )}
           </div>
 
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-x-auto">
-            <table className="w-full text-sm min-w-[560px]">
+          {/* A sheet: on a phone it scrolls sideways */}
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+            <table className="tbl min-w-[640px] [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
-                  <th className="px-3 py-2.5 font-medium">{axisLabel}</th>
-                  <th className="px-3 py-2.5 font-medium w-28">{multiWarehouse ? `Stock · ${warehouses.find(w => w.id === warehouseId)?.name || 'warehouse'}` : 'Stock'}</th>
-                  {levelsOn && <th className="px-3 py-2.5 font-medium w-28">Low level</th>}
-                  {namesOn && <th className="px-3 py-2.5 font-medium">Other names</th>}
-                  {supplier && <th className="px-3 py-2.5 font-medium w-56">Supplier</th>}
+                <tr>
+                  <th>{axisLabel}</th>
+                  <th className="w-28">{multiWarehouse ? `Stock, ${warehouses.find(w => w.id === warehouseId)?.name || 'warehouse'}` : 'Stock'}</th>
+                  {levelsOn && <th className="w-28">Low level</th>}
+                  {namesOn && <th>Other names</th>}
+                  {supplier && <th className="w-56">Supplier</th>}
                   <th className="w-12" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              <tbody>
                 {rows.length === 0 && newRows.length === 0 && (
-                  <tr><td colSpan={6} className="px-3 py-8 text-center text-neutral-500">No items yet — add a row or paste from Excel.</td></tr>
+                  <tr><td colSpan={6} className="muted py-6">No items yet. Add a row or paste from Excel.</td></tr>
                 )}
                 {rows.map(row => {
                   const e = edits[row.code] || {}
                   return (
                     <tr key={row.code}>
-                      <td className="px-3 py-2 font-medium break-words">
+                      <td className="font-semibold break-words">
                         {renaming?.code === row.code ? (
                           <div className="flex items-center gap-1 min-w-[190px]">
                             <input
@@ -385,11 +415,11 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                               className={`${cell} ${changed}`}
                             />
                             <button type="button" onClick={saveRename} disabled={renaming.busy} aria-label="Save code" title="Save code"
-                              className="inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-xl bg-brand text-brand-contrast hover:bg-brand-dark disabled:opacity-50">
+                              className="btn-icon-plain bg-brand text-brand-contrast hover:bg-brand-dark dark:text-brand-contrast dark:hover:bg-brand-dark">
                               <Check size={18} />
                             </button>
                             <button type="button" onClick={() => setRenaming(null)} disabled={renaming.busy} aria-label="Cancel" title="Cancel"
-                              className="inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-xl text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 disabled:opacity-50">
+                              className="btn-icon-plain">
                               <X size={18} />
                             </button>
                           </div>
@@ -397,31 +427,31 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                           <div className="flex items-center gap-1">
                             <span className="min-w-0">{row.code}</span>
                             <button type="button" onClick={() => startRename(row)} aria-label={`Correct the ${axisLabel.toLowerCase()} ${row.code}`} title={`Correct this ${axisLabel.toLowerCase()}`}
-                              className="inline-flex items-center justify-center w-11 h-11 -my-1.5 flex-shrink-0 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/10">
-                              <Pencil size={15} />
+                              className="btn-icon-plain -my-1.5 muted">
+                              <Pencil size={16} />
                             </button>
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2">
+                      <td>
                         {row.stock == null ? (
-                          <span className="text-xs text-neutral-400">Not in this warehouse</span>
+                          <span className="muted text-[15px]">Not in this warehouse</span>
                         ) : (
                           <input inputMode="numeric" aria-label={`Stock of ${row.code}`} value={e.stock ?? str(row.stock)} onChange={(ev) => edit(row, 'stock', ev.target.value)} className={`${cell} ${e.stock !== undefined ? changed : ''}`} />
                         )}
                       </td>
                       {levelsOn && (
-                        <td className="px-3 py-2">
+                        <td>
                           <input inputMode="decimal" aria-label={`Low level of ${row.code}`} value={e.level ?? str(row.level)} onChange={(ev) => edit(row, 'level', ev.target.value)} placeholder="—" className={`${cell} ${e.level !== undefined ? changed : ''}`} />
                         </td>
                       )}
                       {namesOn && (
-                        <td className="px-3 py-2">
+                        <td>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {row.names.filter(n => !removedNames.has(n.id)).map(n => (
-                              <span key={n.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-lg bg-neutral-100 dark:bg-white/10 text-xs">
+                              <span key={n.id} className="inline-flex items-center h-11 pl-3 rounded-full border border-neutral-200 dark:border-neutral-800 text-[15px] font-semibold whitespace-nowrap">
                                 {n.name}
-                                <button type="button" onClick={() => removeName(n)} aria-label={`Remove ${n.name}`} className="p-1 text-neutral-500 hover:text-red-600"><X size={12} /></button>
+                                <button type="button" onClick={() => removeName(n)} aria-label={`Remove ${n.name}`} className="w-10 h-11 inline-grid place-items-center rounded-r-full muted hover:text-red-700 dark:hover:text-red-400"><X size={16} /></button>
                               </span>
                             ))}
                             <input aria-label={`Add names for ${row.code}`} value={e.addNames ?? ''} onChange={(ev) => edit(row, 'addNames', ev.target.value)} placeholder="Add names, comma separated" className={`${cell} flex-1 min-w-[160px] ${e.addNames ? changed : ''}`} />
@@ -429,12 +459,12 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                         </td>
                       )}
                       {supplier && (
-                        <td className="px-3 py-2">
+                        <td>
                           <select
                             aria-label={`Supplier of ${row.code}`}
                             value={rowSupplierValue(rowSupplier(row))}
                             onChange={(ev) => changeSupplier('item', ev.target.value, row)}
-                            className={`${cell} ${rowSupplierValue(rowSupplier(row)) ? 'font-medium' : defaultSupplierName ? '' : 'text-neutral-500'}`}
+                            className={`${cell} ${rowSupplierValue(rowSupplier(row)) ? '' : defaultSupplierName ? 'font-normal' : 'font-normal text-neutral-600 dark:text-neutral-400'}`}
                           >
                             {supplierOptions}
                           </select>
@@ -445,72 +475,69 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   )
                 })}
                 {newRows.map(r => (
-                  <tr key={r.id} className="bg-brand/5">
-                    <td className="px-3 py-2">
+                  <tr key={r.id}>
+                    <td>
                       <input aria-label={`New ${axisLabel.toLowerCase()}`} value={r.code} onChange={(ev) => editNew(r.id, 'code', ev.target.value)} placeholder={`New ${axisLabel.toLowerCase()}`} autoFocus={!r.code} className={cell} />
                     </td>
-                    <td className="px-3 py-2">
+                    <td>
                       <input inputMode="numeric" aria-label="Stock" value={r.stock} onChange={(ev) => editNew(r.id, 'stock', ev.target.value)} placeholder="0" className={cell} />
                     </td>
                     {levelsOn && (
-                      <td className="px-3 py-2">
+                      <td>
                         <input inputMode="decimal" aria-label="Low level" value={newRowLevel(r)} onChange={(ev) => editNew(r.id, 'level', ev.target.value)} placeholder="—" className={cell} />
                       </td>
                     )}
                     {namesOn && (
-                      <td className="px-3 py-2">
+                      <td>
                         <input aria-label="Other names" value={r.addNames} onChange={(ev) => editNew(r.id, 'addNames', ev.target.value)} placeholder="Other names, comma separated" className={cell} />
                       </td>
                     )}
                     {supplier && (
-                      <td className="px-3 py-2">
+                      <td>
                         <select
                           aria-label="Supplier"
                           value={rowSupplierValue(r.supplierId)}
                           onChange={(ev) => editNew(r.id, 'supplierId', ev.target.value)}
-                          className={`${cell} ${rowSupplierValue(r.supplierId) ? 'font-medium' : defaultSupplierName ? '' : 'text-neutral-500'}`}
+                          className={`${cell} ${rowSupplierValue(r.supplierId) ? '' : defaultSupplierName ? 'font-normal' : 'font-normal text-neutral-600 dark:text-neutral-400'}`}
                         >
                           {supplierOptions}
                         </select>
                       </td>
                     )}
-                    <td className="px-1 py-2">
-                      <button type="button" onClick={() => setNewRows(prev => prev.filter(x => x.id !== r.id))} aria-label="Remove row" className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10">
-                        <Trash2 size={16} />
+                    <td className="!px-1">
+                      <button type="button" onClick={() => setNewRows(prev => prev.filter(x => x.id !== r.id))} aria-label="Remove row" className="btn-icon-plain muted">
+                        <Trash2 size={18} />
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Same as Add Custom Item on a challan: add the next row without scrolling back up */}
-          <button
-            type="button"
-            onClick={() => addRow()}
-            className="mt-3 w-full flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-          >
+          <button type="button" onClick={() => addRow()} className="btn btn-secondary w-full mt-3">
             <Plus size={20} />
             Add row
           </button>
 
           {companies.length > 1 && (
-            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="muted text-[15px] mt-2">
               A new {axisLabel.toLowerCase()} is added for every {type.name} company (at zero stock for the others).
             </p>
           )}
 
-          <div className="sticky bottom-0 mt-4 py-3 bg-neutral-50/95 dark:bg-[#0f0f10]/95 backdrop-blur flex flex-wrap items-center gap-3">
-            <button type="button" onClick={save} disabled={saving || dirtyCount === 0} className={btnBrand}>
-              {saving ? 'Saving…' : dirtyCount ? `Save ${dirtyCount} ${dirtyCount === 1 ? 'row' : 'rows'}` : 'Nothing to save'}
-            </button>
+          <div className="action-bar md:items-center">
             {message && (
-              <div className={`text-sm ${message.error ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+              <div className={`text-[15px] md:mr-auto ${message.error ? 'status-bad' : 'status-ok'}`}>
                 {message.text}
-                {message.warnings?.map((w, i) => <p key={i} className="text-amber-700 dark:text-amber-400">{w}</p>)}
+                {message.warnings?.map((w, i) => <p key={i} className="status-warn">{w}</p>)}
               </div>
             )}
+            <button type="button" onClick={save} disabled={saving || dirtyCount === 0} className="btn btn-primary btn-lg">
+              {saving ? 'Saving…' : dirtyCount ? `Save ${dirtyCount} ${dirtyCount === 1 ? 'row' : 'rows'}` : 'Nothing to save'}
+            </button>
           </div>
         </>
       )}
@@ -521,11 +548,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
 }
 
 function Empty({ children }) {
-  return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 text-center text-neutral-600 dark:text-neutral-400">
-      {children}
-    </div>
-  )
+  return <p className="muted py-6 max-w-2xl">{children}</p>
 }
 
 function PasteModal({ axisLabel, levelsOn, namesOn, onClose, onApply }) {
@@ -533,25 +556,27 @@ function PasteModal({ axisLabel, levelsOn, namesOn, onClose, onApply }) {
   const parsed = useMemo(() => parsePastedRows(text), [text])
   const columns = [axisLabel, 'Stock', ...(levelsOn ? ['Low level'] : []), ...(namesOn ? ['Other names'] : [])]
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-xl max-h-[90dvh] overflow-y-auto">
-      <h2 className="text-lg font-bold">Paste from Excel</h2>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 mb-3">
-        Copy the rows in Excel and paste them here. Columns in this order: <b>{columns.join(' · ')}</b>
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-xl max-h-[90dvh] overflow-y-auto">
+      <h2 className="text-xl font-semibold">Paste from Excel</h2>
+      <p className="muted text-[15px] mt-0.5 mb-3">
+        Copy the rows in Excel and paste them here. Columns in this order: <b>{columns.join(', ')}</b>
         {!levelsOn && namesOn ? ' (leave the third column empty)' : ''}. Only the first column is needed.
         A {axisLabel.toLowerCase()} already on the sheet is updated; the rest are added as new rows.
       </p>
+      <label htmlFor="paste-rows" className="field-label">Rows</label>
       <textarea
+        id="paste-rows"
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={10}
         autoFocus
         placeholder={`TW-101\t40\t10\nTW-102\t0\t10`}
-        className="w-full px-3 py-2 text-base font-mono border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
+        className="field font-mono font-normal text-base"
       />
-      <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">{parsed.length} {parsed.length === 1 ? 'row' : 'rows'} read. Nothing is saved until you press Save on the sheet.</p>
-      <div className="flex justify-end gap-2 mt-4">
-        <button type="button" onClick={onClose} className={btnPlain}>Cancel</button>
-        <button type="button" onClick={() => onApply(parsed)} disabled={parsed.length === 0} className={btnBrand}>Put on the sheet</button>
+      <p className="muted text-[15px] mt-2">{parsed.length} {parsed.length === 1 ? 'row' : 'rows'} read. Nothing is saved until you press Save on the sheet.</p>
+      <div className="flex flex-col-reverse sm:flex-row gap-2.5 mt-4">
+        <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
+        <button type="button" onClick={() => onApply(parsed)} disabled={parsed.length === 0} className="btn btn-primary flex-1">Put on the sheet</button>
       </div>
     </Modal>
   )

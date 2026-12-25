@@ -1,185 +1,139 @@
 import Link from 'next/link'
+import { Pencil, Plus } from 'lucide-react'
 import { formatDate, formatPhone } from '@/lib/utils'
 import { customerPlace } from '@/lib/customer-address'
 import DeleteCustomerButton from './delete-button'
-import SearchInput from '@/app/components/search-input'
+import CustomerSearch from './customer-search'
 import Pagination from '@/app/components/pagination'
 
-export default function CustomerList({ customers, isManager, isViewer, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
-  return (
-    <div className="space-y-4">
-      <SearchInput placeholder="Search by name, phone, email, area, city or station..." />
+const money = (n) => `₹${Math.abs(n).toLocaleString('en-IN')}`
 
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        {/* Mobile: stacked cards */}
-        <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-          {customers.length === 0 ? (
-            <p className="px-4 py-12 text-center text-neutral-500 dark:text-neutral-400">
-              {hasSearch ? 'No customers match your search' : 'No customers yet'}
-            </p>
-          ) : (
-            customers.map((customer) => (
-              <div key={customer.id} className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{customer.name}{customer.is_walkin && (
-                      <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
-                    )}</p>
-                    <p className="text-sm text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>
-                    {customerPlace(customer) && (
-                      <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{customerPlace(customer)}</p>
-                    )}
-                    {customer.email && (
-                      <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{customer.email}</p>
-                    )}
-                  </div>
+/** "₹41,567 due" / "₹6,313 Advance" / "₹0": the customer's balance today. */
+function Balance({ pending }) {
+  if (pending > 0) return <><span className="row-value">{money(pending)}</span> <span className="status-warn text-[15px]">due</span></>
+  if (pending < 0) return <><span className="row-value">{money(pending)}</span> <span className="status-ok text-[15px]">Advance</span></>
+  return <span className="row-value muted">₹0</span>
+}
+
+export default function CustomerList({ customers, isManager, isViewer, canCreate = false, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
+  const ledgerHref = (c) => `/dashboard/customers/${c.id}/payments`
+  const editHref = (c) => `/dashboard/customers/${c.id}/edit`
+  // Where a row leads: the ledger for those who may see it, else the edit form
+  const rowHref = (c) => (isManager ? ledgerHref(c) : !isViewer ? editHref(c) : null)
+
+  const empty = (
+    <div className="card p-6 flex flex-col items-start gap-4">
+      <p className="muted">{hasSearch ? 'No customers match your search.' : 'No customers yet.'}</p>
+      {!hasSearch && canCreate && (
+        <Link href="/dashboard/customers/new" className="btn btn-primary">
+          <Plus size={20} />
+          Customer
+        </Link>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-4">
+      <CustomerSearch />
+
+      {customers.length === 0 ? empty : (
+        <>
+          {/* Phone: rows */}
+          <div className="list-card md:hidden">
+            {customers.map((customer) => {
+              const href = rowHref(customer)
+              const sub = [customer.is_walkin && 'Walk-in', customerPlace(customer), formatPhone(customer.phone)].filter(Boolean).join(' · ')
+              const body = (
+                <>
+                  <span className="flex-1 min-w-0 flex flex-col gap-px">
+                    <span className="row-title">{customer.name}</span>
+                    {sub && <span className="row-sub break-words">{sub}</span>}
+                  </span>
                   {isManager && (
-                    <div className="flex-shrink-0 text-right">
-                      {customer.total_pending > 0 ? (
-                        <Link
-                          href={`/dashboard/customers/${customer.id}/payments`}
-                          className="font-semibold text-orange-600 dark:text-orange-400 hover:underline"
-                        >
-                          ₹{customer.total_pending.toLocaleString('en-IN')}
-                        </Link>
-                      ) : customer.total_pending < 0 ? (
-                        <Link
-                          href={`/dashboard/customers/${customer.id}/payments`}
-                          className="font-semibold text-green-600 dark:text-green-400 hover:underline"
-                          title="Advance balance"
-                        >
-                          ₹{Math.abs(customer.total_pending).toLocaleString('en-IN')} Cr
-                        </Link>
-                      ) : (
-                        <span className="text-green-600 dark:text-green-400 font-medium">₹0</span>
-                      )}
-                      <p className="text-[10px] uppercase tracking-wider text-neutral-400 mt-0.5">Pending</p>
-                    </div>
+                    <span className="shrink-0 text-right whitespace-nowrap">
+                      <Balance pending={customer.total_pending} />
+                    </span>
+                  )}
+                </>
+              )
+              return (
+                <div key={customer.id} className="row">
+                  {href ? (
+                    <Link href={href} className="flex-1 min-w-0 flex items-center gap-3 min-h-[44px]">{body}</Link>
+                  ) : (
+                    <div className="flex-1 min-w-0 flex items-center gap-3">{body}</div>
+                  )}
+                  {/* The customer's own screen has Edit and Delete; without the ledger they sit here */}
+                  {!isManager && canDelete && (
+                    <DeleteCustomerButton id={customer.id} name={customer.name} />
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Added {formatDate(customer.created_at)}</p>
-                  <div className="flex gap-2">
-                    {isManager && (
-                      <Link
-                        href={`/dashboard/customers/${customer.id}/payments`}
-                        className="px-3 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        Payments
-                      </Link>
-                    )}
-                    {!isViewer && (
-                      <Link
-                        href={`/dashboard/customers/${customer.id}/edit`}
-                        className="px-3 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        Edit
-                      </Link>
-                    )}
-                    {canDelete && (
-                      <DeleteCustomerButton id={customer.id} name={customer.name} />
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+              )
+            })}
+          </div>
 
-        {/* Desktop: table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
-              <tr>
-                <th className="text-left px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Name</th>
-                <th className="text-left px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Phone</th>
-                <th className="text-left px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Email</th>
-                {isManager && (
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Pending Payment</th>
-                )}
-                <th className="text-left px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Added</th>
-                <th className="text-right px-6 py-4 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-              {customers.length === 0 ? (
-                <tr>
-                  <td colSpan={isManager ? 6 : 5} className="px-6 py-12 text-center text-neutral-500 dark:text-neutral-400">
-                    {hasSearch ? 'No customers match your search' : 'No customers yet'}
-                  </td>
-                </tr>
-              ) : (
-                customers.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="font-medium text-neutral-900 dark:text-neutral-100">{customer.name}{customer.is_walkin && (
-                      <span className="ml-2 align-middle text-xs bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">Walk-in</span>
-                    )}</p>
-                      {customerPlace(customer) && (
-                        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{customerPlace(customer)}</p>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-neutral-700 dark:text-neutral-300">{formatPhone(customer.phone)}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-neutral-600 dark:text-neutral-400">{customer.email || '—'}</p>
-                    </td>
-                    {isManager && (
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {customer.total_pending > 0 ? (
-                          <Link
-                            href={`/dashboard/customers/${customer.id}/payments`}
-                            className="font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 hover:underline"
-                          >
-                            ₹{customer.total_pending.toLocaleString('en-IN')}
-                          </Link>
-                        ) : customer.total_pending < 0 ? (
-                          <Link
-                            href={`/dashboard/customers/${customer.id}/payments`}
-                            className="font-semibold text-green-600 dark:text-green-400 hover:underline"
-                            title="Advance balance"
-                          >
-                            ₹{Math.abs(customer.total_pending).toLocaleString('en-IN')} Cr
-                          </Link>
+          {/* Computer: table */}
+          <div className="card overflow-hidden hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    {isManager && <th className="num">Balance</th>}
+                    <th>Added</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customers.map((customer) => (
+                    <tr key={customer.id}>
+                      <td>
+                        {rowHref(customer) ? (
+                          <Link href={rowHref(customer)} className="font-semibold hover:underline">{customer.name}</Link>
                         ) : (
-                          <span className="text-green-600 dark:text-green-400 font-medium">₹0</span>
+                          <span className="font-semibold">{customer.name}</span>
+                        )}
+                        {customer.is_walkin && <span className="muted"> · Walk-in</span>}
+                        {customerPlace(customer) && (
+                          <p className="text-[15px] muted">{customerPlace(customer)}</p>
                         )}
                       </td>
-                    )}
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{formatDate(customer.created_at)}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex justify-end gap-2">
-                        {isManager && (
-                          <Link
-                            href={`/dashboard/customers/${customer.id}/payments`}
-                            className="px-3 py-1.5 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            Payments
+                      <td className="whitespace-nowrap">{formatPhone(customer.phone)}</td>
+                      <td className="muted">{customer.email || '—'}</td>
+                      {isManager && (
+                        <td className="num whitespace-nowrap">
+                          <Link href={ledgerHref(customer)} className="hover:underline">
+                            <Balance pending={customer.total_pending} />
                           </Link>
-                        )}
-                        {!isViewer && (
-                          <Link
-                            href={`/dashboard/customers/${customer.id}/edit`}
-                            className="px-3 py-1.5 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            Edit
-                          </Link>
-                        )}
-                        {canDelete && (
-                          <DeleteCustomerButton id={customer.id} name={customer.name} />
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                        </td>
+                      )}
+                      <td className="muted whitespace-nowrap">{formatDate(customer.created_at)}</td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          {isManager && (
+                            <Link href={ledgerHref(customer)} className="btn btn-secondary btn-sm">Ledger</Link>
+                          )}
+                          {!isViewer && (
+                            <Link href={editHref(customer)} aria-label={`Edit ${customer.name}`} className="btn-icon-plain">
+                              <Pencil size={20} />
+                            </Link>
+                          )}
+                          {canDelete && (
+                            <DeleteCustomerButton id={customer.id} name={customer.name} />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
 
       <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />
     </div>

@@ -3,13 +3,10 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, Plus } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { formatQty } from '@/lib/stock-levels'
 import { poStatusText } from '@/lib/purchase-orders'
 import { addPOItem } from '@/app/actions/purchase-orders'
-
-const inputClass =
-  'w-full px-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand'
 
 export default function StockAlertsList({ out, low, initialTab = 'out', purchaseOrdersOn = false }) {
   const [tab, setTab] = useState(initialTab)
@@ -30,91 +27,100 @@ export default function StockAlertsList({ out, low, initialTab = 'out', purchase
     (!companyId || a.companyId === companyId) &&
     words.every(w => a.realName.toLowerCase().includes(w))
   )
-  const qtyClass = tab === 'out' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
+  const qtyClass = tab === 'out' ? 'status-bad' : 'status-warn'
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {/* Tabs */}
-      <div className="inline-flex p-1 rounded-xl bg-neutral-100 dark:bg-white/5">
-        <TabButton active={tab === 'out'} onClick={() => setTab('out')} dot="bg-red-500" label="Out of stock" count={out.length} />
-        <TabButton active={tab === 'low'} onClick={() => setTab('low')} dot="bg-amber-500" label="Low stock" count={low.length} />
+      <div className="chips">
+        <button type="button" onClick={() => setTab('out')} aria-pressed={tab === 'out'} className="chip">
+          Out of stock <span className="tabular-nums font-normal">{out.length}</span>
+        </button>
+        <button type="button" onClick={() => setTab('low')} aria-pressed={tab === 'low'} className="chip">
+          Running low <span className="tabular-nums font-normal">{low.length}</span>
+        </button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item…" className={`${inputClass} pl-10`} />
-        </div>
+      <div className="flex flex-col md:flex-row gap-3">
+        <label className="search flex-1">
+          <Search size={20} />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item" aria-label="Search item" />
+        </label>
         {companies.length > 1 && (
-          <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={`${inputClass} sm:w-64`}>
+          <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
             <option value="">All companies</option>
             {companies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         )}
       </div>
 
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        {shown.length === 0 ? (
-          <p className="px-5 py-12 text-center text-neutral-500">
-            {items.length === 0
-              ? (tab === 'out' ? 'Every tracked item has stock' : 'No tracked item is at or below its level')
-              : 'No items match'}
-          </p>
-        ) : (
-          <>
-            {/* Mobile: cards */}
-            <ul className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-              {shown.map(a => (
-                <li key={a.key} className="px-4 py-3">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{a.realName}</p>
-                  <p className="mt-1 text-sm text-neutral-500 tabular-nums">
-                    In stock <span className={`font-semibold ${qtyClass}`}>{formatQty(a.quantity)}</span>
-                    {' · '}Level {formatQty(a.lowLevel)}
-                    {' · '}Short by <span className="font-medium text-neutral-800 dark:text-neutral-200">{formatQty(shortBy(a))}</span>
-                  </p>
-                  {purchaseOrdersOn && <div className="mt-2"><POCell alert={a} /></div>}
-                </li>
-              ))}
-            </ul>
-            {/* Desktop: table */}
-            <table className="hidden md:table w-full text-sm">
-              <thead>
-                <tr className="text-left text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">
-                  <th className="px-5 py-3 font-medium">Item</th>
-                  <th className="px-5 py-3 font-medium text-right">In stock</th>
-                  <th className="px-5 py-3 font-medium text-right">Level</th>
-                  <th className="px-5 py-3 font-medium text-right">Short by</th>
-                  {purchaseOrdersOn && <th className="px-5 py-3 font-medium">Purchase order</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {shown.map(a => (
-                  <tr key={a.key}>
-                    <td className="px-5 py-3 text-neutral-900 dark:text-neutral-100">{a.realName}</td>
-                    <td className={`px-5 py-3 text-right font-semibold tabular-nums ${qtyClass}`}>{formatQty(a.quantity)}</td>
-                    <td className="px-5 py-3 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatQty(a.lowLevel)}</td>
-                    <td className="px-5 py-3 text-right tabular-nums font-medium">{formatQty(shortBy(a))}</td>
-                    {purchaseOrdersOn && <td className="px-5 py-3"><POCell alert={a} /></td>}
+      {shown.length === 0 ? (
+        <p className="muted py-6">
+          {items.length === 0
+            ? (tab === 'out' ? 'Nothing with a level is out of stock.' : 'Nothing is at or below its level.')
+            : 'No items match.'}
+        </p>
+      ) : (
+        <>
+          {/* Phone: rows */}
+          <ul className="list-card md:hidden">
+            {shown.map(a => (
+              <li key={a.key} className="py-3 flex flex-col gap-2">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0 flex flex-col gap-px">
+                    <span className="row-title">{a.realName}</span>
+                    <span className="row-sub tabular-nums">
+                      Keep at least {formatQty(a.lowLevel)}, short by {formatQty(shortBy(a))}
+                    </span>
+                  </div>
+                  <span className={`shrink-0 text-[17px] tabular-nums ${qtyClass}`}>{formatQty(a.quantity)} left</span>
+                </div>
+                {purchaseOrdersOn && <POCell alert={a} />}
+              </li>
+            ))}
+          </ul>
+          {/* Computer: table */}
+          <div className="hidden md:block card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th className="num">In stock</th>
+                    <th className="num">Level</th>
+                    <th className="num">Short by</th>
+                    {purchaseOrdersOn && <th>Purchase order</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </div>
+                </thead>
+                <tbody>
+                  {shown.map(a => (
+                    <tr key={a.key}>
+                      <td className="font-semibold">{a.realName}</td>
+                      <td className={`num ${qtyClass}`}>{formatQty(a.quantity)}</td>
+                      <td className="num muted">{formatQty(a.lowLevel)}</td>
+                      <td className="num font-semibold">{formatQty(shortBy(a))}</td>
+                      {purchaseOrdersOn && <td><POCell alert={a} /></td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
-// PO status of an alert item, or "Add to PO" (to its factory's draft, short-by quantity)
+// PO status of an alert item, or "Add to order" (to its factory's draft, short-by quantity)
 function POCell({ alert }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (alert.po) {
     return (
-      <Link href={`/dashboard/purchases/orders/${alert.po.poId}`} className="text-sm text-brand hover:underline">
+      <Link href={`/dashboard/purchases/orders/${alert.po.poId}`} className="link text-[15px] inline-flex items-center min-h-[44px] md:min-h-0">
         {poStatusText(alert.po)}
       </Link>
     )
@@ -129,15 +135,10 @@ function POCell({ alert }) {
   }
   return (
     <span className="inline-flex items-center gap-2 flex-wrap">
-      <button
-        type="button"
-        onClick={add}
-        disabled={busy}
-        className="inline-flex items-center gap-1 px-3 min-h-[36px] rounded-lg border border-neutral-300 dark:border-neutral-700 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50"
-      >
-        <Plus size={15} /> {busy ? 'Adding…' : 'Add to PO'}
+      <button type="button" onClick={add} disabled={busy} className="btn btn-secondary btn-sm h-11 md:h-10">
+        {busy ? 'Adding…' : 'Add to order'}
       </button>
-      {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="status-bad text-[15px]">{error}</span>}
     </span>
   )
 }
@@ -145,20 +146,4 @@ function POCell({ alert }) {
 /** How many to get back up to the level. */
 function shortBy(a) {
   return Math.max(0, Number(a.lowLevel) - Math.max(0, Number(a.quantity) || 0))
-}
-
-function TabButton({ active, onClick, dot, label, count }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-2 px-4 min-h-[40px] rounded-lg text-sm font-medium transition-colors ${
-        active ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
-      }`}
-    >
-      <span className={`w-2 h-2 rounded-full ${dot}`} />
-      {label}
-      <span className="text-neutral-500 font-normal">{count}</span>
-    </button>
-  )
 }

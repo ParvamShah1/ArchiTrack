@@ -2,12 +2,8 @@ import Link from 'next/link'
 import { getCodeToCodeInsights } from '@/app/actions/code-to-code'
 
 // Streamed from the dashboard page via <Suspense>, like DashboardReports.
-//
-// A note on the visual encoding: every bar measures the same thing (quantity
-// ordered), so this is one series, not eight. It gets one hue — the tenant brand
-// colour — with the row label carrying identity. Colouring each category
-// separately would imply a categorical scale that means nothing here, and would
-// repaint rows whenever the ranking changed.
+// "Panel demand": one figure for panels ordered, then two lists (by category,
+// top panels). Every number is quantity ordered, read from order history.
 export default async function CodeToCodeInsights() {
   const insights = await getCodeToCodeInsights()
   if (!insights) return null
@@ -22,54 +18,54 @@ export default async function CodeToCodeInsights() {
   } = insights
 
   return (
-    <div className="mt-12 sm:mt-14">
-      <div className="mb-5 sm:mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-neutral-900 dark:text-white">
-            Code to Code Insights
-          </h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-            Panel demand by category, from order history.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/code-to-code"
-          className="text-xs text-brand hover:opacity-80 transition-opacity whitespace-nowrap"
-        >
-          View orders
+    <section className="mt-8 md:mt-10 flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">Panel demand</h2>
+        <Link href="/dashboard/code-to-code" className="link text-[15px] whitespace-nowrap">
+          Order history
         </Link>
       </div>
 
       {orderCount === 0 ? (
-        <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-10 text-center">
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            No Code to Code orders yet. Insights appear once you send your first order.
-          </p>
+        <div className="card p-5">
+          <p className="muted">No panel orders yet. Figures show here after the first order is sent.</p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-            <Tile
-              label="Top Category"
-              value={topCategory ? topCategory.name : '—'}
-              sub={
-                topCategory
-                  ? `${fmt(topCategory.quantity)} panels · ${pct(topCategory.share)} of all orders`
-                  : 'No panels categorised yet'
-              }
-              emphasis
-            />
-            <Tile label="Panels Ordered" value={fmt(totalQuantity)} sub={`Across ${fmt(orderCount)} orders`} />
-            <Tile label="Categories Ordered" value={fmt(categories.filter(c => !c.isUncategorised).length)} sub="With at least one panel ordered" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="hero flex flex-col gap-2">
+              <span className="hero-label">Panels ordered</span>
+              <span className="hero-value">{fmt(totalQuantity)}</span>
+              <span className="hero-label tabular-nums">
+                Across {fmt(orderCount)} {orderCount === 1 ? 'order' : 'orders'}
+              </span>
+            </div>
+            <div className="list-card">
+              <div className="row">
+                <span className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-sub">Top category</span>
+                  <span className="row-title">{topCategory ? topCategory.name : '—'}</span>
+                </span>
+                <span className="shrink-0 max-w-[55%] row-sub text-right tabular-nums">
+                  {topCategory
+                    ? `${fmt(topCategory.quantity)} panels, ${pct(topCategory.share)} of all orders`
+                    : 'No panels have a category yet'}
+                </span>
+              </div>
+              <div className="row">
+                <span className="flex-1 min-w-0 row-sub">Categories ordered</span>
+                <span className="row-value">{fmt(categories.filter(c => !c.isUncategorised).length)}</span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
             <CategoryBreakdown categories={categories} />
             <TopPanels panels={topPanels} />
           </div>
 
           {unresolvedLineItems > 0 && (
-            <p className="text-xs text-neutral-500 dark:text-neutral-500 mt-3">
+            <p className="page-sub">
               {fmt(unresolvedLineItems)} older order {unresolvedLineItems === 1 ? 'line' : 'lines'} reference a
               panel that has since been deleted or renamed, so {unresolvedLineItems === 1 ? 'it is' : 'they are'} counted
               as uncategorised.
@@ -77,117 +73,70 @@ export default async function CodeToCodeInsights() {
           )}
         </>
       )}
-    </div>
+    </section>
   )
 }
 
 function CategoryBreakdown({ categories }) {
-  const max = Math.max(...categories.map(c => c.quantity), 1)
   const allUncategorised = categories.every(c => c.isUncategorised)
 
   return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-5 sm:p-6">
-      <p className="text-sm font-semibold text-neutral-900 dark:text-white mb-5">Panels Ordered by Category</p>
+    <div className="flex flex-col gap-2.5">
+      <h3 className="section-title">By category</h3>
 
       {allUncategorised && (
-        <div className="mb-5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-3">
-          <p className="text-xs text-amber-700 dark:text-amber-400">
-            No panels have a category yet. Assign categories on the{' '}
-            <Link href="/dashboard/code-to-code" className="underline">Panels</Link> tab and this breaks down properly.
-          </p>
-        </div>
+        <p className="status-warn text-[15px]">
+          No panels have a category yet. Set categories on the{' '}
+          <Link href="/dashboard/code-to-code" className="link">Panels</Link> tab to see this split.
+        </p>
       )}
 
-      <ul className="space-y-3.5">
+      <div className="list-card">
         {categories.map(c => (
-          <li key={c.name}>
-            <div className="flex items-baseline justify-between gap-3 mb-1.5">
-              <span
-                className={`text-sm truncate ${
-                  c.isUncategorised
-                    ? 'text-neutral-500 dark:text-neutral-500 italic'
-                    : 'text-neutral-700 dark:text-neutral-300'
-                }`}
-              >
-                {c.name}
-              </span>
-              <span className="text-sm tabular-nums text-neutral-900 dark:text-white font-medium shrink-0">
-                {fmt(c.quantity)}
-                <span className="text-neutral-500 dark:text-neutral-500 font-normal ml-2">{pct(c.share)}</span>
-              </span>
-            </div>
-            {/* Track + fill; rounded data-end, width proportional to the leader. */}
-            <div className="h-2 w-full rounded-full bg-neutral-100 dark:bg-white/5 overflow-hidden">
-              <div
-                className={`h-full rounded-full ${c.isUncategorised ? 'bg-neutral-300 dark:bg-neutral-700' : 'bg-brand'}`}
-                style={{ width: `${Math.max((c.quantity / max) * 100, 2)}%` }}
-                title={`${c.name}: ${fmt(c.quantity)} panels (${pct(c.share)})`}
-              />
-            </div>
-          </li>
+          <div key={c.name} className="row">
+            <span className="flex-1 min-w-0 flex flex-col gap-px">
+              <span className={`row-title ${c.isUncategorised ? 'text-neutral-600 dark:text-neutral-400' : ''}`}>{c.name}</span>
+              <span className="row-sub tabular-nums">{pct(c.share)} of panels ordered</span>
+            </span>
+            <span className="shrink-0 flex flex-col items-end text-right tabular-nums">
+              <span className="row-value">{fmt(c.quantity)}</span>
+              <span className="row-sub font-semibold">{c.quantity === 1 ? 'panel' : 'panels'}</span>
+            </span>
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   )
 }
 
 function TopPanels({ panels }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-5 sm:p-6">
-      <p className="text-sm font-semibold text-neutral-900 dark:text-white mb-5">Top 10 Selling Panels</p>
+    <div className="flex flex-col gap-2.5">
+      <h3 className="section-title">Top panels</h3>
 
       {panels.length === 0 ? (
-        <p className="text-sm text-neutral-500 py-6 text-center">No panels ordered yet</p>
+        <div className="card p-5">
+          <p className="muted">No panels ordered yet.</p>
+        </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wider text-neutral-500">
-                <th className="pb-2 font-semibold w-6">#</th>
-                <th className="pb-2 font-semibold">Design Code</th>
-                <th className="pb-2 font-semibold">Category</th>
-                <th className="pb-2 font-semibold text-right">Qty</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 dark:divide-white/5">
-              {panels.map((p, i) => (
-                <tr key={`${p.panel_no}-${i}`}>
-                  <td className="py-2.5 text-neutral-500 tabular-nums">{i + 1}</td>
-                  <td className="py-2.5">
-                    <span className="text-neutral-900 dark:text-white font-medium">{p.design_code}</span>
-                    <span className="block text-xs text-neutral-500">
-                      Panel {p.panel_no}
-                      {p.missing ? ' · deleted' : ''}
-                    </span>
-                  </td>
-                  <td className="py-2.5 text-neutral-600 dark:text-neutral-400 truncate max-w-[10rem]">
-                    {p.category}
-                  </td>
-                  <td className="py-2.5 text-right tabular-nums text-neutral-900 dark:text-white font-medium">
-                    {fmt(p.quantity)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="list-card">
+          {panels.map((p, i) => (
+            <div key={`${p.panel_no}-${i}`} className="row">
+              <span className="flex-1 min-w-0 flex flex-col gap-px">
+                <span className="row-title">{p.panel_no}</span>
+                <span className="row-sub">
+                  {[p.design_code, p.category].filter(Boolean).join(', ')}
+                  {p.missing ? ', deleted' : ''}
+                </span>
+              </span>
+              <span className="shrink-0 flex flex-col items-end text-right tabular-nums">
+                <span className="row-value">{fmt(p.quantity)}</span>
+                <span className="row-sub font-semibold">ordered</span>
+              </span>
+            </div>
+          ))}
         </div>
       )}
-    </div>
-  )
-}
-
-function Tile({ label, value, sub, emphasis = false }) {
-  return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
-      <p
-        className={`font-bold text-neutral-900 dark:text-white ${
-          emphasis ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
-        }`}
-      >
-        {value}
-      </p>
-      <p className="text-xs mt-2 text-neutral-400">{sub}</p>
     </div>
   )
 }
@@ -197,19 +146,15 @@ const pct = (share) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`
 
 export function CodeToCodeInsightsSkeleton() {
   return (
-    <div className="mt-12 sm:mt-14">
-      <div className="mb-5 sm:mb-6">
-        <div className="h-7 w-52 bg-neutral-200 dark:bg-neutral-700 rounded animate-pulse" />
-        <div className="h-4 w-64 bg-neutral-100 dark:bg-neutral-800 rounded mt-2 animate-pulse" />
+    <div className="mt-8 md:mt-10 flex flex-col gap-4" aria-hidden="true">
+      <div className="h-7 w-40 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="h-32 card animate-pulse" />
+        <div className="h-32 card animate-pulse" />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-        {[0, 1, 2].map(i => (
-          <div key={i} className="h-28 rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] animate-pulse" />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="h-64 rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] animate-pulse" />
-        <div className="h-64 rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] animate-pulse" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-64 card animate-pulse" />
+        <div className="h-64 card animate-pulse" />
       </div>
     </div>
   )

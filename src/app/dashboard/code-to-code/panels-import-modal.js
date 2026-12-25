@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { importPanels } from '@/app/actions/code-to-code'
-import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
+import { X, Upload, Download, RefreshCw } from 'lucide-react'
 import Modal from '@/components/modal'
 
 // Spreadsheet columns, in template order. `aliases` are the normalized header
@@ -101,14 +101,11 @@ function formatPrice(value) {
   return `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-const STATUS_STYLES = {
-  new: 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400',
-  update: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
-  error: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400',
-}
+// Status is a coloured bold word, not a tinted pill.
+const STATUS_CLASS = { new: 'status-ok', update: 'status-warn', error: 'status-bad' }
 const STATUS_LABELS = { new: 'New', update: 'Update', error: 'Error' }
 
-export default function PanelsImportModal({ onClose }) {
+export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
   const router = useRouter()
   const [rows, setRows] = useState(null)      // parsed from the file
   const [preview, setPreview] = useState(null) // dry-run result from the server
@@ -156,116 +153,144 @@ export default function PanelsImportModal({ onClose }) {
 
   const validCount = preview ? preview.counts.new + preview.counts.update : 0
   const errorRows = preview?.results.filter(r => r.status === 'error') || []
+  // Rows with errors first, so they are seen before importing.
+  const orderedRows = preview ? [...errorRows, ...preview.results.filter(r => r.status !== 'error')] : []
 
   return (
-    <Modal onClose={busy ? undefined : onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-4xl max-h-[90dvh] flex flex-col">
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="text-xl font-bold text-brand">Import Panels from Excel</h3>
-        <button onClick={onClose} disabled={busy} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors disabled:opacity-50">
-          <X size={20} />
+    <Modal onClose={busy ? undefined : onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-5 md:p-6 w-full max-w-4xl max-h-[90dvh] flex flex-col">
+      <div className="flex justify-between items-start gap-3 mb-4">
+        <div className="min-w-0">
+          <h3 className="text-xl font-semibold">Import panels</h3>
+          <p className="page-sub">Add or update many panels from one Excel file.</p>
+        </div>
+        <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
         </button>
       </div>
 
       {done ? (
-        <div className="py-8 text-center space-y-3">
-          <CheckCircle2 size={48} className="mx-auto text-green-600" />
-          <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+        <div className="py-6 flex flex-col items-center gap-2 text-center">
+          <p className="text-xl font-semibold tabular-nums">
             Imported {done.imported} panel{done.imported === 1 ? '' : 's'}
           </p>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          <p className="muted tabular-nums">
             {done.counts.new} added, {done.counts.update} updated
             {done.counts.error > 0 && `, ${done.counts.error} skipped due to errors`}
           </p>
-          <button onClick={onClose} className="mt-4 bg-brand text-brand-contrast px-6 py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors">
+          <button type="button" onClick={onClose} className="btn btn-primary mt-3 w-full sm:w-auto sm:px-10">
             Done
           </button>
         </div>
       ) : (
         <>
-          <label className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-xl px-4 py-6 cursor-pointer transition-colors ${
-            busy ? 'opacity-60 cursor-wait' : 'hover:border-brand hover:bg-neutral-50 dark:hover:bg-white/5'
-          } border-neutral-300 dark:border-neutral-700`}>
-            <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={busy} className="hidden" />
-            {busy && !preview ? <RefreshCw size={28} className="text-brand animate-spin" /> : <FileSpreadsheet size={28} className="text-brand" />}
-            <span className="font-medium text-neutral-800 dark:text-neutral-200">
-              {fileName || 'Choose an Excel or CSV file'}
-            </span>
-            <span className="text-xs text-neutral-500 dark:text-neutral-400">
-              Columns: Panel No, Design Code, Category, Creditor, Sales Price, Purchase Price
-            </span>
-          </label>
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            {onDownloadTemplate && (
+              <button type="button" onClick={onDownloadTemplate} className="btn btn-secondary">
+                <Download size={18} />
+                Download the template
+              </button>
+            )}
+            <label className={`btn btn-secondary min-w-0 ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand`}>
+              <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={busy} className="sr-only" />
+              {busy && !preview ? <RefreshCw size={18} className="animate-spin shrink-0" /> : <Upload size={18} className="shrink-0" />}
+              <span className="truncate">{fileName || 'Choose Excel file'}</span>
+            </label>
+          </div>
+          <p className="page-sub mt-2">
+            Columns: Panel No, Design Code, Category, Creditor, Sales Price, Purchase Price. Excel or CSV.
+          </p>
 
-          {error && (
-            <div className="mt-4 flex items-start gap-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl px-4 py-3">
-              <AlertCircle size={16} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <p role="alert" className="status-bad mt-3">{error}</p>}
 
           {preview && (
             <>
-              <div className="mt-4 flex flex-wrap gap-2 text-sm">
-                <span className={`px-3 py-1 rounded-full font-medium ${STATUS_STYLES.new}`}>{preview.counts.new} new</span>
-                <span className={`px-3 py-1 rounded-full font-medium ${STATUS_STYLES.update}`}>{preview.counts.update} to update</span>
+              <h4 className="section-title mt-5 mb-1">Check before importing</h4>
+              <p className="text-[15px] tabular-nums mb-2.5">
+                <span className="status-ok">{preview.counts.new} new</span>
+                <span className="muted">, </span>
+                <span className="status-warn">{preview.counts.update} to update</span>
                 {preview.counts.error > 0 && (
-                  <span className={`px-3 py-1 rounded-full font-medium ${STATUS_STYLES.error}`}>{preview.counts.error} with errors (will be skipped)</span>
+                  <>
+                    <span className="muted">, </span>
+                    <span className="status-bad">{preview.counts.error} with errors (will be skipped)</span>
+                  </>
                 )}
+              </p>
+
+              {/* Phone: rows */}
+              <div className="md:hidden flex-1 min-h-0 overflow-y-auto list-card">
+                {orderedRows.map(r => (
+                  <div key={r.rowNumber} className="row items-start shrink-0">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{r.panel_no || `Row ${r.rowNumber}`}</span>
+                      {r.errors.length > 0 ? (
+                        <span className="row-sub">{r.errors.join('; ')}</span>
+                      ) : (
+                        <>
+                          <span className="row-sub">{[r.design_code, r.category].filter(Boolean).join(', ') || '—'}</span>
+                          <span className="row-sub">
+                            {r.creditor || '—'}
+                            {r.purchase_price !== null && r.purchase_price !== undefined && r.purchase_price !== '' && `, purchase ${formatPrice(r.purchase_price)}`}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <span className="shrink-0 flex flex-col items-end text-right">
+                      {r.errors.length === 0 && <span className="row-value">{formatPrice(r.sales_price)}</span>}
+                      <span className={`text-[15px] ${STATUS_CLASS[r.status]}`}>{STATUS_LABELS[r.status]}</span>
+                    </span>
+                  </div>
+                ))}
               </div>
 
-              <div className="mt-3 flex-1 min-h-0 overflow-auto border border-neutral-200 dark:border-neutral-800 rounded-xl">
-                <table className="w-full text-sm">
-                  <thead className="bg-neutral-50 dark:bg-neutral-900 sticky top-0">
-                    <tr className="text-left text-neutral-700 dark:text-neutral-300">
-                      <th className="px-3 py-2 font-semibold">Row</th>
-                      <th className="px-3 py-2 font-semibold">Status</th>
-                      <th className="px-3 py-2 font-semibold">Panel No</th>
-                      <th className="px-3 py-2 font-semibold">Design Code</th>
-                      <th className="px-3 py-2 font-semibold">Category</th>
-                      <th className="px-3 py-2 font-semibold">Creditor</th>
-                      <th className="px-3 py-2 font-semibold text-right">Sales</th>
-                      <th className="px-3 py-2 font-semibold text-right">Purchase</th>
+              {/* Computer: table */}
+              <div className="hidden md:block flex-1 min-h-0 overflow-auto card">
+                <table className="tbl">
+                  <thead className="sticky top-0 bg-white dark:bg-neutral-900">
+                    <tr>
+                      <th>Row</th>
+                      <th>Status</th>
+                      <th>Panel no</th>
+                      <th>Design code</th>
+                      <th>Category</th>
+                      <th>Creditor</th>
+                      <th className="num">Sales</th>
+                      <th className="num">Purchase</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {[...errorRows, ...preview.results.filter(r => r.status !== 'error')].map(r => (
-                      <tr key={r.rowNumber} className={r.status === 'error' ? 'bg-red-50/50 dark:bg-red-500/5' : ''}>
-                        <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400 tabular-nums">{r.rowNumber}</td>
-                        <td className="px-3 py-2">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[r.status]}`}>
-                            {STATUS_LABELS[r.status]}
-                          </span>
+                  <tbody>
+                    {orderedRows.map(r => (
+                      <tr key={r.rowNumber}>
+                        <td className="muted">{r.rowNumber}</td>
+                        <td>
+                          <span className={STATUS_CLASS[r.status]}>{STATUS_LABELS[r.status]}</span>
                           {r.errors.length > 0 && (
-                            <div className="text-xs text-red-600 dark:text-red-400 mt-1">{r.errors.join('; ')}</div>
+                            <div className="text-sm text-red-700 dark:text-red-400 mt-0.5">{r.errors.join('; ')}</div>
                           )}
                         </td>
-                        <td className="px-3 py-2 font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap">{r.panel_no || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{r.design_code || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{r.category || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{r.creditor || '—'}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatPrice(r.sales_price)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatPrice(r.purchase_price)}</td>
+                        <td className="font-semibold whitespace-nowrap">{r.panel_no || '—'}</td>
+                        <td className="whitespace-nowrap">{r.design_code || '—'}</td>
+                        <td className="muted whitespace-nowrap">{r.category || '—'}</td>
+                        <td className="muted whitespace-nowrap">{r.creditor || '—'}</td>
+                        <td className="num whitespace-nowrap">{formatPrice(r.sales_price)}</td>
+                        <td className="num whitespace-nowrap">{formatPrice(r.purchase_price)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={handleImport}
-                  disabled={busy || validCount === 0}
-                  className="flex-1 flex items-center justify-center gap-2 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Upload size={18} />
-                  {busy ? 'Importing...' : `Import ${validCount} row${validCount === 1 ? '' : 's'}`}
+              <div className="flex flex-col-reverse gap-2.5 pt-4 sm:flex-row sm:justify-end">
+                <button type="button" onClick={onClose} disabled={busy} className="btn btn-secondary">
+                  Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={onClose}
-                  disabled={busy}
-                  className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors disabled:opacity-50"
+                  onClick={handleImport}
+                  disabled={busy || validCount === 0}
+                  className="btn btn-primary btn-lg"
                 >
-                  Cancel
+                  {busy ? 'Importing...' : `Import ${validCount} panel${validCount === 1 ? '' : 's'}`}
                 </button>
               </div>
             </>

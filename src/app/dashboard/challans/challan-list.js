@@ -1,34 +1,53 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Eye, Edit, Trash2, CheckCircle2, Clock, Star } from 'lucide-react'
-import { deleteChallan, setSignedCopyReceived } from '@/app/actions/challans'
+import { Eye, Edit, Trash2 } from 'lucide-react'
+import { setSignedCopyReceived } from '@/app/actions/challans'
 import { useRouter } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
-import SearchInput from '@/app/components/search-input'
-import Modal from '@/components/modal'
+import DeleteChallanModal from './delete-challan-modal'
+import ChallanSearch from './challan-search'
+
+const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+const shortDate = (d) => {
+  const date = new Date(d)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+const itemsCount = (c) => c.items_count ?? (c.challan_items?.length || 0)
 
 // Walk-in receipt only part paid at the counter (advance above zero, below
-// total) → star; the hover text shows the amount still due.
-function PendingStar({ challan }) {
-  if (!challan.is_walkin) return null
+// total): the amount still due. 0 for everything else.
+function receiptDue(challan) {
+  if (!challan.is_walkin) return 0
   const paid = Number(challan.advance_paid) || 0
   const due = (Number(challan.total_amount) || 0) - paid
-  if (!(paid > 0 && due > 0.005)) return null
-  const label = `Payment pending: ₹${due.toFixed(2)} due`
-  return (
-    <span title={label} aria-label={label} className="inline-flex align-middle ml-1.5 text-red-500">
-      <Star size={15} fill="currentColor" />
-    </span>
-  )
+  return paid > 0 && due > 0.005 ? due : 0
 }
 
-export default function ChallanList({ challans, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, trackSignedChallans, highlightPendingReceipts, hasSearch }) {
+// Walk-in receipt paid in full at the counter
+function receiptPaid(challan) {
+  if (!challan.is_walkin) return false
+  const paid = Number(challan.advance_paid) || 0
+  return paid > 0 && (Number(challan.total_amount) || 0) - paid <= 0.005
+}
+
+function PaidWord({ challan }) {
+  const due = receiptDue(challan)
+  if (due > 0) return <span className="status-warn text-[15px]">{money(due)} due</span>
+  if (receiptPaid(challan)) return <span className="status-ok text-[15px]">Paid</span>
+  return null
+}
+
+export default function ChallanList({
+  challans, canEdit = false, canDelete = false, currentPage, totalCount, pageSize,
+  trackSignedChallans, highlightPendingReceipts, hasSearch, walkinOn = false, today = '', children,
+}) {
   const router = useRouter()
   const [togglingId, setTogglingId] = useState(null)
-  // Delete popup: { id, number, restoreStock, busy, error }
-  const [deleting, setDeleting] = useState(null)
+  const [deleting, setDeleting] = useState(null) // { id, number }
+  const [filter, setFilter] = useState('all')
 
   async function handleToggleSigned(challan) {
     setTogglingId(challan.id)
@@ -41,246 +60,196 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
     }
   }
 
-  function handleDelete(id, challanNumber) {
-    setDeleting({ id, number: challanNumber, restoreStock: false, busy: false, error: '' })
-  }
+  // Filters work on the challans already loaded for this page
+  const filters = [
+    { key: 'all', label: 'All' },
+    trackSignedChallans && { key: 'unsigned', label: 'Not signed' },
+    highlightPendingReceipts && { key: 'due', label: 'Payment due' },
+    (walkinOn || challans.some(c => c.is_walkin)) && { key: 'walkin', label: 'Walk-in' },
+  ].filter(Boolean)
 
-  async function confirmDelete() {
-    setDeleting(d => ({ ...d, busy: true, error: '' }))
-    const result = await deleteChallan(deleting.id, { restoreStock: deleting.restoreStock })
-    if (result.error) return setDeleting(d => ({ ...d, busy: false, error: result.error }))
-    setDeleting(null)
-    if (result.warning) alert(result.warning)
-    router.refresh()
-  }
+  const shown = useMemo(() => challans.filter(c => {
+    if (filter === 'unsigned') return !c.signed_copy_received
+    if (filter === 'due') return receiptDue(c) > 0
+    if (filter === 'walkin') return c.is_walkin
+    return true
+  }), [challans, filter])
+
+  // Rows in the order they came, under a heading each time the date changes
+  const groups = useMemo(() => {
+    const out = []
+    for (const c of shown) {
+      const last = out[out.length - 1]
+      if (last && last.date === c.date) last.rows.push(c)
+      else out.push({ date: c.date, rows: [c] })
+    }
+    return out
+  }, [shown])
+
+  const emptyText = filter !== 'all'
+    ? 'No challans on this page fit this filter.'
+    : hasSearch ? 'No challans match your search.' : 'No challans yet.'
 
   const colSpan = trackSignedChallans ? 7 : 6
 
   return (
-    <div className="space-y-4">
-    <SearchInput placeholder="Search by challan no., customer, or salesperson..." />
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-      {/* Mobile: stacked cards */}
-      <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-        {challans.length === 0 ? (
-          <p className="px-4 py-12 text-center text-neutral-500 dark:text-neutral-400">
-            {hasSearch ? 'No challans match your search' : 'No challans yet'}
-          </p>
+    <div className="flex flex-col gap-4">
+      <ChallanSearch placeholder="Search challan no., customer or salesperson" />
+
+      {filters.length > 1 && (
+        <div className="chips">
+          {filters.map(f => (
+            <button key={f.key} type="button" className="chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {children}
+
+      {/* Phone: rows under date headings */}
+      <div className="md:hidden flex flex-col gap-4">
+        {groups.length === 0 ? (
+          <p className="muted py-8 text-center">{emptyText}</p>
         ) : (
-          challans.map((challan) => (
-            <div key={challan.id} className="p-4 space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-mono font-semibold">#{challan.challan_number}{highlightPendingReceipts && <PendingStar challan={challan} />}</p>
-                  <p className="text-neutral-900 dark:text-neutral-100 truncate">
-                    {challan.customer_name}
-                    {challan.is_walkin && (
-                      <span className="ml-2 text-xs bg-amber-100 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">
-                        Walk-in
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                    {new Date(challan.date).toLocaleDateString('en-IN')} · {challan.items_count ?? (challan.challan_items?.length || 0)} items
-                  </p>
-                </div>
-                <p className="flex-shrink-0 font-semibold text-right">₹{challan.total_amount?.toFixed(2) || '0.00'}</p>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                {trackSignedChallans ? (
-                  <button
-                    onClick={() => handleToggleSigned(challan)}
-                    disabled={!canEdit || togglingId === challan.id}
-                    title={canEdit ? 'Tap to toggle' : undefined}
-                    className={`inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-full font-medium transition-colors disabled:cursor-default ${
-                      challan.signed_copy_received
-                        ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                    } ${canEdit ? 'hover:opacity-80' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
-                  >
-                    {challan.signed_copy_received ? (
-                      <><CheckCircle2 size={15} /> Received</>
-                    ) : (
-                      <><Clock size={15} /> Pending</>
-                    )}
-                  </button>
-                ) : <span />}
-                <div className="flex items-center gap-1">
+          groups.map((g, gi) => (
+            <section key={`${g.date}-${gi}`} className="flex flex-col gap-2.5">
+              <h2 className="section-title">{g.date === today ? 'Today' : shortDate(g.date)}</h2>
+              <div className="list-card">
+                {g.rows.map(challan => (
                   <Link
+                    key={challan.id}
                     prefetch={false}
                     href={`/dashboard/challans/${challan.id}`}
-                    className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                    title="View/Print"
+                    className="row"
                   >
-                    <Eye size={19} />
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{challan.customer_name}</span>
+                      <span className="row-sub">
+                        #{challan.challan_number}, {shortDate(challan.date)}
+                        {challan.is_walkin && ', walk-in'}
+                        {trackSignedChallans && !challan.signed_copy_received && <>, <span className="status-warn">not signed</span></>}
+                      </span>
+                    </span>
+                    <span className="shrink-0 flex flex-col items-end text-right">
+                      <span className="row-value">{money(challan.total_amount)}</span>
+                      {highlightPendingReceipts && <PaidWord challan={challan} />}
+                    </span>
                   </Link>
-                  {canEdit && (
-                    <Link
-                      prefetch={false}
-                      href={`/dashboard/challans/${challan.id}/edit`}
-                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      title="Edit"
-                    >
-                      <Edit size={19} />
-                    </Link>
-                  )}
-                  {canDelete && (
-                    <button
-                      onClick={() => handleDelete(challan.id, challan.challan_number)}
-                      className="inline-flex items-center justify-center w-11 h-11 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
-                      title="Delete"
-                    >
-                      <Trash2 size={19} />
-                    </button>
-                  )}
-                </div>
+                ))}
               </div>
-            </div>
+            </section>
           ))
         )}
       </div>
 
-      {/* Desktop: table */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
-            <tr>
-              <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Challan No.</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Customer (M/s)</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Date</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold whitespace-nowrap">Items</th>
-              <th className="px-6 py-4 text-right text-sm font-semibold whitespace-nowrap">Total Amount</th>
-              {trackSignedChallans && (
-                <th className="px-6 py-4 text-center text-sm font-semibold whitespace-nowrap">Signed Copy</th>
-              )}
-              <th className="px-6 py-4 text-right text-sm font-semibold whitespace-nowrap">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {challans.length === 0 ? (
+      {/* Computer: table */}
+      <div className="hidden md:block card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead>
               <tr>
-                <td colSpan={colSpan} className="px-6 py-12 text-center text-neutral-500 dark:text-neutral-400">
-                  {hasSearch ? 'No challans match your search' : 'No challans yet'}
-                </td>
+                <th>No.</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Items</th>
+                {trackSignedChallans && <th>Signed copy</th>}
+                <th className="num">Total</th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
-            ) : (
-            challans.map((challan) => (
-              <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
-                <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}{highlightPendingReceipts && <PendingStar challan={challan} />}</td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  {challan.customer_name}
-                  {challan.is_walkin && (
-                    <span className="ml-2 text-xs bg-amber-100 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-medium">
-                      Walk-in
-                    </span>
-                  )}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  {new Date(challan.date).toLocaleDateString('en-IN')}
-                </td>
-                <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400 whitespace-nowrap">
-                  {challan.items_count ?? (challan.challan_items?.length || 0)} items
-                </td>
-                <td className="px-6 py-4 text-right font-semibold whitespace-nowrap">
-                  ₹{challan.total_amount?.toFixed(2) || '0.00'}
-                </td>
-                {trackSignedChallans && (
-                  <td className="px-6 py-4 text-center whitespace-nowrap">
-                    <button
-                      onClick={() => handleToggleSigned(challan)}
-                      disabled={!canEdit || togglingId === challan.id}
-                      title={canEdit ? 'Click to toggle' : undefined}
-                      className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium transition-colors disabled:cursor-default ${
-                        challan.signed_copy_received
-                          ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                      } ${canEdit ? 'hover:opacity-80' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
-                    >
-                      {challan.signed_copy_received ? (
-                        <>
-                          <CheckCircle2 size={13} />
-                          Received
-                        </>
-                      ) : (
-                        <>
-                          <Clock size={13} />
-                          Pending
-                        </>
-                      )}
-                    </button>
-                  </td>
-                )}
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex items-center justify-end gap-2">
-                    <Link
-                      prefetch={false}
-                      href={`/dashboard/challans/${challan.id}`}
-                      className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      title="View/Print"
-                    >
-                      <Eye size={18} />
-                    </Link>
-                    {canEdit && (
-                      <Link
-                        prefetch={false}
-                        href={`/dashboard/challans/${challan.id}/edit`}
-                        className="p-2 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                        title="Edit"
-                      >
-                        <Edit size={18} />
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={colSpan} className="py-10 text-center muted">{emptyText}</td>
+                </tr>
+              ) : (
+                shown.map(challan => (
+                  <tr key={challan.id}>
+                    <td className="whitespace-nowrap font-semibold">
+                      <Link prefetch={false} href={`/dashboard/challans/${challan.id}`} className="hover:underline underline-offset-[3px]">
+                        {challan.challan_number}
                       </Link>
+                    </td>
+                    <td>
+                      {challan.customer_name}
+                      {challan.is_walkin && <span className="muted">, walk-in</span>}
+                    </td>
+                    <td className="whitespace-nowrap">{shortDate(challan.date)}</td>
+                    <td className="whitespace-nowrap muted">{itemsCount(challan)}</td>
+                    {trackSignedChallans && (
+                      <td className="whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSigned(challan)}
+                          disabled={!canEdit || togglingId === challan.id}
+                          title={canEdit ? 'Click to change' : undefined}
+                          className={`inline-flex items-center min-h-[36px] disabled:cursor-default ${challan.signed_copy_received ? 'status-ok' : 'status-warn'} ${canEdit ? 'hover:underline underline-offset-[3px]' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
+                        >
+                          {challan.signed_copy_received ? 'Signed' : 'Not signed'}
+                        </button>
+                      </td>
                     )}
-                    {canDelete && (
-                      <button
-                        onClick={() => handleDelete(challan.id, challan.challan_number)}
-                        className="p-2 hover:bg-red-100 text-red-600 dark:text-red-400 rounded-lg transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />
-
-    {deleting && (
-      <Modal onClose={() => { if (!deleting.busy) setDeleting(null) }}>
-        <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Delete challan #{deleting.number}?</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">The challan is removed for good and can&apos;t be brought back.</p>
-        <label className="mt-4 flex items-start gap-3 p-3 rounded-xl border border-neutral-200 dark:border-neutral-700 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={deleting.restoreStock}
-            disabled={deleting.busy}
-            onChange={(e) => setDeleting(d => ({ ...d, restoreStock: e.target.checked }))}
-            className="mt-0.5 w-5 h-5 accent-[var(--color-brand)]"
-          />
-          <span>
-            <span className="block text-sm font-medium text-neutral-900 dark:text-white">Put the stock back</span>
-            <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Adds this challan&apos;s quantities back to Inventory, in the warehouse they came from. Leave it off if the goods were delivered.
-            </span>
-          </span>
-        </label>
-        {deleting.error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{deleting.error}</p>}
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => setDeleting(null)} disabled={deleting.busy}
-            className="px-4 min-h-[44px] rounded-xl font-medium border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50">
-            Cancel
-          </button>
-          <button type="button" onClick={confirmDelete} disabled={deleting.busy}
-            className="px-4 min-h-[44px] rounded-xl font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
-            {deleting.busy ? 'Deleting…' : 'Delete challan'}
-          </button>
+                    <td className="num whitespace-nowrap">
+                      <span className="font-semibold">{money(challan.total_amount)}</span>
+                      {highlightPendingReceipts && (receiptDue(challan) > 0 || receiptPaid(challan)) && (
+                        <span className="block"><PaidWord challan={challan} /></span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link
+                          prefetch={false}
+                          href={`/dashboard/challans/${challan.id}`}
+                          className="btn-icon-plain"
+                          title="View or print"
+                          aria-label={`View challan ${challan.challan_number}`}
+                        >
+                          <Eye size={19} />
+                        </Link>
+                        {canEdit && (
+                          <Link
+                            prefetch={false}
+                            href={`/dashboard/challans/${challan.id}/edit`}
+                            className="btn-icon-plain"
+                            title="Edit"
+                            aria-label={`Edit challan ${challan.challan_number}`}
+                          >
+                            <Edit size={19} />
+                          </Link>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleting({ id: challan.id, number: challan.challan_number })}
+                            className="btn-icon-plain text-red-700 dark:text-red-400"
+                            title="Delete"
+                            aria-label={`Delete challan ${challan.challan_number}`}
+                          >
+                            <Trash2 size={19} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      </Modal>
-    )}
+      </div>
+
+      <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />
+
+      {deleting && (
+        <DeleteChallanModal
+          id={deleting.id}
+          number={deleting.number}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { setDeleting(null); router.refresh() }}
+        />
+      )}
     </div>
   )
 }

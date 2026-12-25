@@ -55,56 +55,59 @@ export default function PanelCategoriesEditor({ categories }) {
       action={!showForm && (
         <button
           onClick={() => setShowForm(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-brand text-brand-contrast rounded-xl font-medium text-sm hover:bg-brand-dark transition-colors"
+          className="btn btn-primary"
         >
-          <Plus size={16} />
-          Add Category
+          <Plus size={20} />
+          Add
         </button>
       )}
     >
 
       {showForm && (
-        <form onSubmit={handleAdd} className="flex gap-3 mb-4 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+        <form onSubmit={handleAdd} className="card flex items-center gap-2 mb-3 p-3">
           <input
             type="text"
             name="name"
             required
-            placeholder="Category name (e.g. Acrylic)"
-            className="flex-1 min-w-0 px-4 py-2.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            placeholder="e.g. Acrylic"
+            aria-label="Category name"
+            className="field flex-1 min-w-0"
             autoFocus
           />
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-5 py-2.5 bg-brand text-brand-contrast rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className="btn btn-primary shrink-0"
           >
-            {isSubmitting ? 'Adding...' : 'Add'}
+            {isSubmitting ? 'Adding…' : 'Add'}
           </button>
           <button
             type="button"
             onClick={() => setShowForm(false)}
-            className="p-2.5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl transition-colors"
+            aria-label="Cancel"
+            className="btn-icon-plain"
           >
-            <X size={18} />
+            <X size={22} />
           </button>
         </form>
       )}
 
       {categories.length === 0 ? (
-        <p className="py-3 text-sm text-amber-600 dark:text-amber-400">
-          No categories left. Add at least one — panels can&apos;t be categorised without it.
+        <p className="status-warn">
+          No categories left. Add at least one, panels can&apos;t be categorised without it.
         </p>
       ) : (
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        <div className="list-card">
           {categories.map(category => (
-            <div key={category.id} className="flex items-center justify-between py-3">
-              <span className="font-medium text-neutral-900 dark:text-neutral-100">{category.name}</span>
+            <div key={category.id} className="row justify-between">
+              <span className="row-title">{category.name}</span>
               <button
                 onClick={() => handleDelete(category)}
-                className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                className="btn-icon-plain -mr-2 text-red-700 dark:text-red-400"
                 title={`Delete ${category.name}`}
+                aria-label={`Delete ${category.name}`}
               >
-                <Trash2 size={16} />
+                <Trash2 size={20} />
               </button>
             </div>
           ))}

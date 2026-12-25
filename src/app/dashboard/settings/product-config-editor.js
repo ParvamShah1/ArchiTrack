@@ -2,13 +2,13 @@
 
 import { useState } from 'react'
 import { addConfigValue, removeConfigValue } from '@/app/actions/product-config'
-import {Plus, X, Ruler, Layers, Tag, Lock} from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import SettingsRow from './settings-row'
 
 const FIELD_LABELS = {
-  measurements: { label: 'Measurements (Sizes)', icon: Ruler, placeholder: 'e.g. 8×4' },
-  thicknesses: { label: 'Thicknesses', icon: Layers, placeholder: 'e.g. 12mm' },
-  grades: { label: 'Grades / Colors / Types', icon: Tag, placeholder: 'e.g. Pink, H.W' },
+  measurements: { label: 'Sizes', placeholder: 'e.g. 8×4' },
+  thicknesses: { label: 'Thicknesses', placeholder: 'e.g. 12mm' },
+  grades: { label: 'Grades, colours or types', placeholder: 'e.g. Pink, H.W' },
 }
 
 const ALL_FIELDS = ['measurements', 'thicknesses', 'grades']
@@ -46,15 +46,15 @@ export default function ProductConfigEditor({ config }) {
   return (
     <SettingsRow
       title={config.product_type}
-      hint={`Sizes, thicknesses and grades for ${config.product_type}. Up to 2 fields can be used; changes apply to every company's grid in every warehouse. ${activeFields.length}/2 fields configured.`}
+      hint={`Sizes, thicknesses and grades for ${config.product_type}. Up to 2 of the 3 can be used; changes apply to every company's grid in every warehouse. ${activeFields.length} of 2 in use.`}
     >
       {activeFields.length >= 2 && (
-        <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2 mb-4">
-          Maximum 2 fields can be configured per product type. Remove values from a field to free it up.
+        <p className="text-[15px] status-warn font-normal mb-3">
+          Only 2 can be used per product type. Remove every value from one to free it up.
         </p>
       )}
 
-      <div className="space-y-4">
+      <div className="card p-4 md:p-5 flex flex-col gap-5">
         {ALL_FIELDS.map((field) => (
           <ConfigField
             key={field}
@@ -72,7 +72,7 @@ export default function ProductConfigEditor({ config }) {
   )
 }
 
-function ConfigField({ productType, field, values, locked, onValueAdded, onValueRemoved, label, icon: FieldIcon, placeholder }) {
+function ConfigField({ productType, field, values, locked, onValueAdded, onValueRemoved, label, placeholder }) {
   const [newValue, setNewValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [removing, setRemoving] = useState(null)
@@ -127,62 +127,62 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
 
   return (
     <div className={locked ? 'opacity-50' : ''}>
-      <div className="flex items-center gap-2 mb-2">
-        {locked ? <Lock size={14} className="text-neutral-400 dark:text-neutral-500" /> : <FieldIcon size={14} className="text-neutral-500 dark:text-neutral-400" />}
-        <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-neutral-400 dark:text-neutral-500">({values.length})</span>
-        {locked && <span className="text-xs text-neutral-400 dark:text-neutral-500 italic">— locked (2 fields already in use)</span>}
-      </div>
+      <h3 className="section-title mb-2">
+        {label} <span className="tabular-nums">({values.length})</span>
+        {locked && ' · locked, 2 already in use'}
+      </h3>
 
       {/* Current values as chips */}
       <div className="flex flex-wrap gap-2 mb-2">
         {values.map((value) => (
           <span
             key={value}
-            className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm"
+            className="inline-flex items-center h-11 pl-4 pr-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 font-semibold"
           >
             {value}
             <button
               onClick={() => handleRemove(value)}
               disabled={removing === value}
-              className="p-1.5 -m-1 text-neutral-400 dark:text-neutral-500 hover:text-red-500 transition-colors disabled:opacity-50"
+              className="grid place-items-center w-10 h-10 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-red-700 dark:hover:text-red-400 transition-colors disabled:opacity-50"
               title={`Remove ${value}`}
+              aria-label={`Remove ${value}`}
             >
-              <X size={14} />
+              <X size={18} />
             </button>
           </span>
         ))}
         {values.length === 0 && !locked && (
-          <span className="text-sm text-neutral-400 dark:text-neutral-500 italic">None configured</span>
+          <span className="text-[15px] muted">None yet</span>
         )}
       </div>
 
       {/* Add new value — hidden when locked */}
       {!locked && (
-        <form onSubmit={handleAdd} className="flex gap-2">
+        <form onSubmit={handleAdd} className="flex items-center gap-2">
           <input
             type="text"
             value={newValue}
             onChange={(e) => setNewValue(e.target.value)}
             placeholder={placeholder}
-            className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
+            aria-label={`Add to ${label.toLowerCase()}`}
+            className="field field-sm flex-1 min-w-0 md:max-w-xs"
           />
           <button
             type="submit"
             disabled={loading || !newValue.trim()}
-            className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 text-sm font-medium bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50"
+            className="btn btn-primary btn-sm h-11 shrink-0"
           >
-            <Plus size={14} />
+            <Plus size={18} />
             Add
           </button>
         </form>
       )}
 
       {error && (
-        <p className="text-red-600 dark:text-red-400 text-xs mt-1">{error}</p>
+        <p role="alert" className="text-[15px] status-bad mt-1.5">{error}</p>
       )}
       {notice && (
-        <p className="text-emerald-700 dark:text-emerald-400 text-xs mt-1">{notice}</p>
+        <p role="status" className="text-[15px] status-ok mt-1.5">{notice}</p>
       )}
     </div>
   )

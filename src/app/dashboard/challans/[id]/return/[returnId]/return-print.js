@@ -15,30 +15,21 @@ export default function ReturnPrint({ challan, ret, tenant }) {
 
   return (
     <div>
-      <div className="mb-6 print-hidden">
-        <div className="flex gap-3 mb-3 flex-wrap">
-          <button
-            onClick={() => window.print()}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
+      <div className="mb-6 print-hidden flex flex-col gap-3">
+        <div className="flex gap-2.5 flex-wrap">
+          <button onClick={() => window.print()} className="btn btn-primary">
             <Printer size={20} />
             Print
           </button>
         </div>
-        <label
-          className={`inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 font-medium cursor-pointer select-none transition-colors ${
-            hideRates
-              ? 'border-brand bg-brand/10 text-neutral-900 dark:text-white'
-              : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-brand/60'
-          }`}
-        >
+        <label className="self-start inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none font-semibold">
           <input
             type="checkbox"
             checked={hideRates}
             onChange={(e) => setHideRates(e.target.checked)}
-            className="w-5 h-5 accent-brand"
+            className="w-6 h-6 accent-brand"
           />
-          Blank Rates &amp; Amounts
+          Blank rates and amounts
         </label>
       </div>
 

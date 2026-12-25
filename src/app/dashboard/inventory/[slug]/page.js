@@ -1,6 +1,6 @@
 import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
-import { getProductTypeBySlug } from '@/app/actions/product-types'
+import { getProductTypeBySlug, getProductTypes } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
 import { getPermissions } from '@/lib/permission-guard'
 import { getWarehouses } from '@/app/actions/warehouses'
@@ -9,9 +9,9 @@ import { isFeatureEnabled } from '@/lib/features'
 import { getStockLevelMap } from '@/app/actions/stock-levels'
 import { productKey } from '@/lib/item-name-key'
 import Link from 'next/link'
-import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import ProductInventoryView from './product-inventory-view'
+import ScreenHeader from '@/components/ui/screen-header'
 
 export default async function ProductInventoryPage({ params, searchParams }) {
   const { slug } = await params
@@ -21,13 +21,14 @@ export default async function ProductInventoryPage({ params, searchParams }) {
 
   if (!productType) notFound()
 
-  const [initialInventory, companies, config, perms, tenant, warehouses] = await Promise.all([
+  const [initialInventory, companies, config, perms, tenant, warehouses, productTypes] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
     getPermissions(),
     getTenant(),
     getWarehouses(),
+    getProductTypes(), // the chips that switch product type
   ])
   const isViewer = !perms['inventory.edit']
 
@@ -102,36 +103,29 @@ export default async function ProductInventoryPage({ params, searchParams }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href="/dashboard/inventory"
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Inventory
-        </Link>
+      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title={productType.name}>
+        {!isViewer && (
+          <Link href={`/dashboard/inventory/${slug}/companies`} className="btn btn-secondary btn-sm">
+            Companies
+          </Link>
+        )}
+      </ScreenHeader>
 
-        <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-brand">
-              {productType.name} Inventory
-            </h1>
-            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-              Manage {productType.name.toLowerCase()} stock by company
-            </p>
-          </div>
-
-          {!isViewer && (
+      {productTypes.length > 1 && (
+        <div className="chips mb-5">
+          {productTypes.map(t => (
             <Link
-              href={`/dashboard/inventory/${slug}/companies`}
-              className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto justify-center"
+              key={t.id}
+              href={`/dashboard/inventory/${t.slug}`}
+              prefetch={false}
+              aria-current={t.slug === slug ? 'page' : undefined}
+              className="chip"
             >
-              <Package size={20} />
-              Manage Companies
+              {t.name}
             </Link>
-          )}
+          ))}
         </div>
-      </div>
+      )}
 
       <ProductInventoryView
         warehouses={warehouses}

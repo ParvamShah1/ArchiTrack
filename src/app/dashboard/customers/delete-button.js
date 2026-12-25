@@ -3,9 +3,17 @@
 import { deleteCustomer } from '@/app/actions/customers'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 
-export default function DeleteCustomerButton({ id, name }) {
+/**
+ * Deletes a customer after a confirm.
+ *   variant "icon" — a round bin button for list rows
+ *   variant "full" — "Delete customer", the last button on the customer's screen
+ *   redirectTo     — where to go once it is gone (the screen it was on no longer exists)
+ */
+export default function DeleteCustomerButton({ id, name, variant = 'icon', redirectTo = null }) {
   const [isDeleting, setIsDeleting] = useState(false)
+  const router = useRouter()
 
   async function handleDelete() {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) {
@@ -14,25 +22,32 @@ export default function DeleteCustomerButton({ id, name }) {
 
     setIsDeleting(true)
     const result = await deleteCustomer(id)
-    
+
     if (result.error) {
       alert('Error deleting customer: ' + result.error)
       setIsDeleting(false)
+    } else if (redirectTo) {
+      router.push(redirectTo)
     }
+  }
+
+  if (variant === 'full') {
+    return (
+      <button type="button" onClick={handleDelete} disabled={isDeleting} className="btn btn-danger w-full md:w-auto">
+        {isDeleting ? 'Deleting' : 'Delete customer'}
+      </button>
+    )
   }
 
   return (
     <button
+      type="button"
       onClick={handleDelete}
       disabled={isDeleting}
-      className="px-3 py-2 md:py-1.5 text-sm font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1"
+      aria-label={`Delete ${name}`}
+      className="btn-icon-plain text-red-700 dark:text-red-400 disabled:opacity-50"
     >
-      {isDeleting ? 'Deleting...' : (
-        <>
-          <Trash2 size={16} />
-          Delete
-        </>
-      )}
+      <Trash2 size={20} />
     </button>
   )
 }

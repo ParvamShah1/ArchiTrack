@@ -1,12 +1,11 @@
-import { getDashboardContext, logout } from '@/app/actions/auth'
+import { getDashboardContext } from '@/app/actions/auth'
 import { resolvePermissions } from '@/lib/permissions'
 import { PermissionsProvider } from '@/components/permissions-context'
 import { redirect } from 'next/navigation'
-import Sidebar from './sidebar'
+import AppNav from './app-nav'
 import NoWheelNumberInputs from '@/components/no-wheel-number-inputs'
-import TenantSwitcher from './tenant-switcher'
 import { ThemeProvider } from '@/components/theme-provider'
-import ThemeToggle from '@/components/theme-toggle'
+import { isFeatureEnabled } from '@/lib/features'
 
 // Simple hex color darkener/lightener
 function adjustColor(hex, amount) {
@@ -50,9 +49,9 @@ export default async function DashboardLayout({ children }) {
   return (
     <ThemeProvider>
       <style dangerouslySetInnerHTML={{ __html: brandVars }} />
-      <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors">
+      <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-50 flex flex-col transition-colors">
         <NoWheelNumberInputs />
-        <Sidebar
+        <AppNav
           tenantName={tenantName}
           logoUrl={tenant?.logo_url}
           role={role}
@@ -62,30 +61,13 @@ export default async function DashboardLayout({ children }) {
           currentTenantId={tenant?.id}
           disabledFeatures={tenant?.disabled_features || []}
           enabledFeatures={tenant?.enabled_features || []}
+          canNewChallan={isFeatureEnabled(tenant, 'challans') && !!permissions['challans.create']}
         />
 
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* Top utility bar (desktop only — mobile has its own bar in Sidebar) */}
-          <header className="hidden md:flex sticky top-0 z-20 items-center justify-end gap-3 h-16 px-6 lg:px-8 bg-white/70 dark:bg-[#131315]/70 backdrop-blur-md border-b border-neutral-200 dark:border-white/5 print:hidden transition-colors">
-            <div className="text-right mr-2">
-              <p className="text-sm text-neutral-900 dark:text-white">{user.email}</p>
-              <p className="text-[10px] uppercase tracking-wider text-neutral-500 font-medium">{role}</p>
-            </div>
-            <ThemeToggle />
-            {userTenants.length > 1 && (
-              <TenantSwitcher tenants={userTenants} currentTenantId={tenant?.id} />
-            )}
-            <form action={logout}>
-              <button className="px-4 py-2 text-sm font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-neutral-200 rounded-lg transition-colors">
-                Logout
-              </button>
-            </form>
-          </header>
-
-          <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] print:p-0 print:max-w-none">
-            <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
-          </main>
-        </div>
+        {/* Phone: room for the bottom tab bar. Desktop: the top bar is sticky. */}
+        <main className="flex-grow w-full min-w-0 px-4 sm:px-6 lg:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-8 print:p-0 print:max-w-none">
+          <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
+        </main>
       </div>
     </ThemeProvider>
   )

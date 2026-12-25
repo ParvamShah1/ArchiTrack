@@ -14,12 +14,12 @@ export default function CreditorPaymentFilters({ creditorId }) {
   const [endDate, setEndDate] = useState(searchParams.get('endDate') || '')
 
   const filters = [
-    { value: 'all', label: 'All Time' },
-    { value: 'last7days', label: 'Last 7 Days' },
-    { value: 'thisMonth', label: 'This Month' },
-    { value: 'lastMonth', label: 'Last Month' },
+    { value: 'all', label: 'All time' },
+    { value: 'last7days', label: 'Last 7 days' },
+    { value: 'thisMonth', label: 'This month' },
+    { value: 'lastMonth', label: 'Last month' },
     { value: 'year', label: 'Year' },
-    { value: 'custom', label: 'Custom Range' },
+    { value: 'custom', label: 'Custom' },
   ]
 
   const handleFilterChange = (filterValue) => {
@@ -73,59 +73,49 @@ export default function CreditorPaymentFilters({ creditorId }) {
   const years = Array.from({ length: 5 }, (_, i) => currentYearNum - i)
 
   return (
-    <div className="flex flex-wrap gap-2 items-center">
-      {filters.map((filter) => (
-        <div key={filter.value} className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="chips" role="group" aria-label="Period">
+        {filters.map((filter) => (
           <button
+            key={filter.value}
+            type="button"
             onClick={() => handleFilterChange(filter.value)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              currentFilter === filter.value
-                ? 'bg-brand text-brand-contrast'
-                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-white/10'
-            }`}
+            aria-pressed={currentFilter === filter.value}
+            className="chip"
           >
             {filter.label}
           </button>
+        ))}
+      </div>
 
-          {filter.value === 'year' && currentFilter === 'year' && (
-            <select
-              value={selectedYear}
-              onChange={(e) => handleYearChange(e.target.value)}
-              className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>{year}</option>
-              ))}
-            </select>
-          )}
+      {currentFilter === 'year' && (
+        <select
+          value={selectedYear}
+          onChange={(e) => handleYearChange(e.target.value)}
+          aria-label="Year"
+          className="field md:w-40"
+        >
+          {years.map((year) => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+      )}
 
-          {filter.value === 'custom' && currentFilter === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="flex-1 min-w-[130px] sm:flex-none px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
-                placeholder="Start Date"
-              />
-              <span className="text-neutral-600 dark:text-neutral-400">to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="flex-1 min-w-[130px] sm:flex-none px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
-                placeholder="End Date"
-              />
-              <button
-                onClick={handleCustomDateApply}
-                className="px-4 py-2 bg-brand text-brand-contrast rounded-lg text-sm font-medium hover:bg-brand-dark transition-colors"
-              >
-                Apply
-              </button>
-            </div>
-          )}
+      {currentFilter === 'custom' && (
+        <div className="flex flex-col md:flex-row md:items-end gap-3">
+          <div className="flex-1 md:flex-none md:w-48">
+            <label htmlFor="creditor-from" className="field-label">From</label>
+            <input id="creditor-from" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field" />
+          </div>
+          <div className="flex-1 md:flex-none md:w-48">
+            <label htmlFor="creditor-to" className="field-label">To</label>
+            <input id="creditor-to" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field" />
+          </div>
+          <button type="button" onClick={handleCustomDateApply} className="btn btn-secondary md:h-[54px]">
+            Apply
+          </button>
         </div>
-      ))}
+      )}
     </div>
   )
 }

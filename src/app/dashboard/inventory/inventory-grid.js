@@ -8,9 +8,8 @@ import { getInventoryDims } from '@/lib/inventory-dims'
 import { productKey } from '@/lib/item-name-key'
 import { stockStatus, formatQty } from '@/lib/stock-levels'
 
-// Stock alerts: cell colours for tracked items (total over all warehouses)
-const STATUS_CELL = { out: 'bg-red-50 dark:bg-red-500/10', low: 'bg-amber-50 dark:bg-amber-500/10' }
-const STATUS_TEXT = { out: 'text-red-600 dark:text-red-400', low: 'text-amber-600 dark:text-amber-400' }
+// Stock alerts: number colours for tracked items (total over all warehouses)
+const STATUS_TEXT = { out: 'status-bad', low: 'status-warn' }
 
 /**
  * Detects which 2 dimensions are configured from items and renders a rows × columns grid.
@@ -28,6 +27,8 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
   const [query, setQuery] = useState('')
   const [show, setShow] = useState('all') // all | in | low | out
   const [sortBy, setSortBy] = useState('name') // name | stock
+  // Phone, two dimensions: which row (size) is open
+  const [phoneRowValue, setPhoneRowValue] = useState(null)
   const router = useRouter()
 
   const dims = useMemo(
@@ -108,39 +109,56 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
     setHasChanges(false)
   }
 
-  const editButtons = (
-    <div className="flex justify-end gap-2 mb-4">
-      {isViewer ? null : !isEditing ? (
-        <button
-          onClick={() => setIsEditing(true)}
-          className="px-4 py-2 bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors"
-        >
-          Edit
+  const editButtons = isViewer ? null : (
+    <div className="flex justify-end gap-2 mb-3">
+      {!isEditing ? (
+        <button type="button" onClick={() => setIsEditing(true)} className="btn btn-secondary btn-sm">
+          Edit stock
         </button>
       ) : (
         <>
-          <button
-            onClick={handleCancel}
-            className="px-4 py-2 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 rounded-lg transition-colors"
-          >
+          <button type="button" onClick={handleCancel} className="btn btn-secondary btn-sm">
             Cancel
           </button>
-          <button
-            onClick={handleSave}
-            disabled={!hasChanges || isSaving}
-            className="px-4 py-2 bg-brand text-brand-contrast rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSaving ? 'Saving...' : 'Save Changes'}
+          <button type="button" onClick={handleSave} disabled={!hasChanges || isSaving} className="btn btn-primary btn-sm">
+            {isSaving ? 'Saving…' : 'Save'}
           </button>
         </>
       )}
     </div>
   )
 
-  // Only 1 dimension → simple card grid
+  // One line of a phone list: "18mm … 68 in stock", or a number box while editing
+  const phoneRow = (key, label) => {
+    const data = quantities[key]
+    const alert = data && alertById.get(data.id)
+    return (
+      <div key={key} className="row" title={alert?.title}>
+        <span className="row-title flex-1 min-w-0">{label}</span>
+        {isEditing ? (
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={data?.quantity || 0}
+            onChange={(e) => handleQuantityChange(key, e.target.value)}
+            aria-label={`${label} stock`}
+            className="field field-sm w-24 text-right tabular-nums"
+          />
+        ) : (
+          <span className="shrink-0 text-right">
+            <span className={`row-value ${alert ? STATUS_TEXT[alert.status] : ''}`}>{data?.quantity || 0}</span>
+            <span className="row-sub"> {alert ? (alert.status === 'out' ? 'out of stock' : 'running low') : 'in stock'}</span>
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  // Only 1 dimension: a list on a phone, a grid of cards on a computer
   if (dims.length <= 1) {
     const axis = dims[0]
-    if (!axis) return <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">No inventory items</p>
+    if (!axis) return <p className="muted py-6">No stock items yet.</p>
 
     const many = axis.values.length > 12
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -162,133 +180,167 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
       <div>
         {editButtons}
         {many && (
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <div className="flex flex-col gap-3 mb-3">
+            <label className="search">
+              <Search size={20} />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${axis.label.toLowerCase()}…`}
-                className="w-full pl-10 pr-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
+                placeholder={`Search ${axis.label.toLowerCase()}`}
+                aria-label={`Search ${axis.label.toLowerCase()}`}
               />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                ['all', 'All'],
-                ['in', 'In stock'],
-                ...(stockLevels ? [['low', 'Low'], ['out', 'Out of stock']] : []),
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setShow(key)}
-                  className={`px-3 min-h-[40px] rounded-lg text-sm font-medium border transition-colors ${
-                    show === key
-                      ? 'bg-brand text-brand-contrast border-brand'
-                      : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/5'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            </label>
+            <div className="flex flex-col md:flex-row md:items-center gap-3">
+              <div className="chips md:flex-1">
+                {[
+                  ['all', 'All'],
+                  ['in', 'In stock'],
+                  ...(stockLevels ? [['low', 'Low'], ['out', 'Out of stock']] : []),
+                ].map(([key, label]) => (
+                  <button key={key} type="button" onClick={() => setShow(key)} aria-pressed={show === key} className="chip">
+                    {label}
+                  </button>
+                ))}
+              </div>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort"
-                className="px-3 min-h-[40px] text-sm border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900"
+                className="field field-sm md:w-56"
               >
-                <option value="name">Sort: {axis.label}</option>
-                <option value="stock">Sort: lowest stock</option>
+                <option value="name">Sort by {axis.label.toLowerCase()}</option>
+                <option value="stock">Sort by lowest stock</option>
               </select>
             </div>
           </div>
         )}
         {many && (
-          <p className="text-sm text-neutral-500 mb-3">
+          <p className="section-title mb-2.5">
             {values.length === axis.values.length ? `${axis.values.length} ${axis.label.toLowerCase()}` : `Showing ${values.length} of ${axis.values.length}`}
           </p>
         )}
-        {values.length === 0 && <p className="text-center text-neutral-500 py-8">Nothing matches</p>}
-        <div className={many ? 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3'}>
-          {values.map(val => {
-            const data = quantities[val]
-            const alert = data && alertById.get(data.id)
-            return (
-              <div key={val} title={alert?.title} className={`border border-neutral-200 dark:border-neutral-800 rounded-lg ${many ? 'p-2.5' : 'p-3'} ${alert ? STATUS_CELL[alert.status] : ''}`}>
-                <div className={`${many ? 'text-xs mb-1 truncate' : 'text-sm mb-2'} font-medium text-neutral-600 dark:text-neutral-400`}>{val}</div>
-                {isEditing ? (
-                  <input
-                    type="number"
-                    min="0"
-                    value={data?.quantity || 0}
-                    onChange={(e) => handleQuantityChange(val, e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                ) : (
-                  <div className={`${many ? 'text-xl' : 'text-2xl'} font-bold ${alert ? STATUS_TEXT[alert.status] : 'text-brand'}`}>{data?.quantity || 0}</div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+        {values.length === 0 && <p className="muted py-6">Nothing matches.</p>}
+        {values.length > 0 && (
+          <>
+            <div className="list-card md:hidden">
+              {values.map(val => phoneRow(val, val))}
+            </div>
+            <div className={`hidden md:grid gap-3 ${many ? 'md:grid-cols-6 xl:grid-cols-8' : 'md:grid-cols-5'}`}>
+              {values.map(val => {
+                const data = quantities[val]
+                const alert = data && alertById.get(data.id)
+                return (
+                  <div key={val} title={alert?.title} className={`card rounded-xl ${many ? 'p-2.5' : 'p-3.5'}`}>
+                    <div className={`${many ? 'text-sm truncate' : 'text-[15px]'} muted mb-1`}>{val}</div>
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        min="0"
+                        value={data?.quantity || 0}
+                        onChange={(e) => handleQuantityChange(val, e.target.value)}
+                        aria-label={`${val} stock`}
+                        className="field field-sm tabular-nums"
+                      />
+                    ) : (
+                      <div className={`${many ? 'text-xl' : 'text-2xl'} font-semibold tabular-nums ${alert ? STATUS_TEXT[alert.status] : (data?.quantity || 0) > 0 ? '' : 'muted'}`}>{data?.quantity || 0}</div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
       </div>
     )
   }
 
-  // 2 dimensions → table (first dim = rows, second dim = columns)
+  // 2 dimensions (first = rows, second = columns): on a phone pick a row with
+  // chips and see its columns as a list; on a computer the whole table.
   const rowAxis = dims[0]
   const colAxis = dims[1]
+  const activeRow = rowAxis.values.includes(phoneRowValue) ? phoneRowValue : rowAxis.values[0]
+  const qtyAt = (row, col) => quantities[`${row}|${col}`]?.quantity || 0
+  const rowTotal = row => colAxis.values.reduce((sum, col) => sum + qtyAt(row, col), 0)
+  const colTotal = col => rowAxis.values.reduce((sum, row) => sum + qtyAt(row, col), 0)
+  const grandTotal = rowAxis.values.reduce((sum, row) => sum + rowTotal(row), 0)
 
   return (
     <div>
-      {editButtons}
-      <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              <th className="bg-neutral-100 dark:bg-neutral-800 p-4 text-left font-semibold border-b border-neutral-200 dark:border-neutral-800 whitespace-nowrap sticky left-0 z-10">
-                {rowAxis.label}
-              </th>
-              {colAxis.values.map(col => (
-                <th key={col} className="bg-neutral-100 dark:bg-neutral-800 p-4 text-center font-semibold border-b border-neutral-200 dark:border-neutral-800 whitespace-nowrap">
-                  {col}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rowAxis.values.map((row, idx) => (
-              <tr key={row} className={idx % 2 === 0 ? 'bg-white dark:bg-neutral-900' : 'bg-neutral-50 dark:bg-neutral-900'}>
-                <td className="p-4 font-medium border-b border-neutral-200 dark:border-neutral-800 sticky left-0 z-10 bg-inherit">
-                  {row}
-                </td>
-                {colAxis.values.map(col => {
-                  const key = `${row}|${col}`
-                  const data = quantities[key]
-                  const alert = data && alertById.get(data.id)
-                  return (
-                    <td key={col} title={alert?.title} className={`p-4 text-center border-b border-neutral-200 dark:border-neutral-800 ${alert ? STATUS_CELL[alert.status] : ''}`}>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          min="0"
-                          value={data?.quantity || 0}
-                          onChange={(e) => handleQuantityChange(key, e.target.value)}
-                          className="w-20 px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
-                        />
-                      ) : (
-                        <span className={`font-semibold text-lg ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
-                          {data?.quantity || 0}
-                        </span>
-                      )}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Phone */}
+      <div className="md:hidden">
+        <p className="section-title mb-2">{rowAxis.label}</p>
+        <div className="chips mb-4">
+          {rowAxis.values.map(row => (
+            <button key={row} type="button" onClick={() => setPhoneRowValue(row)} aria-pressed={row === activeRow} className="chip tabular-nums">
+              {row}
+            </button>
+          ))}
+        </div>
+        {editButtons}
+        <div className="list-card">
+          {colAxis.values.map(col => phoneRow(`${activeRow}|${col}`, col))}
+        </div>
+        <p className="muted text-[15px] mt-2.5 tabular-nums">{activeRow}: {rowTotal(activeRow)} in stock</p>
+      </div>
+
+      {/* Computer */}
+      <div className="hidden md:block">
+        {editButtons}
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 bg-white dark:bg-neutral-900">{rowAxis.label}</th>
+                  {colAxis.values.map(col => (
+                    <th key={col} className="num">{col}</th>
+                  ))}
+                  <th className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rowAxis.values.map(row => (
+                  <tr key={row}>
+                    <td className="font-semibold whitespace-nowrap sticky left-0 z-10 bg-white dark:bg-neutral-900">{row}</td>
+                    {colAxis.values.map(col => {
+                      const key = `${row}|${col}`
+                      const data = quantities[key]
+                      const alert = data && alertById.get(data.id)
+                      return (
+                        <td key={col} title={alert?.title} className="num">
+                          {isEditing ? (
+                            <input
+                              type="number"
+                              min="0"
+                              value={data?.quantity || 0}
+                              onChange={(e) => handleQuantityChange(key, e.target.value)}
+                              aria-label={`${row} ${col} stock`}
+                              className="field field-sm w-20 ml-auto text-right tabular-nums"
+                            />
+                          ) : (
+                            <span className={`font-semibold ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? '' : 'muted font-normal'}`}>
+                              {data?.quantity || 0}
+                            </span>
+                          )}
+                        </td>
+                      )
+                    })}
+                    <td className="num font-semibold">{rowTotal(row)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="font-semibold sticky left-0 z-10 bg-white dark:bg-neutral-900">Total</td>
+                  {colAxis.values.map(col => (
+                    <td key={col} className="num font-semibold">{colTotal(col)}</td>
+                  ))}
+                  <td className="num font-semibold">{grandTotal}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {stockLevels && <p className="muted text-[15px] mt-2.5">Red is out of stock, brown is running low.</p>}
       </div>
     </div>
   )

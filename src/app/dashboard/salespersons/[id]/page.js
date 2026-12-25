@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, MapPin } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonDetail } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
@@ -18,7 +18,12 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
   const result = await getSalespersonDetail(id, period)
   if (result.error === 'Salesperson not found') notFound()
   if (result.error) {
-    return <p className="text-red-600 dark:text-red-400">{result.error}</p>
+    return (
+      <div>
+        <ScreenHeader back="/dashboard/salespersons" title="Salesperson" />
+        <p className="status-bad" role="alert">{result.error}</p>
+      </div>
+    )
   }
 
   const { person, sites, challans, stats, pending } = result
@@ -33,138 +38,127 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
     groups.get(key).sites.push(site)
   }
 
+  const dates = `${formatDate(period.from)} to ${formatDate(period.to)}`
+
   return (
     <div>
-      <div className="mb-6">
-        <Link href={`/dashboard/salespersons?${periodQuery(period)}`}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors">
-          <ArrowLeft size={20} /> All salespersons
-        </Link>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
-          {person.name}
-          {!person.is_active && <span className="ml-2 align-middle text-xs px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/5 text-neutral-500">Inactive</span>}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">{formatDate(period.from)} – {formatDate(period.to)}</p>
-      </div>
+      <ScreenHeader
+        back={`/dashboard/salespersons?${periodQuery(period)}`}
+        backLabel="All salespersons"
+        title={person.name}
+        sub={person.is_active ? dates : `Inactive, ${dates}`}
+      />
 
-      <PeriodBar basePath={`/dashboard/salespersons/${id}`} period={period} />
+      <div className="flex flex-col gap-5">
+        <div className="hero flex flex-col gap-1.5">
+          <span className="hero-label">Sales</span>
+          <span className="hero-value">{inr(s.sales)}</span>
+        </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <Stat label="Sales" value={inr(s.sales)} sub={`${s.challans} challans`} />
-        <Stat label="Avg challan" value={s.challans ? inr(s.sales / s.challans) : '—'} />
-        <Stat label="Customers · Sites" value={`${s.customers} · ${s.sites}`} sub="in this period" />
-        <Stat label="Collected" value={inr(s.collected)} sub={s.quotations ? `${s.quotations} quotations · ${Math.round((s.quotations_converted / s.quotations) * 100)}% converted` : 'Payments tied to their challans/sites'} />
-      </div>
+        <PeriodBar basePath={`/dashboard/salespersons/${id}`} period={period} />
 
-      {/* Pending payments, as of today */}
-      {pending && (
-        <section className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden mb-6">
-          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-neutral-900 dark:text-white">Pending payments — as of today</p>
-              <p className="text-xs text-neutral-500 mt-0.5">Customers who still owe money on sales by {person.name}.</p>
+        <div className="list-card md:max-w-xl">
+          <Fact label="Challans" value={s.challans} />
+          <Fact label="Average challan" value={s.challans ? inr(s.sales / s.challans) : '—'} />
+          <Fact label="Customers" value={s.customers} />
+          <Fact label="Sites" value={s.sites} />
+          <Fact label="Collected" value={inr(s.collected)} hint="Payments tied to their challans and sites" />
+          <Fact label="Quotations given" value={s.quotations} />
+          <Fact
+            label="Turned into challans"
+            value={s.quotations_converted}
+            hint={s.quotations ? `${Math.round((s.quotations_converted / s.quotations) * 100)}% of quotations` : ''}
+          />
+        </div>
+
+        {/* Pending payments, as of today */}
+        {pending && (
+          <section className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 className="section-title">Pending payments, as of today</h2>
+              <span className={`tabular-nums ${pendingTotal > 0 ? 'status-warn' : 'font-semibold'}`}>{inr(pendingTotal)}</span>
             </div>
-            <p className="text-sm text-neutral-500">Total <span className="font-semibold text-red-600 dark:text-red-400 tabular-nums">{inr(pendingTotal)}</span></p>
-          </div>
-          {pending.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-neutral-500">Nothing pending.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
-              {pending.map(r => (
-                <li key={r.customer_id}>
-                  <Link href={`/dashboard/customers/${r.customer_id}/payments`}
-                    className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-neutral-50 dark:hover:bg-white/5">
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-medium truncate text-neutral-800 dark:text-neutral-200">{r.customer_name}</span>
-                      <span className="block text-xs text-neutral-500 mt-0.5">
-                        {r.unpaid_challans} unpaid {r.unpaid_challans === 1 ? 'challan' : 'challans'}{r.oldest_unpaid ? ` · oldest ${formatDate(r.oldest_unpaid)}` : ''}
+            {pending.length === 0 ? (
+              <p className="muted">Nothing pending.</p>
+            ) : (
+              <div className="list-card">
+                {pending.map(r => (
+                  <Link key={r.customer_id} href={`/dashboard/customers/${r.customer_id}/payments`} className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{r.customer_name}</span>
+                      <span className="row-sub">
+                        {r.unpaid_challans} unpaid {r.unpaid_challans === 1 ? 'challan' : 'challans'}{r.oldest_unpaid ? `, oldest ${formatDate(r.oldest_unpaid)}` : ''}
                       </span>
                     </span>
-                    <span className="font-semibold tabular-nums">{inr(r.pending)}</span>
+                    <span className="shrink-0 status-warn tabular-nums text-[17px]">{inr(r.pending)} due</span>
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <PendingNote />
-        </section>
-      )}
+                ))}
+              </div>
+            )}
+            <PendingNote />
+          </section>
+        )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Sites */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden">
-          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5">
-            <p className="text-sm font-semibold text-neutral-900 dark:text-white">Sites ({sites.length})</p>
-            <p className="text-xs text-neutral-500 mt-0.5">All sites linked to {person.name}, any date.</p>
-          </div>
-          {sites.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-neutral-500">No sites linked yet.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
-              {[...groups.values()].map(g => (
-                <li key={g.customer?.id || 'none'} className="px-5 py-3">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{g.customer?.name || 'Unknown customer'}</p>
-                  <ul className="mt-1 space-y-1">
-                    {g.sites.map(site => (
-                      <li key={site.id}>
-                        <Link href={`/dashboard/sites/${site.id}`}
-                          className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white min-h-[32px] py-1">
-                          <MapPin size={14} className="flex-shrink-0 mt-0.5" />
-                          <span className="min-w-0">
-                            {site.flat_number ? `${site.flat_number}, ` : ''}{site.address}
-                            {site.salesperson_ids?.length > 1 && (
-                              <span className="block text-xs text-neutral-400">Shared: {site.salesperson}</span>
-                            )}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* Challans */}
-        <section className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden">
-          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5">
-            <p className="text-sm font-semibold text-neutral-900 dark:text-white">Challans in this period ({challans.length}{challans.length === 200 ? '+' : ''})</p>
-            <p className="text-xs text-neutral-500 mt-0.5">Full challan amounts; shared ones count half in the totals.</p>
-          </div>
-          {challans.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-neutral-500">No challans in this period.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
-              {challans.map(c => (
-                <li key={c.id}>
-                  <Link href={`/dashboard/challans/${c.id}`}
-                    className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-5 py-3 text-sm hover:bg-neutral-50 dark:hover:bg-white/5">
-                    <span className="text-neutral-500 tabular-nums">#{c.challan_number}</span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-neutral-800 dark:text-neutral-200">{c.customer_name}{c.is_walkin ? ' (walk-in)' : ''}</span>
-                      <span className="block text-xs text-neutral-500">
-                        {formatDate(c.date)}{c.salesperson_ids?.length > 1 ? ` · shared: ${c.salesperson}` : ''}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 xl:items-start">
+          {/* Sites */}
+          <section className="flex flex-col gap-2.5">
+            <h2 className="section-title">Sites <span className="tabular-nums">{sites.length}</span>, any date</h2>
+            {sites.length === 0 ? (
+              <p className="muted">No sites linked yet.</p>
+            ) : (
+              <div className="list-card">
+                {[...groups.values()].flatMap(g => g.sites.map(site => (
+                  <Link key={site.id} href={`/dashboard/sites/${site.id}`} className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{site.flat_number ? `${site.flat_number}, ` : ''}{site.address}</span>
+                      <span className="row-sub">
+                        {g.customer?.name || 'Unknown customer'}
+                        {site.salesperson_ids?.length > 1 && `, shared: ${site.salesperson}`}
                       </span>
                     </span>
-                    <span className="font-medium tabular-nums">{inr(c.total_amount)}</span>
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                )))}
+              </div>
+            )}
+          </section>
+
+          {/* Challans */}
+          <section className="flex flex-col gap-2.5">
+            <h2 className="section-title">Challans in this period <span className="tabular-nums">{challans.length}{challans.length === 200 ? '+' : ''}</span></h2>
+            {challans.length === 0 ? (
+              <p className="muted">No challans in this period.</p>
+            ) : (
+              <div className="list-card">
+                {challans.map(c => (
+                  <Link key={c.id} href={`/dashboard/challans/${c.id}`} className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{c.customer_name}</span>
+                      <span className="row-sub">
+                        <span className="tabular-nums">#{c.challan_number}</span>, {formatDate(c.date)}{c.is_walkin ? ', walk-in' : ''}{c.salesperson_ids?.length > 1 ? `, shared: ${c.salesperson}` : ''}
+                      </span>
+                    </span>
+                    <span className="row-value shrink-0">{inr(c.total_amount)}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+            <p className="muted text-[15px]">Full challan amounts. Shared ones count half in the totals.</p>
+          </section>
+        </div>
       </div>
     </div>
   )
 }
 
-function Stat({ label, value, sub = '' }) {
+// One fact in the list: label (and a muted line) on the left, figure on the right
+function Fact({ label, value, hint = '' }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-4 sm:p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
-      <p className="text-xl sm:text-2xl font-bold text-neutral-900 dark:text-white truncate">{value}</p>
-      {sub && <p className="text-xs mt-1 text-neutral-500">{sub}</p>}
+    <div className="row">
+      <span className="flex-1 min-w-0 flex flex-col gap-px">
+        <span className="row-title">{label}</span>
+        {hint && <span className="row-sub">{hint}</span>}
+      </span>
+      <span className="row-value shrink-0">{value}</span>
     </div>
   )
 }

@@ -1,6 +1,4 @@
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
 import { can } from '@/lib/permission-guard'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypes } from '@/app/actions/product-types'
@@ -14,6 +12,7 @@ import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
 import { productKey } from '@/lib/item-name-key'
 import { sheetAxis, normalizeCode } from '@/lib/item-setup'
 import ItemSheet from './item-sheet'
+import ScreenHeader from '@/components/ui/screen-header'
 
 // Inventory → Set up items: add and edit a product type's items in one sheet
 // (code, stock, low level, other names, supplier) instead of five screens.
@@ -82,14 +81,8 @@ export default async function ItemSetupPage({ searchParams }) {
 
   return (
     <div>
-      <Link
-        href="/dashboard/inventory"
-        className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
-      >
-        <ArrowLeft size={20} /> Inventory
-      </Link>
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Set up items</h1>
-      <p className="text-neutral-600 dark:text-neutral-400 mt-1 mb-6 max-w-2xl">
+      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title="Set up items" />
+      <p className="muted mb-5 max-w-2xl">
         Add new items and set their stock{levelsOn ? ', low-stock level' : ''}{namesOn ? ', other names' : ''}
         {suppliersOn ? ' and supplier' : ''} in one place.
       </p>

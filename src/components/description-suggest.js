@@ -60,24 +60,24 @@ export default function DescriptionSuggest({
         required={required}
       />
       {open && filtered.length > 0 && (
-        <div className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg max-h-56 overflow-y-auto">
+        <div className="absolute z-30 left-0 right-0 mt-1.5 p-1.5 bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg max-h-64 overflow-y-auto">
           {filtered.map((s, i) => (
             <button
               type="button"
               key={i}
               // onMouseDown + preventDefault so the pick lands before the textarea blurs
               onMouseDown={(e) => { e.preventDefault(); onPick(s); setOpen(false) }}
-              className="w-full px-3 py-2.5 text-left text-sm hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-base hover:bg-[#EFF9CB] dark:hover:bg-white/15 transition-colors"
             >
               <span className="flex items-center justify-between gap-3">
-                <span className="truncate text-neutral-900 dark:text-neutral-100">{s.description}</span>
-                {s.hint && <span className="flex-shrink-0 text-xs text-neutral-500 dark:text-neutral-400">{s.hint}</span>}
+                <span className="truncate">{s.description}</span>
+                {s.hint && <span className="shrink-0 text-sm text-neutral-600 dark:text-neutral-400">{s.hint}</span>}
               </span>
             </button>
           ))}
         </div>
       )}
-      {caption && <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 truncate">{caption}</div>}
+      {caption && <div className="text-sm text-neutral-600 dark:text-neutral-400 mt-1 truncate">{caption}</div>}
     </div>
   )
 }

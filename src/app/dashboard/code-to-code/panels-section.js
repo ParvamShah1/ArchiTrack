@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPanel, updatePanel, deletePanel } from '@/app/actions/code-to-code'
-import { Plus, Edit, Trash2, X, Upload, Download } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, Upload, Download } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import Modal from '@/components/modal'
 import SearchInput from '@/app/components/search-input'
@@ -69,105 +69,133 @@ export default function PanelsSection({ panels, creditors, categories, currentPa
   }
 
   async function handleDelete(panel) {
-    if (!confirm(`Delete panel "${panel.panel_no}"?`)) return
+    if (!confirm(`Delete panel "${panel.panel_no}"?`)) return false
 
     const result = await deletePanel(panel.id)
     if (result.error) {
       alert('Error: ' + result.error)
-    } else {
-      router.refresh()
+      return false
     }
+    router.refresh()
+    return true
   }
 
   return (
-    <div>
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center mb-6">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <SearchInput
-          placeholder="Search by panel no or design code..."
+          placeholder="Search panel number or design code"
           paramKey="panel_q"
           pageParam="panel_page"
-          className="w-full sm:w-72"
+          className="w-full md:w-80"
         />
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => downloadPanelsTemplate({ categories, creditors })}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-            title="Download an Excel template with the expected columns"
+            type="button"
+            onClick={openAddModal}
+            disabled={!!blockedReason}
+            className="btn btn-primary md:order-last"
+            title={blockedReason}
           >
-            <Download size={18} />
-            Template
+            <Plus size={20} />
+            Panel
           </button>
           <button
+            type="button"
             onClick={() => setShowImport(true)}
             disabled={!!blockedReason}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title={blockedReason || 'Bulk add or update panels from an Excel file'}
+            className="btn btn-secondary"
+            title={blockedReason || 'Add or update many panels from one Excel file'}
           >
             <Upload size={18} />
             Import Excel
           </button>
           <button
-            onClick={openAddModal}
-            disabled={!!blockedReason}
-            className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title={blockedReason}
+            type="button"
+            onClick={() => downloadPanelsTemplate({ categories, creditors })}
+            className="btn btn-secondary"
+            title="Download an Excel template with the expected columns"
           >
-            <Plus size={18} />
-            Add Panel
+            <Download size={18} />
+            Template
           </button>
         </div>
       </div>
 
       {(missingCreditors || missingCategories) && (
-        <div className="text-center py-8 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl mb-6">
+        <p className="status-warn">
           {missingCreditors
-            ? 'Add at least one creditor before creating panels.'
-            : 'Add at least one panel category in Settings before creating panels.'}
-        </div>
+            ? 'Add at least one creditor before adding panels.'
+            : 'Add at least one panel category in Settings before adding panels.'}
+        </p>
       )}
 
       {panels.length === 0 ? (
-        <div className="text-center py-12 text-neutral-500 dark:text-neutral-400">
-          {hasSearch ? 'No panels match your search.' : 'No panels added yet. Click "Add Panel" to get started.'}
-        </div>
+        <p className="muted py-8 text-center">
+          {hasSearch ? 'No panels match your search.' : 'No panels added yet.'}
+        </p>
       ) : (
         <>
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
+          {/* Phone: rows. Tapping one opens the edit dialog, which also holds Delete. */}
+          <div className="list-card md:hidden">
+            {panels.map(panel => (
+              <button
+                key={panel.id}
+                type="button"
+                onClick={() => openEditModal(panel)}
+                className="row w-full text-left"
+              >
+                <span className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{panel.panel_no}</span>
+                  <span className="row-sub">
+                    {panel.design_code}{panel.category?.name ? `, ${panel.category.name}` : ''}
+                  </span>
+                </span>
+                <span className="row-value shrink-0">{formatPrice(panel.sales_price)}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="card overflow-hidden hidden md:block">
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+              <table className="tbl">
+                <thead>
                   <tr>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Panel No</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Design Code</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Category</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Sales Price</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Purchase Price</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
+                    <th>Your panel</th>
+                    <th>Design code</th>
+                    <th>Category</th>
+                    <th className="num">Sales price</th>
+                    <th className="num">Purchase price</th>
+                    <th>Creditor</th>
+                    <th className="num">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody>
                   {panels.map(panel => (
-                    <tr key={panel.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{panel.panel_no}</td>
-                      <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300">{panel.design_code}</td>
-                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.category?.name || '—'}</td>
-                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">{formatPrice(panel.sales_price)}</td>
-                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">{formatPrice(panel.purchase_price)}</td>
-                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">{panel.creditor?.name || '—'}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
+                    <tr key={panel.id}>
+                      <td className="font-semibold">{panel.panel_no}</td>
+                      <td>{panel.design_code}</td>
+                      <td className="muted">{panel.category?.name || '—'}</td>
+                      <td className="num font-semibold">{formatPrice(panel.sales_price)}</td>
+                      <td className="num">{formatPrice(panel.purchase_price)}</td>
+                      <td className="muted">{panel.creditor?.name || '—'}</td>
+                      <td>
+                        <div className="flex justify-end gap-1">
                           <button
+                            type="button"
                             onClick={() => openEditModal(panel)}
-                            className="p-2.5 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+                            aria-label={`Edit panel ${panel.panel_no}`}
+                            className="btn-icon-plain"
                           >
-                            <Edit size={16} />
+                            <Pencil size={18} />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDelete(panel)}
-                            className="p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                            aria-label={`Delete panel ${panel.panel_no}`}
+                            className="btn-icon-plain text-red-700 dark:text-red-400"
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={18} />
                           </button>
                         </div>
                       </td>
@@ -181,139 +209,139 @@ export default function PanelsSection({ panels, creditors, categories, currentPa
         </>
       )}
 
-      {showImport && <PanelsImportModal onClose={() => setShowImport(false)} />}
+      {showImport && (
+        <PanelsImportModal
+          onClose={() => setShowImport(false)}
+          onDownloadTemplate={() => downloadPanelsTemplate({ categories, creditors })}
+        />
+      )}
 
       {showModal && (
-        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-brand">
-                {editingPanel ? 'Edit Panel' : 'Add Panel'}
-              </h3>
-              <button onClick={closeModal} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors">
-                <X size={20} />
-              </button>
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-5 md:p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
+          <div className="flex justify-between items-center gap-3 mb-4">
+            <h3 className="text-xl font-semibold">
+              {editingPanel ? 'Edit panel' : 'Add panel'}
+            </h3>
+            <button type="button" onClick={closeModal} aria-label="Close" className="btn-icon-plain -mr-2">
+              <X size={22} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="flex flex-col gap-4">
+            <div>
+              <label htmlFor="panel_no" className="field-label">Panel number</label>
+              <input
+                type="text"
+                id="panel_no"
+                name="panel_no"
+                required
+                defaultValue={editingPanel?.panel_no || ''}
+                className="field"
+                placeholder="Your shop's panel code"
+              />
             </div>
 
-            <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="space-y-4">
+            <div>
+              <label htmlFor="design_code" className="field-label">Design code</label>
+              <input
+                type="text"
+                id="design_code"
+                name="design_code"
+                required
+                defaultValue={editingPanel?.design_code || ''}
+                className="field"
+                placeholder="Company design code"
+              />
+            </div>
+
+            <fieldset>
+              <legend className="field-label">Category</legend>
+              <div className="flex flex-wrap gap-2">
+                {categories.map(category => (
+                  <label
+                    key={category.id}
+                    className="chip has-[:checked]:bg-neutral-950 has-[:checked]:text-white has-[:checked]:border-neutral-950 dark:has-[:checked]:bg-neutral-50 dark:has-[:checked]:text-neutral-950 dark:has-[:checked]:border-neutral-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
+                  >
+                    <input
+                      type="radio"
+                      name="category_id"
+                      value={category.id}
+                      required
+                      defaultChecked={editingPanel?.category_id === category.id}
+                      className="sr-only"
+                    />
+                    {category.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <label htmlFor="creditor_id" className="field-label">Creditor</label>
+              <select
+                id="creditor_id"
+                name="creditor_id"
+                required
+                defaultValue={editingPanel?.creditor_id || ''}
+                className="field"
+              >
+                <option value="">Select a creditor</option>
+                {creditors.map(creditor => (
+                  <option key={creditor.id} value={creditor.id}>{creditor.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="panel_no" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Panel No <span className="text-red-500">*</span>
-                </label>
+                <label htmlFor="sales_price" className="field-label">Sales price (optional)</label>
                 <input
-                  type="text"
-                  id="panel_no"
-                  name="panel_no"
-                  required
-                  defaultValue={editingPanel?.panel_no || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Shop panel code"
+                  type="number"
+                  id="sales_price"
+                  name="sales_price"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  defaultValue={editingPanel?.sales_price ?? ''}
+                  className="field tabular-nums"
+                  placeholder="0.00"
                 />
               </div>
 
               <div>
-                <label htmlFor="design_code" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Design Code <span className="text-red-500">*</span>
-                </label>
+                <label htmlFor="purchase_price" className="field-label">Purchase price (optional)</label>
                 <input
-                  type="text"
-                  id="design_code"
-                  name="design_code"
-                  required
-                  defaultValue={editingPanel?.design_code || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Company design code"
+                  type="number"
+                  id="purchase_price"
+                  name="purchase_price"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  defaultValue={editingPanel?.purchase_price ?? ''}
+                  className="field tabular-nums"
+                  placeholder="0.00"
                 />
               </div>
+            </div>
 
-              <div>
-                <label htmlFor="category_id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Category <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="category_id"
-                  name="category_id"
-                  required
-                  defaultValue={editingPanel?.category_id || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  <option value="">Select a category</option>
-                  {categories.map(category => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="sales_price" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                    Sales Price
-                  </label>
-                  <input
-                    type="number"
-                    id="sales_price"
-                    name="sales_price"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    defaultValue={editingPanel?.sales_price ?? ''}
-                    className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                    placeholder="0.00"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="purchase_price" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                    Purchase Price
-                  </label>
-                  <input
-                    type="number"
-                    id="purchase_price"
-                    name="purchase_price"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    defaultValue={editingPanel?.purchase_price ?? ''}
-                    className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="creditor_id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Creditor <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="creditor_id"
-                  name="creditor_id"
-                  required
-                  defaultValue={editingPanel?.creditor_id || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  <option value="">Select a creditor</option>
-                  {creditors.map(creditor => (
-                    <option key={creditor.id} value={creditor.id}>{creditor.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? (editingPanel ? 'Updating...' : 'Adding...') : (editingPanel ? 'Update Panel' : 'Add Panel')}
-                </button>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <button type="submit" disabled={isSubmitting} className="btn btn-primary btn-lg w-full">
+                {isSubmitting ? 'Saving...' : 'Save panel'}
+              </button>
+              <button type="button" onClick={closeModal} className="btn btn-secondary w-full">
+                Cancel
+              </button>
+              {editingPanel && (
                 <button
                   type="button"
-                  onClick={closeModal}
-                  className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+                  onClick={async () => { if (await handleDelete(editingPanel)) closeModal() }}
+                  className="btn btn-danger w-full"
                 >
-                  Cancel
+                  Delete panel
                 </button>
-              </div>
-            </form>
+              )}
+            </div>
+          </form>
         </Modal>
       )}
     </div>

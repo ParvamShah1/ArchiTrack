@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { ArrowLeft, ArrowRight, ArrowLeftRight } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { getStockTransfers } from '@/app/actions/warehouses'
 import { formatDate } from '@/lib/utils'
 
@@ -17,80 +16,64 @@ export default async function StockTransfersPage() {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href="/dashboard/inventory"
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Inventory
-        </Link>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Stock Transfers</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          Stock moved between warehouses, newest first
-        </p>
-      </div>
+      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title="Move stock" />
+      <p className="muted mb-4">Stock moved between your warehouses, newest first.</p>
 
       {transfers.length === 0 ? (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
-          <ArrowLeftRight size={32} className="mx-auto mb-3 text-neutral-400" />
-          <p className="text-neutral-600 dark:text-neutral-400 text-lg">
-            No transfers yet. Use Transfer Stock on a product&apos;s inventory page to move stock.
-          </p>
-        </div>
+        <p className="muted py-6">
+          Nothing moved yet. Open a product type and use Move stock.
+        </p>
       ) : (
         <>
-          {/* Mobile cards */}
-          <div className="md:hidden space-y-3">
+          {/* Phone: rows */}
+          <div className="list-card md:hidden">
             {transfers.map(t => (
-              <div key={t.id} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="font-medium text-neutral-900 dark:text-neutral-100">{productLabel(t)}</div>
-                  <div className="text-lg font-bold text-brand whitespace-nowrap">{t.quantity}</div>
+              <div key={t.id} className="row items-start">
+                <div className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{productLabel(t)}</span>
+                  <span className="row-sub">
+                    {t.from_warehouse?.name || 'Deleted warehouse'} to {t.to_warehouse?.name || 'Deleted warehouse'}, {formatDate(t.created_at)}{whoLabel(t) ? `, by ${whoLabel(t)}` : ''}
+                  </span>
+                  {t.notes && <span className="row-sub break-words">{t.notes}</span>}
                 </div>
-                <div className="mt-2 flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300">
-                  <span>{t.from_warehouse?.name || 'Deleted warehouse'}</span>
-                  <ArrowRight size={14} className="text-neutral-400" />
-                  <span>{t.to_warehouse?.name || 'Deleted warehouse'}</span>
+                <div className="shrink-0 flex flex-col items-end text-right">
+                  <span className="row-value">{t.quantity}</span>
+                  <span className="row-sub">moved</span>
                 </div>
-                <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                  {formatDate(t.created_at)}{whoLabel(t) ? ` · ${whoLabel(t)}` : ''}
-                </div>
-                {t.notes && (
-                  <div className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">{t.notes}</div>
-                )}
               </div>
             ))}
           </div>
 
-          {/* Desktop table */}
-          <div className="hidden md:block bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-neutral-50 dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
-                <tr>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">Date</th>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">Product</th>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">From</th>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">To</th>
-                  <th className="text-right px-5 py-3 text-sm font-semibold">Qty</th>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">By</th>
-                  <th className="text-left px-5 py-3 text-sm font-semibold">Note</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                {transfers.map(t => (
-                  <tr key={t.id}>
-                    <td className="px-5 py-3 text-sm whitespace-nowrap">{formatDate(t.created_at)}</td>
-                    <td className="px-5 py-3 text-sm font-medium">{productLabel(t)}</td>
-                    <td className="px-5 py-3 text-sm">{t.from_warehouse?.name || 'Deleted warehouse'}</td>
-                    <td className="px-5 py-3 text-sm">{t.to_warehouse?.name || 'Deleted warehouse'}</td>
-                    <td className="px-5 py-3 text-sm text-right font-semibold">{t.quantity}</td>
-                    <td className="px-5 py-3 text-sm text-neutral-600 dark:text-neutral-400">{whoLabel(t)}</td>
-                    <td className="px-5 py-3 text-sm text-neutral-600 dark:text-neutral-400">{t.notes || ''}</td>
+          {/* Computer: table */}
+          <div className="hidden md:block card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Item</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th className="num">Moved</th>
+                    <th>By</th>
+                    <th>Note</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {transfers.map(t => (
+                    <tr key={t.id}>
+                      <td className="whitespace-nowrap">{formatDate(t.created_at)}</td>
+                      <td className="font-semibold">{productLabel(t)}</td>
+                      <td>{t.from_warehouse?.name || 'Deleted warehouse'}</td>
+                      <td>{t.to_warehouse?.name || 'Deleted warehouse'}</td>
+                      <td className="num font-semibold">{t.quantity}</td>
+                      <td className="muted">{whoLabel(t)}</td>
+                      <td className="muted">{t.notes || ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { ChevronDown, MapPin } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { customerPlace, CUSTOMER_ADDRESS_MAX } from '@/lib/customer-address'
 
 // Other tabs changing the remembered state
@@ -13,9 +13,6 @@ function subscribeStorage(onChange) {
 function readStorage(key) {
   try { return window.localStorage.getItem(key) } catch { return null }
 }
-
-const inputClass =
-  'w-full px-4 py-3 text-base bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all'
 
 /**
  * Optional customer address (Area, City, and Station for wholesale businesses)
@@ -48,7 +45,7 @@ export default function AddressFields({ customer = null, showStation = false, te
   const summary = customerPlace(showStation ? values : { ...values, station: '' })
 
   return (
-    <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl">
+    <div className="card">
       {/* Tells the action this form has the address fields (and whether Station is on it) */}
       <input type="hidden" name="address_field" value={showStation ? 'with_station' : '1'} />
       <button
@@ -56,41 +53,40 @@ export default function AddressFields({ customer = null, showStation = false, te
         onClick={toggle}
         aria-expanded={open}
         aria-controls="customer-address-fields"
-        className="w-full flex items-center gap-3 px-4 min-h-[52px] text-left rounded-xl hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+        className="w-full flex items-center gap-3 px-4 min-h-[64px] text-left rounded-2xl hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
       >
-        <MapPin size={18} className="shrink-0 text-neutral-500" />
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm font-medium">
-            Address <span className="font-normal text-neutral-400 dark:text-neutral-500">(Optional)</span>
+        <span className="flex-1 min-w-0 flex flex-col gap-px">
+          <span className="row-title">
+            Address <span className="font-normal muted">(optional)</span>
           </span>
           {!open && (
-            <span className="block text-sm text-neutral-500 dark:text-neutral-400 truncate">
+            <span className="row-sub truncate">
               {summary || (showStation ? 'Add area, city, station' : 'Add area, city')}
             </span>
           )}
         </span>
-        <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={20} className={`shrink-0 muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       <div id="customer-address-fields" hidden={!open} className="px-4 pb-4 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="area" className="block text-sm font-medium mb-2">Area</label>
+            <label htmlFor="area" className="field-label">Area</label>
             <input type="text" id="area" name="area" value={values.area} onChange={set('area')}
-              maxLength={CUSTOMER_ADDRESS_MAX} autoComplete="address-level3" className={inputClass} placeholder="e.g. Andheri East" />
+              maxLength={CUSTOMER_ADDRESS_MAX} autoComplete="address-level3" className="field" placeholder="Andheri East" />
           </div>
           <div>
-            <label htmlFor="city" className="block text-sm font-medium mb-2">City</label>
+            <label htmlFor="city" className="field-label">City</label>
             <input type="text" id="city" name="city" value={values.city} onChange={set('city')}
-              maxLength={CUSTOMER_ADDRESS_MAX} autoComplete="address-level2" className={inputClass} placeholder="e.g. Mumbai" />
+              maxLength={CUSTOMER_ADDRESS_MAX} autoComplete="address-level2" className="field" placeholder="Mumbai" />
           </div>
         </div>
         {showStation && (
           <div>
-            <label htmlFor="station" className="block text-sm font-medium mb-2">Station</label>
+            <label htmlFor="station" className="field-label">Station, for transport</label>
             <input type="text" id="station" name="station" value={values.station} onChange={set('station')}
-              maxLength={CUSTOMER_ADDRESS_MAX} className={inputClass} placeholder="Transport / booking station" />
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Where goods for this customer are booked to.</p>
+              maxLength={CUSTOMER_ADDRESS_MAX} className="field" placeholder="Booking station" />
+            <p className="text-[15px] muted mt-1.5">Where goods for this customer are booked to.</p>
           </div>
         )}
       </div>

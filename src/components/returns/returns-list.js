@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Trash2, PackageCheck, PackageX, Printer } from 'lucide-react'
+import { Trash2, Printer } from 'lucide-react'
 import { deleteChallanReturn } from '@/app/actions/returns'
 import { formatDate } from '@/lib/utils'
 
@@ -33,26 +33,26 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
   }
 
   return (
-    <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+    <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
       {returns.map((ret) => {
         const items = ret.challan_return_items || []
         const challanHref = `/dashboard/challans/${ret.challan_id}${fromPath ? `?from=${encodeURIComponent(fromPath)}` : ''}`
         const printHref = `/dashboard/challans/${ret.challan_id}/return/${ret.id}${fromPath ? `?from=${encodeURIComponent(fromPath)}` : ''}`
         return (
-          <div key={ret.id} className="py-3 flex items-start justify-between gap-3">
+          <div key={ret.id} className="py-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-semibold text-neutral-900 dark:text-neutral-100">{ret.return_number}</span>
-                <span className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(ret.return_date)}</span>
-                <span className="font-semibold text-violet-600 dark:text-violet-400">{money(ret.total_amount)} credit</span>
-                {showChallan && ret.challan?.challan_number && (
-                  <Link href={challanHref} className="text-sm font-medium text-brand hover:underline">
-                    Challan #{ret.challan.challan_number}
-                  </Link>
-                )}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="row-title">{ret.return_number}</span>
+                <span className="row-value shrink-0">{money(ret.total_amount)} credit</span>
               </div>
+              <p className="row-sub">
+                {formatDate(ret.return_date)}
+                {showChallan && ret.challan?.challan_number && (
+                  <>, <Link href={challanHref} className="link">Challan #{ret.challan.challan_number}</Link></>
+                )}
+              </p>
               {items.length > 0 && (
-                <ul className="mt-1 text-sm text-neutral-700 dark:text-neutral-300">
+                <ul className="mt-1.5 text-[15px] tabular-nums">
                   {items.map((it, i) => (
                     <li key={it.id || i}>
                       {qty(it.quantity)} × {it.description}
@@ -60,33 +60,32 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
                   ))}
                 </ul>
               )}
-              <p className="mt-1 inline-flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                {ret.restocked
-                  ? <><PackageCheck size={14} /> Added back to stock</>
-                  : <><PackageX size={14} /> Not added to stock</>}
+              <p className="mt-1.5 row-sub">
+                {ret.restocked ? 'Added back to stock' : 'Not added to stock'}
               </p>
-              {ret.reason && (
-                <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{ret.reason}</p>
+              {ret.reason && <p className="row-sub">{ret.reason}</p>}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                href={printHref}
+                className="btn btn-secondary btn-sm min-h-[44px]"
+                aria-label={`Print return ${ret.return_number}`}
+              >
+                <Printer size={18} />
+                Print
+              </Link>
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(ret)}
+                  disabled={deletingId === ret.id}
+                  className="btn-icon-plain text-red-700 dark:text-red-400"
+                  aria-label={`Delete return ${ret.return_number}`}
+                >
+                  <Trash2 size={18} />
+                </button>
               )}
             </div>
-            <Link
-              href={printHref}
-              className="flex-shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3 text-sm font-medium text-brand hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-              aria-label={`Print return ${ret.return_number}`}
-            >
-              <Printer size={18} />
-              Print
-            </Link>
-            {canDelete && (
-              <button
-                onClick={() => handleDelete(ret)}
-                disabled={deletingId === ret.id}
-                className="flex-shrink-0 inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg disabled:opacity-50 transition-colors"
-                aria-label={`Delete return ${ret.return_number}`}
-              >
-                <Trash2 size={18} />
-              </button>
-            )}
           </div>
         )
       })}

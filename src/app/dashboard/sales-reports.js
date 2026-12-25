@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { BarChart3, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import {
   getProductsByCompany,
   getProductsByGrade,
@@ -23,12 +23,21 @@ import {
 const GRADE_TYPES = ['MDF', 'Flexi']
 const ITEM_LIMIT = 300
 const LINE_LIMIT = 500
-const selectCls = 'w-full px-4 py-2.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 dark:disabled:bg-neutral-900 disabled:text-neutral-400 dark:disabled:text-neutral-600 disabled:cursor-not-allowed'
-const th = 'px-4 py-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300 uppercase'
 const qtyFmt = (n) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const moneyFmt = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// Sales Reports on the dashboard (owner/manager). Filters: product type,
+const PERIODS = [
+  { key: 'this_month', label: 'This month' },
+  { key: 'last_7_days', label: 'Last 7 days' },
+  { key: 'last_month', label: 'Last month' },
+  { key: 'custom', label: 'Custom' },
+]
+const VIEWS = [
+  { key: 'items', label: 'By item' },
+  { key: 'challans', label: 'Challan list' },
+]
+
+// Sales report on the Overview page (owner/manager). Filters: product type,
 // company (or grade for MDF/Flexi) and one product, each with "All". Two
 // views of the same sales: "By item" (quantity sold per item, highest first,
 // with an Excel download) and "Challan list" (every challan line).
@@ -172,244 +181,257 @@ export default function SalesReports({ productTypes, companies }) {
   const totalRevenue = current?.totalRevenue || 0
   const hasRows = view === 'items' ? (itemData?.items?.length || 0) > 0 : (salesData?.data?.length || 0) > 0
 
+  const ready = !loading && !error && current
+  const lines = view === 'challans' && hasRows
+    ? (showAllLines ? salesData.data : salesData.data.slice(0, LINE_LIMIT))
+    : []
+  const lineDate = (sale) => (sale.challan?.date ? new Date(sale.challan.date).toLocaleDateString('en-IN') : '-')
+  const excelButton = (extra) => (
+    <button type="button" onClick={downloadExcel} disabled={loading || !hasRows} className={`btn btn-secondary ${extra}`}>
+      <Download size={18} /> Download Excel
+    </button>
+  )
+
   return (
-    <div className="bg-white dark:bg-[#1a1a1d] border border-neutral-200 dark:border-white/5 rounded-2xl p-5 sm:p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-neutral-200 dark:border-white/5 flex-wrap gap-4">
-        <div className="flex items-center gap-3">
-          <div className="bg-brand text-brand-contrast p-2 rounded-lg">
-            <BarChart3 className="w-5 h-5" />
-          </div>
-          <h2 className="text-2xl font-bold text-brand">Sales Reports</h2>
-        </div>
-
-        {/* Date Filters */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-neutral-100/50 dark:bg-white/5 p-1 rounded-lg border border-neutral-200 dark:border-white/10 max-w-full overflow-x-auto">
-            {[
-              { key: 'last_7_days', label: 'Last 7 Days' },
-              { key: 'this_month', label: 'This Month' },
-              { key: 'last_month', label: 'Last Month' },
-              { key: 'custom', label: 'Custom' },
-            ].map(opt => (
-              <button
-                key={opt.key}
-                onClick={() => setDateRange(opt.key)}
-                className={`flex-shrink-0 whitespace-nowrap px-3 py-2 sm:py-1.5 text-sm font-medium rounded-md transition-all ${
-                  dateRange === opt.key
-                    ? 'bg-brand text-brand-contrast font-semibold'
-                    : 'text-neutral-600 dark:text-neutral-300 hover:text-brand hover:bg-brand/5 dark:hover:bg-white/10'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {dateRange === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto animate-in fade-in slide-in-from-right-4">
-              <input
-                type="date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="flex-1 min-w-[130px] sm:flex-none px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-              <span className="text-neutral-400 dark:text-neutral-500">-</span>
-              <input
-                type="date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="flex-1 min-w-[130px] sm:flex-none px-3 py-1.5 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-            </div>
-          )}
-        </div>
+    <div className="flex flex-col gap-4">
+      {/* The figure */}
+      <div className="flex flex-col gap-1.5">
+        <span className="muted">Total before GST</span>
+        <span className="text-[34px] md:text-[42px] font-semibold leading-none tracking-tight tabular-nums break-words">
+          {ready ? moneyFmt(totalRevenue) : '—'}
+        </span>
       </div>
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Product type</label>
-          <select value={selectedType} onChange={(e) => chooseType(e.target.value)} className={selectCls}>
-            <option value="">All products</option>
-            {productTypes.map(type => <option key={type} value={type}>{type}</option>)}
-          </select>
+      {/* Dates */}
+      <div className="chips" role="group" aria-label="Dates">
+        {PERIODS.map(opt => (
+          <button key={opt.key} type="button" className="chip" aria-pressed={dateRange === opt.key} onClick={() => setDateRange(opt.key)}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      {dateRange === 'custom' && (
+        <div className="grid grid-cols-2 gap-3 md:max-w-md">
+          <div>
+            <label htmlFor="sr-from" className="field-label">From</label>
+            <input id="sr-from" type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="field" />
+          </div>
+          <div>
+            <label htmlFor="sr-to" className="field-label">To</label>
+            <input id="sr-to" type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="field" />
+          </div>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">{isGradeBased ? `${selectedType} type` : 'Company'}</label>
-          <select value={selectedCategory} onChange={(e) => chooseCategory(e.target.value)} disabled={!selectedType || availableCategories.length === 0} className={selectCls}>
-            <option value="">{isGradeBased ? 'All types' : 'All companies'}</option>
-            {availableCategories.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
+      )}
+
+      {/* Product type */}
+      <div className="chips" role="group" aria-label="Product type">
+        <button type="button" className="chip" aria-pressed={!selectedType} onClick={() => chooseType('')}>All types</button>
+        {productTypes.map(type => (
+          <button key={type} type="button" className="chip" aria-pressed={selectedType === type} onClick={() => chooseType(type)}>
+            {type}
+          </button>
+        ))}
+      </div>
+
+      {/* Company, or grade for MDF / Flexi */}
+      {selectedType && availableCategories.length > 0 && (
+        <div className="chips" role="group" aria-label={isGradeBased ? `${selectedType} type` : 'Company'}>
+          <button type="button" className="chip" aria-pressed={!selectedCategory} onClick={() => chooseCategory('')}>
+            {isGradeBased ? `All ${selectedType} types` : 'All companies'}
+          </button>
+          {availableCategories.map(option => (
+            <button key={option.id} type="button" className="chip" aria-pressed={String(selectedCategory) === String(option.id)} onClick={() => chooseCategory(option.id)}>
+              {option.name}
+            </button>
+          ))}
         </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Product</label>
-          <select value={selectedProduct} onChange={(e) => setSelectedProduct(e.target.value)} disabled={!selectedCategory || products.length === 0} className={selectCls}>
+      )}
+
+      {/* One product */}
+      {selectedCategory && products.length > 0 && (
+        <div className="md:max-w-md">
+          <label htmlFor="sr-product" className="field-label">Product</label>
+          <select id="sr-product" value={selectedProduct} onChange={(e) => setSelectedProduct(e.target.value)} className="field">
             <option value="">All items</option>
             {products.map(product => <option key={product.id} value={product.id}>{getProductLabel(product)}</option>)}
           </select>
         </div>
-      </div>
+      )}
+
+      {ready && (
+        <div className="list-card md:max-w-md">
+          <div className="row">
+            <span className="flex-1 row-title">Total quantity</span>
+            <span className="row-value">{qtyFmt(totalQuantity)}</span>
+          </div>
+          {view === 'items' && (
+            <div className="row">
+              <span className="flex-1 row-title">Items sold</span>
+              <span className="row-value">{qtyFmt(itemData?.items?.length || 0)}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* View switch */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="inline-flex p-1 rounded-xl bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-white/10">
-          {[
-            { key: 'items', label: 'By item (qty)' },
-            { key: 'challans', label: 'Challan list' },
-          ].map(opt => (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => setView(opt.key)}
-              className={`px-4 min-h-[40px] text-sm font-medium rounded-lg transition-colors ${
-                view === opt.key ? 'bg-brand text-brand-contrast font-semibold' : 'text-neutral-600 dark:text-neutral-300 hover:text-brand'
-              }`}
-            >
+      <div className="flex items-center justify-between gap-3">
+        <div className="chips flex-1 min-w-0" role="group" aria-label="View">
+          {VIEWS.map(opt => (
+            <button key={opt.key} type="button" className="chip" aria-pressed={view === opt.key} onClick={() => setView(opt.key)}>
               {opt.label}
             </button>
           ))}
         </div>
-        {view === 'items' && (
-          <button
-            type="button"
-            onClick={downloadExcel}
-            disabled={loading || !hasRows}
-            className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl font-medium border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50"
-          >
-            <Download size={18} /> Download Excel
-          </button>
-        )}
+        {view === 'items' && excelButton('hidden md:inline-flex shrink-0')}
       </div>
 
-      {loading && (
-        <div className="text-center py-12 bg-neutral-50 dark:bg-neutral-900 rounded-xl">
-          <div className="inline-block w-8 h-8 border-4 border-brand border-t-transparent rounded-full animate-spin mb-3"></div>
-          <p className="font-medium text-neutral-600 dark:text-neutral-400">Loading...</p>
-        </div>
-      )}
+      {loading && <p className="muted py-6" role="status">Loading</p>}
 
-      {!loading && error && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm">{error}</div>
-      )}
+      {!loading && error && <p className="status-bad" role="alert">{error}</p>}
 
-      {!loading && !error && current && (
-        <div className="border border-neutral-200 dark:border-white/10 rounded-xl overflow-hidden">
-          {/* Totals */}
-          <div className="bg-brand text-brand-contrast p-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div>
-                <p className="text-sm text-brand-contrast/70 mb-1">Total quantity sold</p>
-                <p className="text-2xl sm:text-3xl xl:text-4xl font-bold whitespace-nowrap tabular-nums">{qtyFmt(totalQuantity)}</p>
-              </div>
-              {view === 'items' && (
-                <div>
-                  <p className="text-sm text-brand-contrast/70 mb-1">Items sold</p>
-                  <p className="text-2xl sm:text-3xl xl:text-4xl font-bold whitespace-nowrap tabular-nums">{qtyFmt(itemData?.items?.length || 0)}</p>
+      {ready && !hasRows && <p className="muted py-6">No sales in these dates</p>}
+
+      {/* By item */}
+      {ready && view === 'items' && hasRows && (
+        <>
+          {/* Phone: rows */}
+          <div className="flex flex-col gap-4 md:hidden">
+            {shownGroups.map(g => (
+              <section key={g.type} className="flex flex-col gap-2.5">
+                {!selectedType && (
+                  <h3 className="section-title flex items-baseline justify-between gap-3">
+                    <span>{g.type}</span>
+                    <span className="tabular-nums">{qtyFmt(g.quantity)} sold, {moneyFmt(g.amount)}</span>
+                  </h3>
+                )}
+                <div className="list-card">
+                  {g.items.map(it => (
+                    <div key={it.key} className="row">
+                      <span className="flex-1 min-w-0 flex flex-col gap-px">
+                        <span className="row-title">{it.name}</span>
+                        <span className="row-sub tabular-nums">{it.challans} {it.challans === 1 ? 'challan' : 'challans'}</span>
+                      </span>
+                      <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                        <span className="row-value">{moneyFmt(it.amount)}</span>
+                        <span className="row-sub font-semibold tabular-nums">{qtyFmt(it.quantity)} sold</span>
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              )}
-              <div>
-                <p className="text-sm text-brand-contrast/70 mb-1">Total amount</p>
-                <p className="text-2xl sm:text-3xl xl:text-4xl font-bold whitespace-nowrap tabular-nums">{moneyFmt(totalRevenue)}</p>
-              </div>
-            </div>
+              </section>
+            ))}
           </div>
 
-          {/* By item */}
-          {view === 'items' && hasRows && (
+          {/* Computer: table */}
+          <div className="card overflow-hidden hidden md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px]">
+              <table className="tbl">
                 <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-white/10">
-                    <th className={`${th} text-left`}>Item</th>
-                    <th className={`${th} text-right`}>Qty sold</th>
-                    <th className={`${th} text-right`}>Challans</th>
-                    <th className={`${th} text-right`}>Amount</th>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col" className="num">Qty sold</th>
+                    <th scope="col" className="num">Challans</th>
+                    <th scope="col" className="num">Amount</th>
                   </tr>
                 </thead>
                 {shownGroups.map(g => (
-                  <tbody key={g.type} className="divide-y divide-neutral-200 dark:divide-neutral-800 border-b border-neutral-200 dark:border-neutral-800">
+                  <tbody key={g.type}>
                     {!selectedType && (
-                      <tr className="bg-neutral-50/70 dark:bg-white/[0.03]">
-                        <td className="px-4 py-2.5 text-sm font-semibold text-neutral-900 dark:text-white">{g.type}</td>
-                        <td className="px-4 py-2.5 text-right text-sm font-semibold text-neutral-900 dark:text-white">{qtyFmt(g.quantity)}</td>
-                        <td />
-                        <td className="px-4 py-2.5 text-right text-sm font-semibold text-neutral-900 dark:text-white">{moneyFmt(g.amount)}</td>
+                      <tr className="font-semibold">
+                        <td className="!border-b">{g.type}</td>
+                        <td className="num !border-b">{qtyFmt(g.quantity)}</td>
+                        <td className="!border-b" />
+                        <td className="num !border-b">{moneyFmt(g.amount)}</td>
                       </tr>
                     )}
                     {g.items.map(it => (
-                      <tr key={it.key} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                        <td className={`px-4 py-3 text-neutral-900 dark:text-neutral-100 ${selectedType ? '' : 'pl-8'}`}>{it.name}</td>
-                        <td className="px-4 py-3 text-right font-bold text-neutral-900 dark:text-neutral-100">{qtyFmt(it.quantity)}</td>
-                        <td className="px-4 py-3 text-right text-neutral-600 dark:text-neutral-400">{it.challans}</td>
-                        <td className="px-4 py-3 text-right text-neutral-600 dark:text-neutral-400">{moneyFmt(it.amount)}</td>
+                      <tr key={it.key}>
+                        <td className={`!border-b ${selectedType ? '' : 'pl-9'}`}>{it.name}</td>
+                        <td className="num font-semibold !border-b">{qtyFmt(it.quantity)}</td>
+                        <td className="num muted !border-b">{it.challans}</td>
+                        <td className="num !border-b">{moneyFmt(it.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
                 ))}
               </table>
             </div>
-          )}
+          </div>
+        </>
+      )}
 
-          {view === 'items' && limited && (
-            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-500 dark:text-neutral-400 border-t border-neutral-200 dark:border-neutral-800">
-              <span>Showing the top {qtyFmt(ITEM_LIMIT)} of {qtyFmt(itemCount)} items by quantity. Subtotals and the Excel download include all of them.</span>
-              <button type="button" onClick={() => setShowAllItems(true)} className="px-4 min-h-[44px] rounded-xl font-medium text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5">
-                Show all {qtyFmt(itemCount)}
-              </button>
-            </div>
-          )}
+      {ready && view === 'items' && limited && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="muted text-[15px] flex-1 min-w-[240px]">Showing the top {qtyFmt(ITEM_LIMIT)} of {qtyFmt(itemCount)} items by quantity. Subtotals and the Excel download include all of them.</p>
+          <button type="button" onClick={() => setShowAllItems(true)} className="btn btn-secondary">
+            Show all {qtyFmt(itemCount)}
+          </button>
+        </div>
+      )}
 
-          {/* Challan list */}
-          {view === 'challans' && hasRows && (
+      {/* Challan list */}
+      {ready && view === 'challans' && hasRows && (
+        <>
+          {/* Phone: rows */}
+          <div className="list-card md:hidden">
+            {lines.map(sale => (
+              <div key={sale.id} className="row">
+                <span className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{sale.challan?.customer_name}</span>
+                  <span className="row-sub break-words">#{sale.challan?.challan_number}, {lineDate(sale)}, {sale.description}</span>
+                </span>
+                <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                  <span className="row-value">{moneyFmt(sale.amount)}</span>
+                  <span className="row-sub font-semibold tabular-nums">{qtyFmt(sale.quantity)}{sale.rate ? ` × ${moneyFmt(sale.rate)}` : ''}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Computer: table */}
+          <div className="card overflow-hidden hidden md:block">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="tbl">
                 <thead>
-                  <tr className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-white/10">
-                    <th className={`${th} text-left`}>Challan #</th>
-                    <th className={`${th} text-left`}>Date</th>
-                    <th className={`${th} text-left`}>Customer</th>
-                    <th className={`${th} text-left`}>Item</th>
-                    <th className={`${th} text-right`}>Quantity</th>
-                    <th className={`${th} text-right`}>Rate</th>
-                    <th className={`${th} text-right`}>Amount</th>
+                  <tr>
+                    <th scope="col">Challan</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Item</th>
+                    <th scope="col" className="num">Quantity</th>
+                    <th scope="col" className="num">Rate</th>
+                    <th scope="col" className="num">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                  {(showAllLines ? salesData.data : salesData.data.slice(0, LINE_LIMIT)).map((sale) => (
-                    <tr key={sale.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">{sale.challan?.challan_number}</td>
-                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">
-                        {sale.challan?.date ? new Date(sale.challan.date).toLocaleDateString('en-IN') : '-'}
-                      </td>
-                      <td className="px-4 py-3 text-neutral-900 dark:text-neutral-100">{sale.challan?.customer_name}</td>
-                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-400">{sale.description}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-neutral-900 dark:text-neutral-100">{qtyFmt(sale.quantity)}</td>
-                      <td className="px-4 py-3 text-right text-neutral-600 dark:text-neutral-400">{sale.rate ? moneyFmt(sale.rate) : '-'}</td>
-                      <td className="px-4 py-3 text-right font-bold text-neutral-900 dark:text-neutral-100">{moneyFmt(sale.amount)}</td>
+                <tbody>
+                  {lines.map(sale => (
+                    <tr key={sale.id}>
+                      <td className="font-semibold">{sale.challan?.challan_number}</td>
+                      <td className="muted whitespace-nowrap">{lineDate(sale)}</td>
+                      <td>{sale.challan?.customer_name}</td>
+                      <td className="muted">{sale.description}</td>
+                      <td className="num font-semibold">{qtyFmt(sale.quantity)}</td>
+                      <td className="num muted">{sale.rate ? moneyFmt(sale.rate) : '-'}</td>
+                      <td className="num font-semibold">{moneyFmt(sale.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
+          </div>
+        </>
+      )}
 
-          {view === 'challans' && hasRows && !showAllLines && salesData.data.length > LINE_LIMIT && (
-            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-500 dark:text-neutral-400 border-t border-neutral-200 dark:border-neutral-800">
-              <span>Showing the newest {qtyFmt(LINE_LIMIT)} of {qtyFmt(salesData.data.length)} lines. The totals above include all of them.</span>
-              <button type="button" onClick={() => setShowAllLines(true)} className="px-4 min-h-[44px] rounded-xl font-medium text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5">
-                Show all {qtyFmt(salesData.data.length)}
-              </button>
-            </div>
-          )}
-
-          {!hasRows && (
-            <div className="p-12 text-center">
-              <p className="text-lg font-medium text-neutral-600 dark:text-neutral-400">No sales in these dates</p>
-            </div>
-          )}
+      {ready && view === 'challans' && hasRows && !showAllLines && salesData.data.length > LINE_LIMIT && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="muted text-[15px] flex-1 min-w-[240px]">Showing the newest {qtyFmt(LINE_LIMIT)} of {qtyFmt(salesData.data.length)} lines. The totals above include all of them.</p>
+          <button type="button" onClick={() => setShowAllLines(true)} className="btn btn-secondary">
+            Show all {qtyFmt(salesData.data.length)}
+          </button>
         </div>
       )}
+
+      {view === 'items' && excelButton('w-full md:hidden')}
     </div>
   )
 }

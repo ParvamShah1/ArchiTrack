@@ -9,7 +9,8 @@ import { getRecentSiteCustomers } from '@/app/actions/sites'
 import { getCustomer } from '@/app/actions/customers'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
-import { Plus, User, ChevronRight } from 'lucide-react'
+import { Plus, ChevronRight } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 
 export default function SitesPage() {
   // The chosen customer lives in the URL (?customer=<id>), so Back from one of
@@ -42,93 +43,66 @@ export default function SitesPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-brand">Site Details</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Search customer and manage their sites</p>
-      </div>
+      <ScreenHeader title="Sites">
+        {selectedCustomer && can('sites.create') && (
+          <Link href={`/dashboard/sites/new?customer=${selectedCustomer.id}`} className="btn btn-primary">
+            <Plus size={20} />
+            Site
+          </Link>
+        )}
+      </ScreenHeader>
 
-      {/* Customer Search */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-6">
-        <label className="block text-sm font-medium mb-3">
-          Search Customer
-        </label>
+      {/* Customer search */}
+      <div className="mb-5">
         <CustomerSearch onSelectCustomer={setSelectedCustomer} />
       </div>
 
-      {/* Selected Customer Info */}
-      {selectedCustomer && (
-        <div className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-brand text-brand-contrast rounded-xl flex items-center justify-center flex-shrink-0">
-                <User size={24} />
-              </div>
-              <div className="overflow-hidden">
-                <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 truncate">{selectedCustomer.name}</h2>
-                <p className="text-neutral-600 dark:text-neutral-400">{selectedCustomer.phone}</p>
-                {selectedCustomer.email && (
-                  <p className="text-neutral-500 dark:text-neutral-400 text-sm truncate">{selectedCustomer.email}</p>
-                )}
-              </div>
-            </div>
-
-            {can('sites.create') && (
-            <Link
-              href={`/dashboard/sites/new?customer=${selectedCustomer.id}`}
-              className="flex items-center justify-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors w-full sm:w-auto"
-            >
-              <Plus size={20} />
-              Add Site
-            </Link>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Sites List */}
       {selectedCustomer ? (
-        <SitesList customerId={selectedCustomer.id} />
-      ) : (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-          <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
-            <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">Recent Site Activity</h2>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Customers with the most recently added or updated sites</p>
+        <section>
+          <div className="mb-3">
+            <h2 className="text-[19px] font-semibold leading-tight break-words">{selectedCustomer.name}</h2>
+            <p className="page-sub break-words">
+              {[selectedCustomer.phone, selectedCustomer.email].filter(Boolean).join(', ')}
+            </p>
           </div>
+          <SitesList customerId={selectedCustomer.id} />
+        </section>
+      ) : (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="section-title">Recently updated</h2>
 
           {recentCustomers === null ? (
-            <div className="p-4 space-y-3">
+            <div className="list-card" aria-hidden="true">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="h-14 rounded-xl bg-neutral-100 dark:bg-white/5 animate-pulse" />
+                <div key={i} className="row">
+                  <div className="h-5 w-2/3 rounded bg-neutral-100 dark:bg-white/5 animate-pulse" />
+                </div>
               ))}
             </div>
           ) : recentCustomers.length === 0 ? (
-            <p className="p-12 text-center text-neutral-600 dark:text-neutral-400">
-              No sites yet. Search a customer above to add their first site.
-            </p>
+            <p className="muted py-6">No sites yet. Search a customer above to add their first site.</p>
           ) : (
-            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            <div className="list-card">
               {recentCustomers.map(({ customer, latestSite, lastActivity }) => (
                 <button
                   key={customer.id}
+                  type="button"
                   onClick={() => setSelectedCustomer(customer)}
-                  className="w-full flex items-center gap-3 px-4 sm:px-6 py-3.5 text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                  className="row w-full text-left -mx-1 px-1 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
                 >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{customer.name}</p>
-                    <p className="text-sm text-neutral-500 dark:text-neutral-400 truncate">
+                  <span className="flex-1 min-w-0 flex flex-col gap-px">
+                    <span className="row-title">{customer.name}</span>
+                    <span className="row-sub break-words">
                       {latestSite.flat_number ? `${latestSite.flat_number}, ` : ''}{latestSite.address}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-xs text-neutral-400 dark:text-neutral-500 hidden sm:inline">{formatDate(lastActivity)}</span>
-                    <ChevronRight size={18} className="text-neutral-400 dark:text-neutral-500" />
-                  </div>
+                    </span>
+                  </span>
+                  <span className="row-sub shrink-0 tabular-nums">{formatDate(lastActivity)}</span>
+                  <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   )

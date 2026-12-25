@@ -52,136 +52,129 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
   return (
     <SettingsRow
       title="Brand colour"
-      hint="Themes your in-app navigation, buttons, headings and challan accents."
+      hint="Used on your buttons and printed documents."
     >
-      {/* Preview */}
-      <div className="flex items-center gap-4 mb-5">
-        <div
-          className="w-16 h-16 rounded-2xl border border-neutral-200 dark:border-neutral-700 shadow-inner"
-          style={{ backgroundColor: isValid ? color : '#999' }}
-        />
-        <div className="flex-1">
-          <button
-            type="button"
-            className="px-5 py-2.5 rounded-xl text-sm font-medium shadow-sm transition-transform active:scale-[0.98]"
-            style={{ backgroundColor: isValid ? color : '#999', color: textColor === 'black' ? '#131315' : '#FAFAFA' }}
-            disabled
-          >
-            Sample button
-          </button>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">Live preview — save to apply.</p>
-        </div>
-      </div>
-
-      {/* Color input row */}
-      <div className="flex items-center gap-3 mb-4">
-        <input
-          type="color"
-          value={isValid ? color : '#B01C1E'}
-          onChange={(e) => setColor(e.target.value)}
-          className="w-12 h-12 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 cursor-pointer"
-          aria-label="Pick a color"
-        />
-        <input
-          type="text"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className="flex-1 px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 rounded-xl uppercase focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
-          placeholder="#DFFC7F"
-          maxLength={7}
-        />
-      </div>
-
-      {/* Presets */}
-      <div className="mb-5">
-        <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wide mb-2">Presets</p>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map(preset => {
-            const isSelected = preset.toLowerCase() === color.toLowerCase()
-            return (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setColor(preset)}
-                className={`relative w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 transition-all ${
-                  isSelected ? 'border-neutral-900 dark:border-white scale-110' : 'border-transparent hover:scale-105'
-                }`}
-                style={{ backgroundColor: preset }}
-                aria-label={`Use ${preset}`}
-                title={preset}
-              >
-                {isSelected && <Check size={14} className="absolute inset-0 m-auto text-white drop-shadow" />}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Button text color toggle */}
-      <div className="mb-5">
-        <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wide mb-2">Button text color</p>
-        <div className="inline-flex p-1 bg-neutral-100 dark:bg-white/5 rounded-xl border border-neutral-200 dark:border-white/10">
-          {[
-            { key: 'white', label: 'White' },
-            { key: 'black', label: 'Black' },
-          ].map(opt => (
+      <div className="card p-4 md:p-6 flex flex-col gap-5">
+        {/* Preview */}
+        <div className="flex items-center gap-4">
+          <div
+            className="w-16 h-16 shrink-0 rounded-2xl border border-neutral-200 dark:border-neutral-800"
+            style={{ backgroundColor: isValid ? color : '#999' }}
+          />
+          <div className="flex-1 min-w-0">
             <button
-              key={opt.key}
               type="button"
-              onClick={() => setTextColor(opt.key)}
-              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                textColor === opt.key
-                  ? 'shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-              }`}
-              style={textColor === opt.key
-                ? { backgroundColor: isValid ? color : '#999', color: opt.key === 'black' ? '#131315' : '#FAFAFA' }
-                : undefined}
+              className="btn"
+              style={{ backgroundColor: isValid ? color : '#999', color: textColor === 'black' ? '#131315' : '#FAFAFA' }}
+              disabled
             >
-              {opt.label}
+              Sample button
             </button>
-          ))}
+            <p className="text-[15px] muted mt-1.5">Preview. Save to apply.</p>
+          </div>
         </div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-          Choose the text color used on top of brand-colored buttons. Pick whichever has better contrast against your brand color.
-        </p>
-      </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300 px-4 py-3 rounded-xl text-sm mb-4">
-          {error}
+        {/* Colour input row */}
+        <div>
+          <label htmlFor="brand_hex" className="field-label">Colour code</label>
+          <div className="flex items-center gap-3">
+            <input
+              type="color"
+              value={isValid ? color : '#B01C1E'}
+              onChange={(e) => setColor(e.target.value)}
+              className="w-[54px] h-[54px] shrink-0 rounded-[14px] border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cursor-pointer"
+              aria-label="Pick a colour"
+            />
+            <input
+              id="brand_hex"
+              type="text"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              className="field flex-1 min-w-0 uppercase"
+              placeholder="#DFFC7F"
+              maxLength={7}
+            />
+          </div>
         </div>
-      )}
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={!isDirty || !isValid || saving}
-          className="w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {saving ? 'Saving…' : 'Save brand color'}
-        </button>
-        {isDirty && !saving && (
+        {/* Presets */}
+        <div>
+          <p className="field-label">Ready colours</p>
+          <div className="flex flex-wrap gap-2.5">
+            {PRESETS.map(preset => {
+              const isSelected = preset.toLowerCase() === color.toLowerCase()
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setColor(preset)}
+                  aria-pressed={isSelected}
+                  className={`relative w-11 h-11 rounded-full border border-neutral-200 dark:border-neutral-800 transition-shadow ${
+                    isSelected ? 'ring-2 ring-offset-2 ring-neutral-950 dark:ring-neutral-50 ring-offset-white dark:ring-offset-neutral-900' : ''
+                  }`}
+                  style={{ backgroundColor: preset }}
+                  aria-label={`Use ${preset}`}
+                  title={preset}
+                >
+                  {isSelected && <Check size={18} className="absolute inset-0 m-auto text-white mix-blend-difference" />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Button text colour */}
+        <div>
+          <p id="brand_text_label" className="field-label">Button text</p>
+          <div className="chips" role="radiogroup" aria-labelledby="brand_text_label">
+            {[
+              { key: 'black', label: 'Black' },
+              { key: 'white', label: 'White' },
+            ].map(opt => (
+              <button
+                key={opt.key}
+                type="button"
+                role="radio"
+                aria-checked={textColor === opt.key}
+                onClick={() => setTextColor(opt.key)}
+                className={`chip ${textColor === opt.key ? 'chip-on' : ''}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[15px] muted mt-2">
+            The text colour on top of your brand colour. Pick the one that is easier to read.
+          </p>
+        </div>
+
+        {error && <p role="alert" className="status-bad">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => {
-              setColor(initialColor || '#DFFC7F')
-              setTextColor(initialTextNorm)
-              setError('')
-              setSaved(false)
-            }}
-            className="px-4 py-2.5 text-sm text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors"
+            onClick={handleSave}
+            disabled={!isDirty || !isValid || saving}
+            className="btn btn-primary w-full md:w-auto"
           >
-            Reset
+            {saving ? 'Saving…' : 'Save colour'}
           </button>
-        )}
-        {saved && (
-          <span className="inline-flex items-center gap-1.5 text-sm text-green-600 dark:text-green-400">
-            <Check size={16} />
-            Saved
-          </span>
-        )}
+          {isDirty && !saving && (
+            <button
+              type="button"
+              onClick={() => {
+                setColor(initialColor || '#DFFC7F')
+                setTextColor(initialTextNorm)
+                setError('')
+                setSaved(false)
+              }}
+              className="btn btn-ghost w-full md:w-auto"
+            >
+              Reset
+            </button>
+          )}
+          {saved && <span role="status" className="status-ok">Saved</span>}
+        </div>
       </div>
     </SettingsRow>
   )

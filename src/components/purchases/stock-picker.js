@@ -21,10 +21,8 @@ export function useStockOptions(enabled) {
 
 export function AddFromStock({ options, disabled, onPick }) {
   return (
-    <div className="flex-1">
-      <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-        Add from stock
-      </label>
+    <div className="flex-1 min-w-0">
+      <label className="field-label">Add from stock</label>
       <SearchableSelect
         value=""
         onChange={(id) => { if (id) onPick(options.find(o => o.inventoryId === id)) }}
@@ -40,15 +38,15 @@ export function AddFromStock({ options, disabled, onPick }) {
 export function StockLineNote({ item, skipped = false }) {
   if (skipped) {
     return (
-      <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-        Not received · left out of this purchase{item.po_item_id ? ', stays pending on the PO' : ''}
+      <p className="mt-1.5 text-[15px] status-warn">
+        Not received, left out of this purchase{item.po_item_id ? ', stays pending on the PO' : ''}
       </p>
     )
   }
   if (!item.inventory_id) return null
   return (
-    <p className="mt-1 text-xs text-green-700 dark:text-green-400">
-      Adds to stock{item.po_item_id ? ' · from the PO' : ''}
+    <p className="mt-1.5 text-[15px] status-ok">
+      Adds to stock{item.po_item_id ? ', from the PO' : ''}
     </p>
   )
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const DEFAULT_PANEL =
-  'bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto'
+  'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-[22px] p-5 md:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto'
 
 /**
  * Portal-based modal shell.
@@ -48,7 +48,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       onClick={closeOnBackdrop ? onClose : undefined}
     >
       <div className={panelClassName} onClick={(e) => e.stopPropagation()}>

@@ -369,140 +369,132 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark text-brand-contrast rounded-lg transition-colors"
-      >
-        <FileText size={16} />
-        Share / PDF
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary">
+        Share PDF
       </button>
 
       {open && (
-        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6 max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-1">
-              <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">Export Site Details</h3>
-              <button
-                onClick={() => setOpen(false)}
-                className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <X size={18} />
+        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-[20px] w-full max-w-md p-5 md:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto">
+            <div className="flex justify-between items-center gap-3">
+              <h3 className="text-[22px] font-semibold leading-tight">Share site PDF</h3>
+              <button type="button" onClick={() => setOpen(false)} className="btn-icon-plain -mr-2" aria-label="Close">
+                <X size={22} />
               </button>
             </div>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-              Choose which columns to include in the PDF.
-            </p>
+            <p className="page-sub break-words">{site.flat_number}</p>
+            <p className="muted mt-3 mb-2.5">Choose what goes in the PDF.</p>
 
-            <div className="space-y-2 mb-6">
+            <div className="list-card mb-5">
               {COLUMNS.map(col => (
                 <label
                   key={col.key}
-                  className="flex items-center gap-3 px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-xl cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                  className="flex items-center gap-3 min-h-[52px] py-2 cursor-pointer"
                 >
                   <input
                     type="checkbox"
                     checked={selected.has(col.key)}
                     onChange={() => toggleColumn(col.key)}
-                    className="w-4 h-4 accent-[var(--color-brand)]"
+                    className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
                   />
-                  <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{col.label}</span>
+                  <span className="text-[17px] font-semibold">{col.label}</span>
                 </label>
               ))}
 
               {hasAnyPhoto && (
-                <label className="flex items-center gap-3 px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-xl cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                <label className="flex items-center gap-3 min-h-[52px] py-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={includePhotos}
                     onChange={() => setIncludePhotos(v => !v)}
-                    className="w-4 h-4 accent-[var(--color-brand)]"
+                    className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
                   />
-                  <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+                  <span className="text-[17px] font-semibold">
                     Photos
-                    <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">Embeds each entry&rsquo;s photo in the PDF (larger file)</span>
+                    <span className="block text-[15px] font-normal text-neutral-600 dark:text-neutral-400">Makes the file larger</span>
                   </span>
                 </label>
               )}
             </div>
 
             {allEntries.length > 0 && (
-              <div ref={productsRef} className={`border rounded-xl mb-6 scroll-mb-4 ${noneChosen ? 'border-red-300 dark:border-red-500/50' : 'border-neutral-200 dark:border-neutral-800'}`}>
+              <div ref={productsRef} className={`border rounded-2xl mb-5 scroll-mb-4 ${noneChosen ? 'border-red-700 dark:border-red-400' : 'border-neutral-200 dark:border-neutral-800'}`}>
                 <button
                   type="button"
                   onClick={() => setProductsOpen(v => !v)}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[44px] text-left hover:bg-neutral-50 dark:hover:bg-white/5 rounded-xl transition-colors"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[56px] text-left hover:bg-neutral-50 dark:hover:bg-white/5 rounded-2xl transition-colors"
                 >
-                  <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
-                    Products
-                    <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                  <span className="text-[17px] font-semibold">
+                    Laminates to include
+                    <span className="block text-[15px] font-normal text-neutral-600 dark:text-neutral-400">
                       {noneChosen
-                        ? <span className="text-red-600 dark:text-red-400">Select at least one product</span>
-                        : isSubset ? 'Only the ticked products go in the PDF' : 'All products go in the PDF'}
+                        ? <span className="status-bad">Choose at least one</span>
+                        : isSubset ? 'Only the ticked ones go in the PDF' : 'All go in the PDF'}
                     </span>
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-                    {chosenEntries.length} of {allEntries.length} selected
-                    {productsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  <span className="flex items-center gap-1.5 text-[15px] text-neutral-600 dark:text-neutral-400 whitespace-nowrap tabular-nums">
+                    {chosenEntries.length} of {allEntries.length}
+                    {productsOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                   </span>
                 </button>
 
                 {productsOpen && (
-                  <div className="border-t border-neutral-200 dark:border-neutral-800 px-3 pb-3">
-                    <div className="flex items-center justify-between gap-3 py-2">
-                      <label className="flex items-center gap-3 cursor-pointer min-h-[36px]">
+                  <div className="border-t border-neutral-100 dark:border-neutral-800 px-4 pb-3">
+                    <div className="flex items-center justify-between gap-3 py-1">
+                      <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
                         <input
                           type="checkbox"
                           checked={!isSubset}
                           onChange={() => (isSubset ? selectAllEntries() : clearEntries())}
-                          className="w-4 h-4 accent-[var(--color-brand)]"
+                          className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
                         />
-                        <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">Select all</span>
+                        <span className="text-[17px] font-semibold">Select all</span>
                       </label>
                       {chosenEntries.length > 0 && (
-                        <button type="button" onClick={clearEntries} className="text-xs text-brand hover:underline min-h-[36px] px-1">
+                        <button type="button" onClick={clearEntries} className="link text-[15px] min-h-[44px] px-1">
                           Clear
                         </button>
                       )}
                     </div>
 
                     {allEntries.length > 8 && (
-                      <div className="relative mb-2">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                      <label className="search h-12 mb-2">
+                        <Search size={20} />
                         <input
-                          type="text"
+                          type="search"
                           value={search}
                           onChange={(e) => setSearch(e.target.value)}
-                          placeholder="Search model or room..."
-                          className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                          placeholder="Model or room"
+                          aria-label="Search laminates"
                         />
-                      </div>
+                      </label>
                     )}
 
-                    <div className="max-h-56 overflow-y-auto -mx-1 px-1 space-y-1">
+                    <div className="max-h-56 overflow-y-auto -mx-1 px-1 divide-y divide-neutral-100 dark:divide-neutral-800">
                       {visibleEntries.length === 0 && (
-                        <p className="text-sm text-neutral-500 dark:text-neutral-400 italic py-2">No products match.</p>
+                        <p className="muted py-2">No laminates match.</p>
                       )}
                       {visibleEntries.map(l => {
                         const thumb = laminatePhotoPaths(l)[0]
                         return (
                           <label
                             key={l.id}
-                            className="flex items-center gap-3 px-2 py-1.5 min-h-[44px] rounded-lg cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                            className="flex items-center gap-3 py-2 min-h-[52px] cursor-pointer"
                           >
                             <input
                               type="checkbox"
                               checked={!deselected.has(l.id)}
                               onChange={() => toggleEntry(l.id)}
-                              className="w-4 h-4 accent-[var(--color-brand)] flex-shrink-0"
+                              className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
                             />
                             {thumb ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={laminatePhotoUrl(thumb)} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0 border border-neutral-200 dark:border-neutral-700" />
+                              <img src={laminatePhotoUrl(thumb)} alt="" className="w-9 h-9 rounded-lg object-cover flex-shrink-0 border border-neutral-200 dark:border-neutral-800" />
                             ) : (
-                              <span className="w-8 h-8 rounded bg-neutral-100 dark:bg-white/5 flex-shrink-0" />
+                              <span className="w-9 h-9 rounded-lg bg-neutral-100 dark:bg-white/5 flex-shrink-0" />
                             )}
-                            <span className="min-w-0 text-sm">
-                              <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate block">{l.model_name || 'Untitled'}</span>
-                              {l.room && <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate block">{l.room}</span>}
+                            <span className="min-w-0">
+                              <span className="text-[17px] font-semibold truncate block">{l.model_name || 'Untitled'}</span>
+                              {l.room && <span className="text-[15px] text-neutral-600 dark:text-neutral-400 truncate block">{l.room}</span>}
                             </span>
                           </label>
                         )
@@ -513,22 +505,24 @@ export default function ShareSitePdfButton({ site, tenant }) {
               </div>
             )}
 
-            <div className="flex gap-3">
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
               <button
+                type="button"
                 onClick={handleDownload}
                 disabled={!!busy || noneChosen}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
+                className="btn btn-secondary flex-1"
               >
-                <Download size={18} />
+                <Download size={20} />
                 {busy === 'download' ? 'Generating...' : isSubset && !noneChosen ? `Download (${chosenEntries.length} of ${allEntries.length})` : 'Download PDF'}
               </button>
               <button
+                type="button"
                 onClick={handleShare}
                 disabled={!!busy || noneChosen}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50"
+                className="btn btn-primary flex-1"
               >
-                <Share2 size={18} />
-                {busy === 'share' ? 'Sharing...' : 'Share'}
+                <Share2 size={20} />
+                {busy === 'share' ? 'Sharing...' : 'Share PDF'}
               </button>
             </div>
         </Modal>

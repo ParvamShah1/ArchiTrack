@@ -38,7 +38,7 @@ export default function EditInventoryModal({ item, onClose }) {
     const result = await updateInventoryItem(item.id, formData)
 
     if (result.error) {
-      alert('Error updating inventory: ' + result.error)
+      alert('Could not save the item: ' + result.error)
       setIsSubmitting(false)
     } else {
       router.refresh()
@@ -47,151 +47,85 @@ export default function EditInventoryModal({ item, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-bold text-brand">Edit Inventory Item</h3>
-          <button onClick={onClose} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors">
-            <X size={20} />
-          </button>
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="min-w-0">
+          <h3 className="text-xl font-semibold">Edit stock item</h3>
+          <p className="muted text-[15px]">{item.product_type}</p>
         </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
+        </button>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input type="hidden" name="product_type" value={item.product_type} />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <input type="hidden" name="product_type" value={item.product_type} />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Product Type (Read-only) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="company_id" className="field-label">Company</label>
+            <select id="company_id" name="company_id" required defaultValue={item.company_id} className="field">
+              <option value="">Choose company</option>
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>{company.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {grades.length > 0 && (
             <div>
-              <label className="block text-sm font-medium mb-2">Product Type</label>
-              <div className="px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-700 dark:text-neutral-300">
-                {item.product_type}
-              </div>
-            </div>
-
-            {/* Company */}
-            <div>
-              <label htmlFor="company_id" className="block text-sm font-medium mb-2">
-                Company <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="company_id"
-                name="company_id"
-                required
-                defaultValue={item.company_id}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              >
-                <option value="">Select company</option>
-                {companies.map((company) => (
-                  <option key={company.id} value={company.id}>{company.name}</option>
+              <label htmlFor="grade" className="field-label">Grade</label>
+              <select id="grade" name="grade" required defaultValue={item.grade} className="field">
+                <option value="">Choose grade</option>
+                {grades.map((v) => (
+                  <option key={v} value={v}>{v}</option>
                 ))}
               </select>
             </div>
+          )}
 
-            {/* Grade (if configured) */}
-            {grades.length > 0 && (
-              <div>
-                <label htmlFor="grade" className="block text-sm font-medium mb-2">
-                  Grade <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="grade"
-                  name="grade"
-                  required
-                  defaultValue={item.grade}
-                  className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  <option value="">Select grade</option>
-                  {grades.map((g) => (
-                    <option key={g} value={g}>{g}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Measurement (if configured) */}
-            {measurements.length > 0 && (
-              <div>
-                <label htmlFor="measurement" className="block text-sm font-medium mb-2">
-                  Measurement <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="measurement"
-                  name="measurement"
-                  required
-                  defaultValue={item.measurement}
-                  className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  <option value="">Select measurement</option>
-                  {measurements.map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Thickness */}
+          {measurements.length > 0 && (
             <div>
-              <label htmlFor="thickness" className="block text-sm font-medium mb-2">
-                Thickness <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="thickness"
-                name="thickness"
-                required
-                defaultValue={item.thickness}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              >
-                <option value="">Select thickness</option>
-                {thicknesses.map((t) => (
-                  <option key={t} value={t}>{t}</option>
+              <label htmlFor="measurement" className="field-label">Size</label>
+              <select id="measurement" name="measurement" required defaultValue={item.measurement} className="field">
+                <option value="">Choose size</option>
+                {measurements.map((v) => (
+                  <option key={v} value={v}>{v}</option>
                 ))}
               </select>
             </div>
+          )}
 
-            {/* Quantity */}
-            <div>
-              <label htmlFor="quantity" className="block text-sm font-medium mb-2">
-                Quantity <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                id="quantity"
-                name="quantity"
-                required
-                min="0"
-                defaultValue={item.quantity}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-            </div>
+          <div>
+            <label htmlFor="thickness" className="field-label">Thickness</label>
+            <select id="thickness" name="thickness" required defaultValue={item.thickness} className="field">
+              <option value="">Choose thickness</option>
+              {thicknesses.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
           </div>
 
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium mb-2">Notes</label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={2}
-              defaultValue={item.notes || ''}
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-            />
+            <label htmlFor="quantity" className="field-label">In stock</label>
+            <input type="number" inputMode="numeric" id="quantity" name="quantity" required min="0" defaultValue={item.quantity} className="field tabular-nums" />
           </div>
+        </div>
 
-          <div className="flex gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-            >
-              {isSubmitting ? 'Updating...' : 'Update Item'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+        <div>
+          <label htmlFor="notes" className="field-label">Notes (optional)</label>
+          <textarea id="notes" name="notes" rows={2} defaultValue={item.notes || ''} className="field resize-none" />
+        </div>
+
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+          <button type="button" onClick={onClose} className="btn btn-secondary flex-1">
+            Cancel
+          </button>
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1">
+            {isSubmitting ? 'Saving…' : 'Save item'}
+          </button>
+        </div>
+      </form>
     </Modal>
   )
 }

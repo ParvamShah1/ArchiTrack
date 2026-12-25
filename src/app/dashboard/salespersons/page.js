@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { AlertCircle, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonStats } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
@@ -22,8 +23,8 @@ export default async function SalespersonsPage({ searchParams }) {
   if (result.error) {
     return (
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Salespersons</h1>
-        <p className="text-red-600 dark:text-red-400 mt-4">{result.error}</p>
+        <ScreenHeader back="/dashboard/reports" title="Salespersons" />
+        <p className="status-bad" role="alert">{result.error}</p>
       </div>
     )
   }
@@ -76,235 +77,243 @@ export default async function SalespersonsPage({ searchParams }) {
     ...(months.some(mo => monthCell.get(`null|${mo}`)) ? [{ id: null, name: 'Unassigned' }] : []),
   ]
 
+  const share = (v) => (totalSales > 0 ? `${((Number(v) / totalSales) * 100).toFixed(1)}%` : '—')
+  const withSales = rows.filter(r => r.sales > 0).length
+  const SETTINGS = '/dashboard/settings?tab=salespersons'
+
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Salespersons</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          Sales by salesperson · {formatDate(period.from)} – {formatDate(period.to)}
-        </p>
-      </div>
+      <ScreenHeader back="/dashboard/reports" title="Salespersons" sub={`${formatDate(period.from)} to ${formatDate(period.to)}`}>
+        <Link href={SETTINGS} className="btn btn-secondary hidden md:inline-flex">Salesperson list</Link>
+      </ScreenHeader>
 
-      <PeriodBar basePath="/dashboard/salespersons" period={period} />
-
-      {unmatched > 0 && (
-        <Link href="/dashboard/settings?tab=salespersons"
-          className="flex items-start gap-3 mb-6 p-4 rounded-2xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/15 transition-colors">
-          <AlertCircle size={20} className="flex-shrink-0 mt-0.5" />
-          <span className="text-sm">
-            <span className="font-semibold">{unmatched.toLocaleString('en-IN')} old records</span> have a typed salesperson name that isn&apos;t matched yet, so they show as Unassigned.
-            <span className="font-semibold underline ml-1">Match them now →</span>
-          </span>
-        </Link>
-      )}
-
-      {salespersons.length === 0 && (
-        <p className="mb-6 text-sm text-neutral-600 dark:text-neutral-400">
-          No salespersons yet. Add them in <Link href="/dashboard/settings?tab=salespersons" className="underline">Settings → Salespersons</Link>.
-        </p>
-      )}
-
-      {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <Stat label="Total sales" value={inr(totalSales)} />
-        <Stat label="Top salesperson" value={rows[0]?.sales > 0 ? rows[0].name : '—'} sub={rows[0]?.sales > 0 ? inr(rows[0].sales) : ''} />
-        <Stat label="Salespersons with sales" value={rows.filter(r => r.sales > 0).length} />
-        <Stat label="Unassigned sales" value={inr(unassigned?.sales || 0)} sub={`${unassigned?.challans || 0} challans`} />
-      </div>
-
-      {/* Leaderboard */}
-      <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden mb-6">
-        <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5">
-          <p className="text-sm font-semibold text-neutral-900 dark:text-white">Leaderboard</p>
-          <p className="text-xs text-neutral-500 mt-0.5">A challan with two salespersons gives each half of its amount.</p>
+      <div className="flex flex-col gap-5">
+        <div className="hero flex flex-col gap-1.5">
+          <span className="hero-label">Total sales</span>
+          <span className="hero-value">{inr(totalSales)}</span>
         </div>
 
-        {/* Phone: cards */}
-        <ul className="md:hidden divide-y divide-neutral-200 dark:divide-white/5">
-          {rows.map((r, i) => (
-            <li key={r.id}>
-              <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="flex items-center gap-3 px-5 py-4 hover:bg-neutral-50 dark:hover:bg-white/5">
-                <span className="w-6 text-sm text-neutral-400 tabular-nums">{i + 1}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block font-medium truncate">{r.name}{r.inactive && <span className="text-xs text-neutral-400"> (inactive)</span>}</span>
-                  <span className="block text-xs text-neutral-500 mt-0.5">
-                    {r.challans} challans · {r.customers} customers · {r.sites} sites
-                  </span>
-                </span>
-                <span className="text-right">
-                  <span className="block font-semibold tabular-nums">{inr(r.sales)}</span>
-                  <span className="block text-xs text-neutral-500">{totalSales > 0 ? `${((r.sales / totalSales) * 100).toFixed(1)}%` : '—'}</span>
-                </span>
-                <ChevronRight size={16} className="text-neutral-400" />
-              </Link>
-            </li>
-          ))}
-          {unassigned && (
-            <li className="flex items-center gap-3 px-5 py-4 text-neutral-500">
-              <span className="w-6" />
-              <span className="flex-1">Unassigned <span className="block text-xs">{unassigned.challans} challans</span></span>
-              <span className="font-semibold tabular-nums">{inr(unassigned.sales)}</span>
-            </li>
-          )}
-        </ul>
+        <PeriodBar basePath="/dashboard/salespersons" period={period} />
 
-        {/* Desktop: table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-neutral-50 dark:bg-white/[0.02] text-neutral-500 text-xs uppercase tracking-wider">
-              <tr>
-                <th className="text-left font-medium px-5 py-3">#</th>
-                <th className="text-left font-medium px-3 py-3">Salesperson</th>
-                <th className="text-right font-medium px-3 py-3">Sales</th>
-                <th className="text-right font-medium px-3 py-3">Share</th>
-                <th className="text-right font-medium px-3 py-3">Challans</th>
-                <th className="text-right font-medium px-3 py-3">Avg challan</th>
-                <th className="text-right font-medium px-3 py-3">Customers</th>
-                <th className="text-right font-medium px-3 py-3">Sites</th>
-                <th className="text-right font-medium px-3 py-3" title="Payments tied to their challans or sites">Collected</th>
-                <th className="text-right font-medium px-5 py-3" title="Quotations given · converted to challan">Quotations</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200 dark:divide-white/5">
-              {rows.map((r, i) => (
-                <tr key={r.id} className="hover:bg-neutral-50 dark:hover:bg-white/[0.03]">
-                  <td className="px-5 py-3 text-neutral-400 tabular-nums">{i + 1}</td>
-                  <td className="px-3 py-3">
-                    <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="font-medium hover:underline">
-                      {r.name}
-                    </Link>
-                    {r.inactive && <span className="text-xs text-neutral-400"> (inactive)</span>}
-                  </td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{inr(r.sales)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums text-neutral-500">{totalSales > 0 ? `${((r.sales / totalSales) * 100).toFixed(1)}%` : '—'}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{r.challans}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{r.challans ? inr(r.sales / r.challans) : '—'}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{r.customers}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{r.sites}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inr(r.collected)}</td>
-                  <td className="px-5 py-3 text-right tabular-nums">
-                    {r.quotations}
-                    {r.quotations > 0 && <span className="text-neutral-500"> · {Math.round((r.quotations_converted / r.quotations) * 100)}%</span>}
-                  </td>
-                </tr>
-              ))}
-              {unassigned && (
-                <tr className="text-neutral-500">
-                  <td className="px-5 py-3" />
-                  <td className="px-3 py-3 italic">Unassigned</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inr(unassigned.sales)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{totalSales > 0 ? `${((Number(unassigned.sales) / totalSales) * 100).toFixed(1)}%` : '—'}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{unassigned.challans}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{unassigned.challans ? inr(unassigned.sales / unassigned.challans) : '—'}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{unassigned.customers}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{unassigned.sites}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inr(unassigned.collected)}</td>
-                  <td className="px-5 py-3 text-right tabular-nums">{unassigned.quotations}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {rows.length === 0 && !unassigned && (
-          <p className="px-5 py-8 text-center text-sm text-neutral-500">No sales in this period.</p>
+        {unmatched > 0 && (
+          <Link href={SETTINGS} className="card flex items-center gap-3 px-4 py-3 min-h-[64px] hover:bg-neutral-50 dark:hover:bg-white/5">
+            <span className="flex-1 min-w-0 flex flex-col gap-px">
+              <span className="row-title">Match old names</span>
+              <span className="row-sub">
+                <span className="status-warn tabular-nums">{unmatched.toLocaleString('en-IN')} old records</span> have a typed salesperson name that isn&apos;t matched yet, so they show as Unassigned.
+              </span>
+            </span>
+            <ChevronRight size={20} className="shrink-0 muted" />
+          </Link>
         )}
-      </div>
 
-      {/* Pending payments, as of today */}
-      {pending && (
-        <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden mb-6">
-          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-neutral-900 dark:text-white">Pending payments — as of today</p>
-              <p className="text-xs text-neutral-500 mt-0.5">Money customers still owe, by the salesperson who made the sale.</p>
-            </div>
-            <p className="text-sm text-neutral-500">Total <span className="font-semibold text-neutral-900 dark:text-white tabular-nums">{inr(pendingTotal)}</span></p>
-          </div>
-          {pendingTotal <= 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-neutral-500">No payments pending.</p>
+        {salespersons.length === 0 && (
+          <p className="muted">
+            No salespersons yet. Add them in <Link href={SETTINGS} className="link">Settings, Salespersons</Link>.
+          </p>
+        )}
+
+        {/* Summary */}
+        <div className="list-card md:max-w-xl">
+          <Fact label="Top salesperson" value={rows[0]?.sales > 0 ? rows[0].name : '—'} hint={rows[0]?.sales > 0 ? inr(rows[0].sales) : ''} />
+          <Fact label="Salespersons with sales" value={withSales} />
+          <Fact label="Unassigned sales" value={inr(unassigned?.sales || 0)} hint={`${unassigned?.challans || 0} challans without a salesperson`} />
+        </div>
+
+        {/* Leaderboard */}
+        <section className="flex flex-col gap-2.5">
+          <h2 className="section-title">Leaderboard</h2>
+
+          {rows.length === 0 && !unassigned ? (
+            <p className="muted">No sales in this period.</p>
           ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
-              {pendingRows.map(r => (
-                <li key={r.id}>
-                  <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="flex items-center gap-3 px-5 py-3 hover:bg-neutral-50 dark:hover:bg-white/5">
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-medium truncate">{r.name}{r.inactive && <span className="text-xs text-neutral-400"> (inactive)</span>}</span>
-                      <span className="block text-xs text-neutral-500 mt-0.5">
-                        {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? ` · oldest unpaid bill ${formatDate(r.oldest)}` : ''}
+            <>
+              {/* Phone: rows */}
+              <div className="list-card md:hidden">
+                {rows.map((r, i) => (
+                  <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
+                    <span className="w-6 shrink-0 muted tabular-nums">{i + 1}</span>
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
+                      <span className="row-sub tabular-nums">{r.challans} challans, {r.customers} customers, {r.sites} sites</span>
+                    </span>
+                    <span className="shrink-0 flex flex-col items-end text-right">
+                      <span className="row-value">{inr(r.sales)}</span>
+                      <span className="row-sub tabular-nums">{share(r.sales)}</span>
+                    </span>
+                    <ChevronRight size={20} className="shrink-0 muted" />
+                  </Link>
+                ))}
+                {unassigned && (
+                  <div className="row">
+                    <span className="w-6 shrink-0" />
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title muted">Unassigned</span>
+                      <span className="row-sub tabular-nums">{unassigned.challans} challans</span>
+                    </span>
+                    <span className="row-value shrink-0 muted">{inr(unassigned.sales)}</span>
+                    <span className="w-5 shrink-0" />
+                  </div>
+                )}
+              </div>
+
+              {/* Computer: table */}
+              <div className="card overflow-hidden hidden md:block">
+                <div className="overflow-x-auto">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th scope="col">No.</th>
+                        <th scope="col">Salesperson</th>
+                        <th scope="col" className="num">Sales</th>
+                        <th scope="col" className="num">Share</th>
+                        <th scope="col" className="num">Challans</th>
+                        <th scope="col" className="num">Average challan</th>
+                        <th scope="col" className="num">Customers</th>
+                        <th scope="col" className="num">Sites</th>
+                        <th scope="col" className="num" title="Payments tied to their challans or sites">Collected</th>
+                        <th scope="col" className="num" title="Quotations given, and how many turned into challans">Quotations</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.id}>
+                          <td className="muted">{i + 1}</td>
+                          <td>
+                            <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="font-semibold hover:underline">{r.name}</Link>
+                            {r.inactive && <span className="muted"> (inactive)</span>}
+                          </td>
+                          <td className="num font-semibold">{inr(r.sales)}</td>
+                          <td className="num muted">{share(r.sales)}</td>
+                          <td className="num">{r.challans}</td>
+                          <td className="num">{r.challans ? inr(r.sales / r.challans) : '—'}</td>
+                          <td className="num">{r.customers}</td>
+                          <td className="num">{r.sites}</td>
+                          <td className="num">{inr(r.collected)}</td>
+                          <td className="num">
+                            {r.quotations}
+                            {r.quotations > 0 && <span className="muted"> · {Math.round((r.quotations_converted / r.quotations) * 100)}%</span>}
+                          </td>
+                        </tr>
+                      ))}
+                      {unassigned && (
+                        <tr className="muted">
+                          <td />
+                          <td>Unassigned</td>
+                          <td className="num">{inr(unassigned.sales)}</td>
+                          <td className="num">{share(unassigned.sales)}</td>
+                          <td className="num">{unassigned.challans}</td>
+                          <td className="num">{unassigned.challans ? inr(unassigned.sales / unassigned.challans) : '—'}</td>
+                          <td className="num">{unassigned.customers}</td>
+                          <td className="num">{unassigned.sites}</td>
+                          <td className="num">{inr(unassigned.collected)}</td>
+                          <td className="num">{unassigned.quotations}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+          <p className="muted text-[15px]">If two people share a challan, each gets half of its amount.</p>
+        </section>
+
+        {/* Pending payments, as of today */}
+        {pending && (
+          <section className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 className="section-title">Pending payments, as of today</h2>
+              <span className="font-semibold tabular-nums">{inr(pendingTotal)}</span>
+            </div>
+            {pendingTotal <= 0 ? (
+              <p className="muted">No payments pending.</p>
+            ) : (
+              <div className="list-card">
+                {pendingRows.map(r => (
+                  <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
+                      <span className="row-sub">
+                        {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? `, oldest unpaid bill ${formatDate(r.oldest)}` : ''}
                       </span>
                     </span>
-                    <span className="font-semibold tabular-nums text-red-600 dark:text-red-400">{inr(r.amount)}</span>
-                    <ChevronRight size={16} className="text-neutral-400" />
+                    <span className="shrink-0 status-warn tabular-nums text-[17px]">{inr(r.amount)} due</span>
+                    <ChevronRight size={20} className="shrink-0 muted" />
                   </Link>
-                </li>
-              ))}
-              {pendingUnassigned && pendingUnassigned.amount > 0 && (
-                <li className="flex items-center gap-3 px-5 py-3 text-neutral-500">
-                  <span className="flex-1 min-w-0">
-                    <span className="block italic">Not assigned</span>
-                    <span className="block text-xs mt-0.5">
-                      {pendingUnassigned.customers} {pendingUnassigned.customers === 1 ? 'customer' : 'customers'} · challans with no salesperson, and customers with none set
+                ))}
+                {pendingUnassigned && pendingUnassigned.amount > 0 && (
+                  <div className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title muted">Not assigned</span>
+                      <span className="row-sub">
+                        {pendingUnassigned.customers} {pendingUnassigned.customers === 1 ? 'customer' : 'customers'}. Challans with no salesperson, and customers with none set.
+                      </span>
                     </span>
-                  </span>
-                  <span className="font-semibold tabular-nums">{inr(pendingUnassigned.amount)}</span>
-                  <span className="w-4" />
-                </li>
-              )}
-            </ul>
-          )}
-          <PendingNote />
-        </div>
-      )}
+                    <span className="row-value shrink-0 muted">{inr(pendingUnassigned.amount)}</span>
+                    <span className="w-5 shrink-0" />
+                  </div>
+                )}
+              </div>
+            )}
+            <PendingNote />
+          </section>
+        )}
 
-      {/* Monthly trend */}
-      {trendRows.length > 0 && (
-        <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden">
-          <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5">
-            <p className="text-sm font-semibold text-neutral-900 dark:text-white">Month by month</p>
-            <p className="text-xs text-neutral-500 mt-0.5">Sales in each month (up to the last 6 months of the period).</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-neutral-50 dark:bg-white/[0.02] text-neutral-500 text-xs uppercase tracking-wider">
-                <tr>
-                  <th className="text-left font-medium px-5 py-3 sticky left-0 bg-neutral-50 dark:bg-[#1d1d20]">Salesperson</th>
-                  {months.map(mo => <th key={mo} className="text-right font-medium px-3 py-3 whitespace-nowrap">{MONTH(mo)}</th>)}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-white/5">
-                {trendRows.map(r => {
-                  const values = months.map(mo => monthCell.get(`${r.id}|${mo}`) || 0)
-                  const max = Math.max(...values, 1)
-                  return (
-                    <tr key={r.id ?? 'unassigned'}>
-                      <td className={`px-5 py-3 whitespace-nowrap sticky left-0 bg-white dark:bg-[#1a1a1d] ${r.id ? 'font-medium' : 'italic text-neutral-500'}`}>{r.name}</td>
-                      {values.map((v, i) => (
-                        <td key={months[i]} className="px-3 py-3 text-right tabular-nums whitespace-nowrap">
-                          <span className="block">{v ? inr(v) : '—'}</span>
-                          <span className="block h-1 mt-1 rounded-full bg-neutral-100 dark:bg-white/5 overflow-hidden">
-                            <span className="block h-full bg-brand" style={{ width: `${(v / max) * 100}%` }} />
-                          </span>
-                        </td>
-                      ))}
+        {/* Monthly trend */}
+        {trendRows.length > 0 && (
+          <section className="flex flex-col gap-2.5">
+            <h2 className="section-title">Month by month</h2>
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="sticky left-0 bg-white dark:bg-neutral-900">Salesperson</th>
+                      {months.map(mo => <th key={mo} scope="col" className="num">{MONTH(mo)}</th>)}
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                  </thead>
+                  <tbody>
+                    {trendRows.map(r => {
+                      const values = months.map(mo => monthCell.get(`${r.id}|${mo}`) || 0)
+                      const max = Math.max(...values, 1)
+                      return (
+                        <tr key={r.id ?? 'unassigned'}>
+                          <td className={`whitespace-nowrap sticky left-0 bg-white dark:bg-neutral-900 ${r.id ? 'font-semibold' : 'muted'}`}>{r.name}</td>
+                          {values.map((v, i) => (
+                            <td key={months[i]} className="num whitespace-nowrap">
+                              <span className="block">{v ? inr(v) : '—'}</span>
+                              <span className="block h-1.5 mt-1 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
+                                <span className="block h-full rounded-full bg-neutral-950 dark:bg-neutral-50" style={{ width: `${(v / max) * 100}%` }} />
+                              </span>
+                            </td>
+                          ))}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p className="muted text-[15px]">Up to the last 6 months of the period.</p>
+          </section>
+        )}
 
+        <Link href={SETTINGS} className="btn btn-secondary w-full md:hidden">Salesperson list</Link>
+      </div>
     </div>
   )
 }
 
-function Stat({ label, value, sub = '' }) {
+// One fact in a list-card: label on the left, figure (and a muted line) on the right
+function Fact({ label, value, hint = '' }) {
   return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] p-4 sm:p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
-      <p className="text-xl sm:text-2xl font-bold text-neutral-900 dark:text-white truncate">{value}</p>
-      {sub && <p className="text-xs mt-1 text-neutral-500">{sub}</p>}
+    <div className="row">
+      <span className="flex-1 min-w-0 row-title">{label}</span>
+      <span className="shrink-0 max-w-[55%] flex flex-col items-end text-right">
+        <span className="row-value break-words">{value}</span>
+        {hint && <span className="row-sub tabular-nums">{hint}</span>}
+      </span>
     </div>
   )
 }

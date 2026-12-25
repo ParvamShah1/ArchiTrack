@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Printer, Share2 } from 'lucide-react'
+import { Download, Printer, Share2 } from 'lucide-react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
 import { quotationPhotoUrl } from '../item-photo'
@@ -48,7 +48,7 @@ function quotationFileName(quotation) {
   return customer ? `${num}_${customer}_quotation` : `${num}_quotation`
 }
 
-export default function QuotationPrint({ quotation, tenant }) {
+export default function QuotationPrint({ quotation, tenant, actionsBefore = null, actionsAfter = null, children = null }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
   // path → data URL for line photos (only when the quotation includes photos)
@@ -237,35 +237,28 @@ export default function QuotationPrint({ quotation, tenant }) {
 
   return (
     <div>
-      <div className="mb-6 print-hidden">
-        <div className="flex gap-3 mb-3 flex-wrap">
-          <button
-            onClick={generatePDF}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Download PDF
+      <div className="flex flex-wrap gap-2.5 mb-5 print-hidden">
+        {actionsBefore}
+        {isMobile && (
+          <button onClick={handleShareWhatsApp} disabled={isSharing} className="btn btn-secondary">
+            <Share2 size={20} />
+            {isSharing ? 'Sharing...' : 'Share PDF'}
           </button>
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Print
-          </button>
-          {isMobile && (
-            <button
-              onClick={handleShareWhatsApp}
-              disabled={isSharing}
-              className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Share2 size={20} />
-              {isSharing ? 'Sharing...' : 'Share'}
-            </button>
-          )}
-        </div>
+        )}
+        <button onClick={generatePDF} className="btn btn-secondary">
+          <Download size={20} />
+          Download PDF
+        </button>
+        <button onClick={handlePrint} className="btn btn-secondary">
+          <Printer size={20} />
+          Print
+        </button>
+        {actionsAfter}
       </div>
 
+      {children && <div className="print-hidden">{children}</div>}
+
+      <h2 className="section-title mb-2.5 print-hidden">Printed copy</h2>
       <div className="overflow-x-auto print:overflow-visible">
         <QuotationTemplate quotation={quotation} tenant={tenant} photoData={photoData} />
       </div>

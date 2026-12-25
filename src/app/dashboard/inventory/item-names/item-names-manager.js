@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, X, Search, Layers } from 'lucide-react'
+import { X, Search } from 'lucide-react'
 import Modal from '@/components/modal'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { sameName, ITEM_NAME_MAX } from '@/lib/item-name-key'
@@ -14,9 +14,6 @@ import {
 } from '@/app/actions/item-names'
 
 const PAGE_SIZE = 50
-const inputClass =
-  'w-full px-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand'
-
 export default function ItemNamesManager({ companies }) {
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
@@ -58,64 +55,50 @@ export default function ItemNamesManager({ companies }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {/* Filters */}
-      <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search item or name…"
-            className={`${inputClass} pl-10`}
-          />
-        </div>
-        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={`${inputClass} lg:w-64`}>
+      <div className="flex flex-col md:flex-row gap-3">
+        <label className="search flex-1">
+          <Search size={20} />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item or name" aria-label="Search item or name" />
+        </label>
+        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
           <option value="">All companies</option>
           {companies.map(c => (
             <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
           ))}
         </select>
-        <label className="inline-flex items-center gap-2 min-h-[44px] px-1 text-sm text-neutral-700 dark:text-neutral-300 whitespace-nowrap">
-          <input type="checkbox" checked={onlyNamed} onChange={(e) => setOnlyNamed(e.target.checked)} className="w-4 h-4" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOnlyNamed(v => !v)} aria-pressed={onlyNamed} className="chip">
           Only items with names
-        </label>
-        <button
-          type="button"
-          onClick={() => setBulkOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium hover:bg-brand-dark transition-colors whitespace-nowrap"
-        >
-          <Layers size={18} /> Bulk add
+        </button>
+        <button type="button" onClick={() => setBulkOpen(true)} className="btn btn-secondary ml-auto">
+          Bulk add
         </button>
       </div>
 
-      {result.error && <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>}
+      {result.error && <p className="status-bad">{result.error}</p>}
 
       {/* List */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500">
+      <div>
+        <p className="section-title mb-2.5 tabular-nums">
           {loading ? 'Loading…' : `${result.total} item${result.total === 1 ? '' : 's'}`}
-        </div>
+        </p>
         {!loading && result.products.length === 0 ? (
-          <p className="px-5 py-12 text-center text-neutral-500">
-            {debounced || companyId || onlyNamed ? 'No items match' : 'No stock items yet'}
+          <p className="muted py-6">
+            {debounced || companyId || onlyNamed ? 'No items match.' : 'No stock items yet.'}
           </p>
         ) : (
-          <ul className={`divide-y divide-neutral-200 dark:divide-neutral-800 ${loading ? 'opacity-50' : ''}`}>
+          <ul className={`list-card ${loading ? 'opacity-50' : ''}`}>
             {result.products.map(p => (
               <ProductRow key={p.key} product={p} onNames={(update) => setNames(p.key, update)} />
             ))}
           </ul>
         )}
         {!loading && result.products.length < result.total && (
-          <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 text-center">
-            <button
-              type="button"
-              onClick={loadMore}
-              disabled={loadingMore}
-              className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50"
-            >
+          <div className="mt-4 flex justify-center">
+            <button type="button" onClick={loadMore} disabled={loadingMore} className="btn btn-secondary">
               {loadingMore ? 'Loading…' : `Show more (${result.total - result.products.length} left)`}
             </button>
           </div>
@@ -175,34 +158,35 @@ function ProductRow({ product, onNames }) {
   }
 
   return (
-    <li className="px-4 sm:px-5 py-4">
-      <p className="font-medium text-neutral-900 dark:text-neutral-100">{product.realName}</p>
+    <li className="py-3.5">
+      <p className="row-title">{product.realName}</p>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {product.names.length === 0 && !adding && (
-          <span className="text-sm text-neutral-500">No other names yet</span>
+          <span className="row-sub">No other names yet</span>
         )}
         {product.names.map(n => (
           editingId === n.id ? (
-            <form key={n.id} onSubmit={saveRename} className="flex items-center gap-2 w-full sm:w-auto">
+            <form key={n.id} onSubmit={saveRename} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               <input
                 autoFocus
                 value={editText}
                 maxLength={ITEM_NAME_MAX}
                 onChange={(e) => setEditText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') setEditingId(null) }}
-                className={`${inputClass} sm:w-64`}
+                aria-label="Name"
+                className="field field-sm flex-1 min-w-[10rem] md:w-64 md:flex-none"
               />
-              <button type="submit" disabled={busy} className="px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50">Save</button>
-              <button type="button" onClick={() => setEditingId(null)} className="px-3 min-h-[44px] rounded-xl text-neutral-600 dark:text-neutral-400">Cancel</button>
+              <button type="submit" disabled={busy} className="btn btn-primary btn-sm h-11">Save</button>
+              <button type="button" onClick={() => setEditingId(null)} className="btn btn-ghost btn-sm h-11">Cancel</button>
             </form>
           ) : (
-            <span key={n.id} className="inline-flex items-center rounded-full bg-neutral-100 dark:bg-white/5 border border-neutral-200 dark:border-neutral-700 text-sm">
+            <span key={n.id} className="inline-flex items-center h-11 rounded-full border border-neutral-200 dark:border-neutral-800 font-semibold">
               <button
                 type="button"
                 title="Rename"
                 onClick={() => { setEditingId(n.id); setEditText(n.name); setError('') }}
-                className="pl-3 pr-1 min-h-[36px] text-neutral-800 dark:text-neutral-200 hover:underline"
+                className="pl-4 pr-1 h-11 rounded-l-full hover:underline underline-offset-[3px]"
               >
                 {n.name}
               </button>
@@ -212,16 +196,16 @@ function ProductRow({ product, onNames }) {
                 aria-label={`Remove ${n.name}`}
                 onClick={() => remove(n.id)}
                 disabled={busy}
-                className="w-9 min-h-[36px] inline-flex items-center justify-center text-neutral-400 hover:text-red-600 disabled:opacity-50"
+                className="w-11 h-11 inline-grid place-items-center rounded-r-full muted hover:text-red-700 dark:hover:text-red-400 disabled:opacity-50"
               >
-                <X size={15} />
+                <X size={18} />
               </button>
             </span>
           )
         ))}
 
         {adding ? (
-          <form onSubmit={add} className="flex items-center gap-2 w-full sm:w-auto">
+          <form onSubmit={add} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <input
               autoFocus
               value={newName}
@@ -229,23 +213,20 @@ function ProductRow({ product, onNames }) {
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') { setAdding(false); setNewName('') } }}
               placeholder="New name"
-              className={`${inputClass} sm:w-64`}
+              aria-label="New name"
+              className="field field-sm flex-1 min-w-[10rem] md:w-64 md:flex-none"
             />
-            <button type="submit" disabled={busy || !newName.trim()} className="px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50">Save</button>
-            <button type="button" onClick={() => { setAdding(false); setNewName(''); setError('') }} className="px-3 min-h-[44px] rounded-xl text-neutral-600 dark:text-neutral-400">Done</button>
+            <button type="submit" disabled={busy || !newName.trim()} className="btn btn-primary btn-sm h-11">Save</button>
+            <button type="button" onClick={() => { setAdding(false); setNewName(''); setError('') }} className="btn btn-ghost btn-sm h-11">Done</button>
           </form>
         ) : (
-          <button
-            type="button"
-            onClick={() => { setAdding(true); setError('') }}
-            className="inline-flex items-center gap-1 px-3 min-h-[36px] rounded-full border border-dashed border-neutral-300 dark:border-neutral-700 text-sm text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-white/5"
-          >
-            <Plus size={15} /> Add
+          <button type="button" onClick={() => { setAdding(true); setError('') }} className="link min-h-[44px] px-1">
+            Add a name
           </button>
         )}
       </div>
 
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="status-bad text-[15px] mt-2">{error}</p>}
     </li>
   )
 }
@@ -299,56 +280,56 @@ function BulkAddModal({ companies, onClose, onDone }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Bulk add names</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">One name for every item of a company, with the size added on.</p>
+          <h2 className="text-xl font-semibold">Bulk add names</h2>
+          <p className="muted text-[15px]">One name for every item of a company</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5">
-          <X size={20} />
+        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
         </button>
       </div>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Company</label>
-          <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputClass}>
-            <option value="">Choose a company…</option>
+          <label htmlFor="bulk-name-company" className="field-label">Company</label>
+          <select id="bulk-name-company" value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="field">
+            <option value="">Choose a company</option>
             {companies.map(c => (
               <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">Name</label>
-          <input value={baseName} onChange={(e) => setBaseName(e.target.value)} maxLength={ITEM_NAME_MAX} placeholder="e.g. Gold BWP" className={inputClass} />
+          <label htmlFor="bulk-name" className="field-label">Name</label>
+          <input id="bulk-name" value={baseName} onChange={(e) => setBaseName(e.target.value)} maxLength={ITEM_NAME_MAX} className="field" />
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <label className="inline-flex items-center gap-2 min-h-[44px] text-sm">
-            <input type="checkbox" checked={addThickness} onChange={(e) => setAddThickness(e.target.checked)} className="w-4 h-4" />
+        <div className="flex flex-col">
+          <label className="flex items-center gap-3 min-h-[44px] text-[17px] cursor-pointer">
+            <input type="checkbox" checked={addThickness} onChange={(e) => setAddThickness(e.target.checked)} className="w-5 h-5 accent-brand" />
             Add thickness to the name
           </label>
-          <label className="inline-flex items-center gap-2 min-h-[44px] text-sm">
-            <input type="checkbox" checked={addSize} onChange={(e) => setAddSize(e.target.checked)} className="w-4 h-4" />
+          <label className="flex items-center gap-3 min-h-[44px] text-[17px] cursor-pointer">
+            <input type="checkbox" checked={addSize} onChange={(e) => setAddSize(e.target.checked)} className="w-5 h-5 accent-brand" />
             Add size to the name
           </label>
         </div>
 
         {companyId && (
-          <div className="rounded-xl border border-neutral-200 dark:border-neutral-800">
-            <div className="px-3 py-2 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500">
+          <div>
+            <p className="section-title mb-2">
               {loading ? 'Loading items…'
                 : loaded.error ? loaded.error
-                : !baseName.trim() ? `${products.length} items — type a name to preview`
-                : `Preview: ${toAdd.length} to add${preview.length - toAdd.length ? `, ${preview.length - toAdd.length} skipped` : ''}`}
-            </div>
+                : !baseName.trim() ? `${products.length} items. Type a name to see them.`
+                : `${toAdd.length} to add${preview.length - toAdd.length ? `, ${preview.length - toAdd.length} skipped` : ''}`}
+            </p>
             {preview.length > 0 && (
-              <ul className="max-h-64 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-sm">
+              <ul className="card rounded-xl px-3 max-h-64 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px]">
                 {preview.map(r => (
-                  <li key={r.product.key} className={`px-3 py-2 ${r.skip ? 'text-neutral-400' : ''}`}>
+                  <li key={r.product.key} className={`py-2 ${r.skip ? 'muted' : ''}`}>
                     <span className="block truncate">{r.product.realName}</span>
-                    <span className="block truncate font-medium">
+                    <span className="block truncate font-semibold">
                       → {r.name}{r.skip && <span className="font-normal"> ({r.skip})</span>}
                     </span>
                   </li>
@@ -358,16 +339,11 @@ function BulkAddModal({ companies, onClose, onDone }) {
           </div>
         )}
 
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="status-bad">{error}</p>}
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium">Cancel</button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || toAdd.length === 0}
-            className="px-5 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50"
-          >
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+          <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
+          <button type="button" onClick={save} disabled={saving || toAdd.length === 0} className="btn btn-primary flex-1">
             {saving ? 'Adding…' : `Add ${toAdd.length} name${toAdd.length === 1 ? '' : 's'}`}
           </button>
         </div>

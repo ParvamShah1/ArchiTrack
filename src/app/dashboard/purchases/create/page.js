@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { getCreditors } from '@/app/actions/creditors'
 import { getPOReceivePrefill } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
@@ -18,26 +17,20 @@ export default async function CreatePurchasePage({ searchParams }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href={fromPO ? `/dashboard/purchases/orders/${fromPO.po.id}` : '/dashboard/purchases'}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          {fromPO ? `Back to ${fromPO.po.po_number}` : 'Back to Purchases'}
-        </Link>
-        <h1 className="text-3xl font-bold tracking-tight text-brand">
-          {fromPO ? `Receive goods · ${fromPO.po.po_number}` : 'Record Purchase'}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          {fromPO
-            ? `From ${fromPO.po.creditor_name}. Change the quantities to what actually arrived, remove what didn't come, and add rates now or later. Saving adds the stock.`
-            : stockEnabled
-              ? 'Log items bought from a creditor. Items added from stock go into your inventory when you save.'
-              : 'Log items bought from a creditor'}
-        </p>
-        {prefill?.error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{prefill.error}</p>}
-      </div>
+      <ScreenHeader
+        back={fromPO ? `/dashboard/purchases/orders/${fromPO.po.id}` : '/dashboard/purchases'}
+        backLabel={fromPO ? `Back to ${fromPO.po.po_number}` : 'Back to purchase bills'}
+        title={fromPO ? 'Receive goods' : 'Record purchase'}
+        sub={fromPO ? `${fromPO.po.po_number}, ${fromPO.po.creditor_name}` : undefined}
+      />
+      <p className="muted mb-4 md:max-w-3xl">
+        {fromPO
+          ? "Change the quantities to what actually arrived, put 0 for what didn't come, and add rates now or later. Saving adds the stock."
+          : stockEnabled
+            ? 'Items added from stock go into your inventory when you save.'
+            : 'Items bought from a creditor.'}
+      </p>
+      {prefill?.error && <p className="mb-4 status-bad">{prefill.error}</p>}
 
       <CreatePurchaseForm creditors={creditors} stockEnabled={stockEnabled} prefill={fromPO} />
     </div>

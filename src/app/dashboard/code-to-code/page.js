@@ -2,6 +2,7 @@ import { getPanelsPage, getCodeOrders } from '@/app/actions/code-to-code'
 import { getCreditors } from '@/app/actions/creditors'
 import { getPanelCategories } from '@/app/actions/panel-categories'
 import { getTenant } from '@/lib/tenant'
+import ScreenHeader from '@/components/ui/screen-header'
 import CodeToCodeTabs from './code-to-code-tabs'
 
 export default async function CodeToCodePage({ searchParams }) {
@@ -22,10 +23,7 @@ export default async function CodeToCodePage({ searchParams }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-brand">Code to Code</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage panels and place orders</p>
-      </div>
+      <ScreenHeader title="Code to Code" sub="Your panel numbers matched to company design codes" />
       <CodeToCodeTabs
         allCreditors={allCreditors}
         panelCategories={panelCategories}

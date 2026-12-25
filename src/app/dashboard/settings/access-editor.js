@@ -69,40 +69,41 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
     onSaved?.()
   }
 
-  const box = 'w-5 h-5 rounded accent-[var(--color-brand)] disabled:opacity-40'
+  const box = 'w-6 h-6 shrink-0 rounded accent-neutral-950 dark:accent-neutral-50 disabled:opacity-40'
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col">
-      <div className="flex items-start justify-between gap-3 p-5 sm:p-6 border-b border-neutral-200 dark:border-neutral-800">
+    <Modal onClose={onClose} panelClassName="bg-neutral-50 dark:bg-neutral-950 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-[22px] w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+      <div className="flex items-start justify-between gap-3 px-4 py-4 md:px-6 md:py-5 bg-white dark:bg-neutral-900 border-b border-neutral-100 dark:border-neutral-800">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold">Access</h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate">{member.email}</p>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+          <h2 className="text-[22px] font-semibold leading-tight">Access</h2>
+          <p className="page-sub break-all">{member.email}</p>
+          <p className="page-sub mt-1">
             Starts from the <b>{roleName}</b> role. Tick what this person can see and do.
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close"
-          className="inline-flex items-center justify-center w-11 h-11 -m-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 rounded-lg flex-shrink-0">
-          <X size={18} />
+          className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
         </button>
       </div>
 
-      <div className="overflow-y-auto p-5 sm:p-6 space-y-3">
+      <div className="overflow-y-auto px-4 py-4 md:px-6 md:py-5 flex flex-col gap-5">
         {modules.map(m => {
           const columns = PERMISSION_COLUMNS.map(c => ({ ...c, p: m.permissions.find(p => p.col === c.key) })).filter(c => c.p)
           const extras = m.permissions.filter(p => !p.col)
           return (
-            <section key={m.key} className="border border-neutral-200 dark:border-neutral-800 rounded-xl p-4">
-              <h3 className="font-semibold mb-2">{m.label}</h3>
+            <section key={m.key} className="flex flex-col gap-2">
+              <h3 className="section-title">{m.label}</h3>
+              <div className="card px-4 py-1.5">
 
-              <div className="flex flex-wrap gap-x-2 gap-y-1">
+              <div className="flex flex-wrap gap-x-3">
                 {columns.map(({ key, label, p }) => {
                   const locked = lockedReason(m, p)
                   // A column that means something specific here says so (e.g. Salespersons)
                   const text = m.permissions.length <= 2 ? p.label : label
                   return (
                     <label key={key} title={locked || p.hint || p.label}
-                      className={`inline-flex items-center gap-2 min-h-[44px] pr-4 text-sm ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
+                      className={`inline-flex items-center gap-2.5 min-h-[48px] pr-3 text-[17px] font-semibold ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
                       <input type="checkbox" className={box} checked={!!effective[p.key]} disabled={!!locked || saving}
                         onChange={() => toggle(p.key)} aria-label={`${m.label}: ${p.label}`} />
                       <span>{text}</span>
@@ -113,19 +114,19 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
               </div>
 
               {extras.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-0.5">
+                <div className="border-t border-neutral-100 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
                   {extras.map(p => {
                     const locked = lockedReason(m, p)
                     return (
                       <label key={p.key} title={locked || undefined}
-                        className={`flex items-start gap-3 min-h-[44px] py-2 text-sm ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
-                        <input type="checkbox" className={`${box} mt-0.5 flex-shrink-0`} checked={!!effective[p.key]} disabled={!!locked || saving}
+                        className={`flex items-start gap-3 min-h-[48px] py-3 text-[17px] ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
+                        <input type="checkbox" className={`${box} mt-px`} checked={!!effective[p.key]} disabled={!!locked || saving}
                           onChange={() => toggle(p.key)} aria-label={`${m.label}: ${p.label}`} />
                         <span className="min-w-0">
-                          <span>{p.label}</span>
+                          <span className="font-semibold">{p.label}</span>
                           {effective[p.key] !== roleDefault(member.role, p.key) && <Changed />}
                           {(locked || p.hint) && (
-                            <span className="block text-xs text-neutral-500 dark:text-neutral-400">{locked || p.hint}</span>
+                            <span className="block text-[15px] muted">{locked || p.hint}</span>
                           )}
                         </span>
                       </label>
@@ -133,33 +134,34 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
                   })}
                 </div>
               )}
+              </div>
             </section>
           )
         })}
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="text-[15px] muted">
           Settings (business details, team and access) always stay with the owner.
         </p>
       </div>
 
-      <div className="p-5 sm:p-6 border-t border-neutral-200 dark:border-neutral-800 space-y-3">
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <div className="px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6 md:py-4 bg-white dark:bg-neutral-900 border-t border-neutral-100 dark:border-neutral-800 flex flex-col gap-2.5">
+        {error && <p role="alert" className="status-bad">{error}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-2 flex-1 min-w-[180px] text-sm text-neutral-500 dark:text-neutral-400">
+          <div className="flex items-center gap-2 flex-1 min-w-[180px] text-[15px] muted tabular-nums">
             <span>{changedCount === 0 ? `Same as ${roleName}` : `${changedCount} ${changedCount === 1 ? 'change' : 'changes'} from ${roleName}`}</span>
             {changedCount > 0 && (
               <button type="button" disabled={saving} onClick={() => setValues(startValues(member.role, null))}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-2 font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg disabled:opacity-40">
-                <RotateCcw size={15} /> Reset
+                className="btn btn-ghost btn-sm h-11">
+                <RotateCcw size={18} /> Reset to {roleName}
               </button>
             )}
           </div>
-          <div className="flex gap-3 w-full sm:w-auto">
+          <div className="flex gap-3 w-full md:w-auto">
             <button type="button" onClick={onClose} disabled={saving}
-              className="flex-1 sm:flex-none min-h-[44px] px-4 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-xl font-medium disabled:opacity-50">
+              className="btn btn-secondary flex-1 md:flex-none">
               Cancel
             </button>
             <button type="button" onClick={save} disabled={saving}
-              className="flex-1 sm:flex-none min-h-[44px] px-5 bg-brand text-brand-contrast hover:bg-brand-dark rounded-xl font-medium disabled:opacity-50">
+              className="btn btn-primary flex-1 md:flex-none">
               {saving ? 'Saving…' : 'Save access'}
             </button>
           </div>
@@ -171,7 +173,7 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
 
 function Changed() {
   return (
-    <span className="ml-1.5 align-middle text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+    <span className="ml-1.5 text-[15px] status-warn">
       changed
     </span>
   )

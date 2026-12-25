@@ -36,26 +36,27 @@ export default function Pagination({ currentPage, totalCount, pageSize, pagePara
   const from = (currentPage - 1) * pageSize + 1
   const to = Math.min(currentPage * pageSize, totalCount)
 
-  const btn = 'inline-flex items-center justify-center min-w-11 h-11 sm:min-w-9 sm:h-9 px-3 text-sm rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors'
-  const active = 'inline-flex items-center justify-center min-w-11 h-11 sm:min-w-9 sm:h-9 px-3 text-sm rounded-lg bg-brand text-brand-contrast font-medium'
+  const base = 'inline-flex items-center justify-center min-w-11 h-11 px-3 rounded-full tabular-nums transition-colors'
+  const btn = `${base} border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-white/5`
+  const active = `${base} bg-neutral-950 text-white dark:bg-neutral-50 dark:text-neutral-950 font-semibold`
 
   return (
     <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between mt-4">
-      <p className="text-sm text-neutral-500 dark:text-neutral-400">
-        Showing <span className="font-medium text-neutral-700 dark:text-neutral-300">{from}–{to}</span> of{' '}
-        <span className="font-medium text-neutral-700 dark:text-neutral-300">{totalCount}</span>
+      <p className="text-[15px] text-neutral-600 dark:text-neutral-400 tabular-nums">
+        Showing <span className="font-semibold text-neutral-950 dark:text-neutral-50">{from}–{to}</span> of{' '}
+        <span className="font-semibold text-neutral-950 dark:text-neutral-50">{totalCount}</span>
       </p>
       <div className="flex gap-1 flex-wrap">
         {currentPage > 1 ? (
           <Link href={pageUrl(currentPage - 1)} aria-label="Previous page" className={btn}>
-            <ChevronLeft size={16} />
+            <ChevronLeft size={18} />
           </Link>
         ) : (
-          <span className={`${btn} opacity-40 cursor-not-allowed`}><ChevronLeft size={16} /></span>
+          <span className={`${btn} opacity-40 cursor-not-allowed`}><ChevronLeft size={18} /></span>
         )}
         {items.map((item, i) =>
           item === 'start-gap' || item === 'end-gap' ? (
-            <span key={item + i} className="inline-flex items-center justify-center min-w-9 h-9 text-neutral-400">…</span>
+            <span key={item + i} className="inline-flex items-center justify-center min-w-9 h-11 text-neutral-600 dark:text-neutral-400">…</span>
           ) : (
             <Link
               key={item}
@@ -69,10 +70,10 @@ export default function Pagination({ currentPage, totalCount, pageSize, pagePara
         )}
         {currentPage < totalPages ? (
           <Link href={pageUrl(currentPage + 1)} aria-label="Next page" className={btn}>
-            <ChevronRight size={16} />
+            <ChevronRight size={18} />
           </Link>
         ) : (
-          <span className={`${btn} opacity-40 cursor-not-allowed`}><ChevronRight size={16} /></span>
+          <span className={`${btn} opacity-40 cursor-not-allowed`}><ChevronRight size={18} /></span>
         )}
       </div>
     </div>

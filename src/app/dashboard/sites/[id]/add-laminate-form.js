@@ -11,7 +11,7 @@ import { PhotoInput } from './laminate-photo'
 
 const NEW_ROOM = '__new__'
 
-export default function AddLaminateForm({ siteId, existingRooms = [], openWithRoom = null }) {
+export default function AddLaminateForm({ siteId, existingRooms = [], openWithRoom = null, actions = null }) {
   const [isOpen, setIsOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
@@ -97,87 +97,103 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
     }
   }
 
-  if (!isOpen) {
-    return (
-      <button
-        onClick={() => {
-          // Main button starts a NEW room (existing rooms have their own
-          // "Add laminate to <room>" button in the list below)
-          setRoomChoice(NEW_ROOM)
-          setCustomRoom('')
-          setIsOpen(true)
-        }}
-        className="flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-      >
-        <Plus size={20} />
-        Add Room
-      </button>
-    )
-  }
+  // The site's button row: Add (hidden while the form is open), then the
+  // buttons handed in by the page (Share PDF, Edit site)
+  const buttonRow = (
+    <div className="flex flex-wrap gap-2.5 mb-5">
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => {
+            // Main button starts a NEW room (existing rooms have their own
+            // "Add laminate" button in the list below)
+            setRoomChoice(NEW_ROOM)
+            setCustomRoom('')
+            setIsOpen(true)
+          }}
+          className="btn btn-primary"
+        >
+          <Plus size={20} />
+          Add
+        </button>
+      )}
+      {actions}
+    </div>
+  )
+
+  if (!isOpen) return buttonRow
 
   return (
-    <div ref={formRef} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-6 scroll-mt-20">
-      <h3 className="font-semibold mb-4">
-        {roomChoice !== NEW_ROOM && roomChoice ? `Add Laminate to ${roomChoice}` : 'Add Room'}
+    <>
+    {buttonRow}
+    <div ref={formRef} className="card p-4 md:p-6 mb-6 scroll-mt-20">
+      <h3 className="text-[19px] font-semibold leading-tight mb-4 break-words">
+        {roomChoice !== NEW_ROOM && roomChoice ? `Add laminate to ${roomChoice}` : 'Add laminate'}
       </h3>
-      
-      <form onSubmit={handleSubmit} className="space-y-4">
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {/* Optional Code-to-Code panel picker: fills Model + Description below */}
         {(panels === null || panels.length > 0) && (
           <div>
-            <label className="block text-sm font-medium mb-2">
-              From Code to Code <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
+            <label className="field-label">From Code to Code (optional)</label>
             <SearchableSelect
               value=""
               onChange={handlePanelSelect}
-              placeholder={panels === null ? 'Loading panels...' : 'Search panel no. or design code...'}
+              placeholder={panels === null ? 'Loading panels...' : 'Search panel no. or design code'}
               options={(panels || []).map(p => ({
                 value: p.id,
                 label: `${p.panel_no} — ${p.design_code}${p.creditor?.name ? ` (${p.creditor.name})` : ''}`,
               }))}
             />
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-              Pick one or more panels — each adds its panel no. to Model and its design code to Description, separated by commas.
+            <p className="page-sub mt-1.5">
+              Each panel you pick adds its panel no. to Model and its design code to Description.
             </p>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Room — pick an existing room or add a new one */}
-          <div>
-            <label htmlFor="room" className="block text-sm font-medium mb-2">
-              Room <span className="text-red-500">*</span>
-            </label>
-            {existingRooms.length > 0 && (
-              <SearchableSelect
-                value={roomChoice}
-                onChange={(v) => { setRoomChoice(v || ''); if (v !== NEW_ROOM) setCustomRoom('') }}
-                placeholder="Select room..."
-                options={[
-                  ...existingRooms.map(r => ({ value: r, label: r })),
-                  { value: NEW_ROOM, label: '+ Add new room…' },
-                ]}
-              />
-            )}
-            {roomChoice === NEW_ROOM && (
-              <input
-                type="text"
-                id="room"
-                required
-                value={customRoom}
-                onChange={(e) => setCustomRoom(e.target.value)}
-                className={`w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand ${existingRooms.length > 0 ? 'mt-2' : ''}`}
-                placeholder="e.g., Living Room, Bedroom 1"
-              />
-            )}
-          </div>
+        {/* Room: pick one of this site's rooms or name a new one */}
+        <div>
+          <label htmlFor="room" className="field-label">Room</label>
+          {existingRooms.length > 0 && (
+            <div className="chips" role="group" aria-label="Room">
+              {existingRooms.map(r => (
+                <button
+                  key={r}
+                  type="button"
+                  className="chip"
+                  aria-pressed={roomChoice === r}
+                  onClick={() => { setRoomChoice(r); setCustomRoom('') }}
+                >
+                  {r}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={roomChoice === NEW_ROOM}
+                onClick={() => setRoomChoice(NEW_ROOM)}
+              >
+                <Plus size={18} />
+                New room
+              </button>
+            </div>
+          )}
+          {roomChoice === NEW_ROOM && (
+            <input
+              type="text"
+              id="room"
+              required
+              value={customRoom}
+              onChange={(e) => setCustomRoom(e.target.value)}
+              className={`field ${existingRooms.length > 0 ? 'mt-2.5' : ''}`}
+              placeholder="Living room, Bedroom 1"
+            />
+          )}
+        </div>
 
-          {/* Model Name */}
+        <div className="flex flex-col gap-4 md:grid md:grid-cols-3">
           <div>
-            <label htmlFor="model_name" className="block text-sm font-medium mb-2">
-              Model No. <span className="text-red-500">*</span>
-            </label>
+            <label htmlFor="model_name" className="field-label">Model number</label>
             <input
               type="text"
               id="model_name"
@@ -185,48 +201,38 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
               required
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
-              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              placeholder="e.g., Premium Oak"
+              className="field"
             />
           </div>
 
-          {/* Date */}
           <div>
-            <label htmlFor="date" className="block text-sm font-medium mb-2">
-              Date <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="date"
-              id="date"
-              name="date"
-              required
-              defaultValue={todayLocal()}
-              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-            />
-          </div>
-
-          {/* Rate */}
-          <div>
-            <label htmlFor="rate" className="block text-sm font-medium mb-2">
-              Rate <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
+            <label htmlFor="rate" className="field-label">Rate (optional)</label>
             <input
               type="text"
               id="rate"
               name="rate"
               maxLength={60}
               autoComplete="off"
-              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              placeholder="e.g., 120/sqft or 1250 per sheet"
+              className="field"
+              placeholder="120/sqft or 1250 per sheet"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="date" className="field-label">Date</label>
+            <input
+              type="date"
+              id="date"
+              name="date"
+              required
+              defaultValue={todayLocal()}
+              className="field"
             />
           </div>
         </div>
 
-        {/* Description */}
         <div>
-          <label htmlFor="description" className="block text-sm font-medium mb-2">
-            Description <span className="text-red-500">*</span>
-          </label>
+          <label htmlFor="description" className="field-label">Description</label>
           <textarea
             id="description"
             name="description"
@@ -234,51 +240,39 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-            placeholder="Describe the laminate details"
+            className="field resize-none"
           />
         </div>
 
-        {/* Photos */}
         <div>
-          <label className="block text-sm font-medium mb-2">
-            Photos <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-          </label>
+          <p className="field-label">Photos (optional)</p>
           <PhotoInput newFiles={photoFiles} onNewFiles={setPhotoFiles} />
         </div>
 
-        {/* Notes */}
         <div>
-          <label htmlFor="notes" className="block text-sm font-medium mb-2">
-            Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-          </label>
+          <label htmlFor="notes" className="field-label">Notes (optional)</label>
           <textarea
             id="notes"
             name="notes"
             rows={2}
-            className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-            placeholder="Additional notes"
+            className="field resize-none"
           />
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-          >
-            {isSubmitting ? 'Adding...' : 'Add Entry'}
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1 md:flex-none">
+            {isSubmitting ? 'Adding...' : 'Add laminate'}
           </button>
           <button
             type="button"
             onClick={() => { resetFields(); setIsOpen(false) }}
-            className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
         </div>
       </form>
     </div>
+    </>
   )
 }

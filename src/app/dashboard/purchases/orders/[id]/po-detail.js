@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { X, Send, PackageCheck, Ban, Lock, Plus, FileText, FileDown } from 'lucide-react'
+import { X, Plus, ChevronRight } from 'lucide-react'
 import SearchableSelect from '@/components/searchable-select'
+import ScreenHeader from '@/components/ui/screen-header'
 import { PO_STATUS, PO_NOTES_MAX, poDate, poMessage, parsePOQuantity, groupByType, poSupplierName } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
 import { formatDate } from '@/lib/utils'
@@ -21,18 +22,27 @@ import {
   setPOSupplier,
 } from '@/app/actions/purchase-orders'
 
-const inputClass =
-  'w-full px-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand'
-const btnOutline =
-  'inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50'
-const btnBrand =
-  'inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium hover:bg-brand-dark disabled:opacity-50'
+// Status as a coloured word under the title
+const STATUS_WORDS = {
+  draft: 'draft',
+  sent: 'waiting for goods',
+  partly_received: 'partly received',
+  received: 'received',
+  closed: 'closed',
+  cancelled: 'cancelled',
+}
+const STATUS_CLASS = {
+  sent: 'status-warn',
+  partly_received: 'status-warn',
+  received: 'status-ok',
+  cancelled: 'status-bad',
+}
 
 function openWhatsApp(text) {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
 }
 
-export default function PODetail({ po, items: initialItems, bills, receipts, creditors, businessName, letterhead }) {
+export default function PODetail({ po, items: initialItems, bills, receipts, creditors, businessName, letterhead, back = '/dashboard/purchases/orders' }) {
   const router = useRouter()
   const [items, setItems] = useState(initialItems)
   const [notes, setNotes] = useState(po.notes || '')
@@ -150,172 +160,180 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
   }
 
   const status = PO_STATUS[po.status]
+  const sendDisabled = !!busy || ticked.length === 0 || needsSupplier
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand flex items-center gap-3 flex-wrap">
-            {po.po_number}
-            <span className={`inline-flex px-2.5 py-1 rounded-full text-sm font-medium ${status?.className}`}>{status?.label}</span>
-          </h1>
-          {isDraft ? (
-            <div className="mt-2 max-w-sm">
-              <label className="block text-sm text-neutral-600 dark:text-neutral-400 mb-1">
-                Supplier {needsSupplier && <span className="text-amber-600 dark:text-amber-400">— choose one to send</span>}
-              </label>
-              <SearchableSelect
-                options={creditors.map(c => ({ value: c.id, label: c.name }))}
-                value={po.creditor_id || ''}
-                onChange={changeSupplier}
-                placeholder="Choose a supplier…"
-                disabled={busy === 'supplier'}
-                searchInPanel
-              />
+    <div>
+      <ScreenHeader
+        back={back}
+        backLabel="Back to purchase orders"
+        title={po.po_number}
+        sub={
+          <>
+            {isDraft ? (po.creditor_id ? `${supplierName}, ` : '') : `${supplierName}, `}
+            <span className={STATUS_CLASS[po.status] || ''}>{STATUS_WORDS[po.status] || status?.label}</span>
+            {!isDraft && po.sent_at && `, sent ${poDate(po.sent_at)}`}
+          </>
+        }
+      />
+
+      <div className="flex flex-col gap-4 md:max-w-3xl">
+        {isOpenSent && po.creditor_id && (
+          <Link href={`/dashboard/purchases/create?po=${po.id}`} className="btn btn-primary btn-lg w-full md:w-auto md:self-start">
+            Receive goods
+          </Link>
+        )}
+
+        {isDraft && (
+          <div>
+            <label className="field-label">
+              Supplier {needsSupplier && <span className="status-warn">(choose one to send)</span>}
+            </label>
+            <SearchableSelect
+              options={creditors.map(c => ({ value: c.id, label: c.name }))}
+              value={po.creditor_id || ''}
+              onChange={changeSupplier}
+              placeholder="Choose a supplier…"
+              disabled={busy === 'supplier'}
+              searchInPanel
+            />
+            {po.auto_created && <p className="page-sub mt-1.5">Made automatically from low stock</p>}
+          </div>
+        )}
+
+        {error && <p className="status-bad" role="alert">{error}</p>}
+        {info && <p className="status-ok" role="status">{info}</p>}
+
+        {/* Lines, grouped by product type. No overflow-hidden here: it would clip
+            the "Add an item" dropdown at the card's edge. */}
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="section-title">{isDraft ? 'Items' : 'Items received'}</h2>
+            <span className="page-sub tabular-nums">
+              {isDraft
+                ? `${ticked.length} of ${items.length} ticked, ${formatQty(ticked.reduce((s, i) => s + (i.quantity || 0), 0))} qty`
+                : `${ticked.length} item${ticked.length === 1 ? '' : 's'}${isOpenSent ? `, ${formatQty(pendingTotal)} pending` : ''}`}
+            </span>
+          </div>
+          <div className="card">
+            {items.length === 0 ? (
+              <p className="muted px-4 py-5">No items yet. Add some below.</p>
+            ) : (
+              groupByType(items).map(([type, group]) => (
+                <div key={type} className="px-4 border-b border-neutral-100 dark:border-neutral-800 last:border-b-0">
+                  <p className="pt-3 text-[15px] font-medium muted">{type}</p>
+                  <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {group.map(i => (
+                      isDraft
+                        ? <DraftLine key={i.id} item={i} onPatch={(p) => patchItem(i.id, p)} onRemoved={() => setItems(prev => prev.filter(x => x.id !== i.id))} onError={setError} />
+                        : <SentLine key={i.id} item={i} />
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+            {isDraft && <AddLine poId={po.id} hasSupplier={!!po.creditor_id} onAdded={() => router.refresh()} />}
+          </div>
+        </section>
+
+        {/* Notes */}
+        {(isDraft || isOpenSent || po.notes) && (
+          <div>
+            <label htmlFor="po-notes" className="field-label">Note for the supplier (optional)</label>
+            <textarea
+              id="po-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={saveNotes}
+              disabled={!(isDraft || isOpenSent)}
+              maxLength={PO_NOTES_MAX}
+              rows={2}
+              placeholder="e.g. Deliver to the back godown"
+              className="field"
+            />
+          </div>
+        )}
+
+        {/* Goods received: purchase bills made from this PO (and older direct receipts) */}
+        {(bills.length > 0 || receipts.length > 0) && (
+          <section className="flex flex-col gap-2.5">
+            <h2 className="section-title">Goods received</h2>
+            <div className="list-card">
+              {bills.map(b => (
+                <Link key={b.id} href={`/dashboard/purchases/${b.id}`} className="row">
+                  <span className="flex-1 min-w-0 flex flex-col gap-px">
+                    <span className="row-title">Purchase bill {b.number ? `#${b.number}` : ''}</span>
+                    <span className="row-sub">
+                      {formatDate(b.date)}
+                      {b.ratesPending && <span className="status-warn">, rates pending</span>}
+                    </span>
+                  </span>
+                  <span className="row-value shrink-0">₹{b.total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  <ChevronRight size={20} className="shrink-0 muted" />
+                </Link>
+              ))}
+              {receipts.map(r => (
+                <div key={r.id} className="row">
+                  <span className="flex-1 min-w-0 flex flex-col gap-px">
+                    <span className="row-title">{items.find(i => i.id === r.itemId)?.description || 'Item'}</span>
+                    <span className="row-sub">{poDate(r.receivedAt)}</span>
+                  </span>
+                  <span className="row-value shrink-0">+{formatQty(r.quantity)}</span>
+                </div>
+              ))}
             </div>
-          ) : (
-            <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-              To <b className="text-neutral-900 dark:text-neutral-100">{supplierName}</b>
-              {po.sent_at && ` · sent ${poDate(po.sent_at)}`}
-            </p>
-          )}
-          {isDraft && po.auto_created && <p className="text-xs text-neutral-500 mt-1">Made automatically from low stock</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isDraft && (
-            <>
-              <button type="button" onClick={() => sendPdf({ markSent: true })} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnBrand}>
-                <FileDown size={18} /> {busy === 'pdf' ? 'Making PDF…' : 'Send PDF'}
-              </button>
-              <button type="button" onClick={send} disabled={!!busy || ticked.length === 0 || needsSupplier} className={btnOutline}>
-                <Send size={18} /> {busy === 'send' ? 'Sending…' : 'Send as text'}
-              </button>
+          </section>
+        )}
+
+        {/* Actions */}
+        {isDraft && (
+          <div className="flex flex-col md:flex-row md:flex-wrap gap-2.5 mt-1">
+            <button type="button" onClick={() => sendPdf({ markSent: true })} disabled={sendDisabled} className="btn btn-primary btn-lg">
+              {busy === 'pdf' ? 'Making PDF…' : 'Send PDF on WhatsApp'}
+            </button>
+            <button type="button" onClick={send} disabled={sendDisabled} className="btn btn-secondary md:h-[58px]">
+              {busy === 'send' ? 'Sending…' : 'Send as text'}
+            </button>
+            <button
+              type="button"
+              onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), 'Discard this draft? Its items won\'t be added to a PO automatically until they are restocked.')}
+              disabled={!!busy}
+              className="btn btn-danger md:h-[58px]"
+            >
+              Discard order
+            </button>
+          </div>
+        )}
+        {isOpenSent && (
+          <div className="flex flex-col md:flex-row md:flex-wrap gap-2.5 mt-1">
+            <button type="button" onClick={() => sendPdf({ markSent: false })} disabled={!!busy || ticked.length === 0} className="btn btn-secondary">
+              {busy === 'pdf' ? 'Making PDF…' : 'Send PDF again'}
+            </button>
+            <button type="button" onClick={() => openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))} className="btn btn-secondary">
+              Send text again
+            </button>
+            {anyReceived ? (
               <button
                 type="button"
-                onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), 'Discard this draft? Its items won\'t be added to a PO automatically until they are restocked.')}
+                onClick={() => run('close', () => closePurchaseOrder(po.id), `Close ${po.po_number}? The ${formatQty(pendingTotal)} still pending won't be expected any more, and those items can be ordered again.`)}
                 disabled={!!busy}
-                className={btnOutline}
+                className="btn btn-secondary"
               >
-                <Ban size={18} /> Discard
+                Close order
               </button>
-            </>
-          )}
-          {isOpenSent && (
-            <>
-              {po.creditor_id ? (
-                <Link href={`/dashboard/purchases/create?po=${po.id}`} className={btnBrand}>
-                  <PackageCheck size={18} /> Receive goods
-                </Link>
-              ) : null}
-              <button type="button" onClick={() => sendPdf({ markSent: false })} disabled={!!busy || ticked.length === 0} className={btnOutline}>
-                <FileDown size={18} /> {busy === 'pdf' ? 'Making PDF…' : 'Send PDF again'}
+            ) : (
+              <button
+                type="button"
+                onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), `Cancel ${po.po_number}? Tell the supplier too.`)}
+                disabled={!!busy}
+                className="btn btn-danger"
+              >
+                Cancel order
               </button>
-              <button type="button" onClick={() => openWhatsApp(poMessage({ businessName, po, lines: ticked, notes }))} className={btnOutline}>
-                <Send size={18} /> Send text again
-              </button>
-              {anyReceived ? (
-                <button
-                  type="button"
-                  onClick={() => run('close', () => closePurchaseOrder(po.id), `Close ${po.po_number}? The ${formatQty(pendingTotal)} still pending won't be expected any more, and those items can be ordered again.`)}
-                  disabled={!!busy}
-                  className={btnOutline}
-                >
-                  <Lock size={18} /> Close PO
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => run('cancel', () => cancelPurchaseOrder(po.id), `Cancel ${po.po_number}? Tell the supplier too.`)}
-                  disabled={!!busy}
-                  className={btnOutline}
-                >
-                  <Ban size={18} /> Cancel PO
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {info && <p className="text-sm text-green-700 dark:text-green-400">{info}</p>}
-
-      {/* Lines, grouped by product type. No overflow-hidden here: it would clip
-          the "Add an item" dropdown at the card's edge. */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
-        <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 flex justify-between gap-3">
-          <span>
-            {isDraft
-              ? `${ticked.length} of ${items.length} ticked · ${formatQty(ticked.reduce((s, i) => s + (i.quantity || 0), 0))} qty`
-              : `${ticked.length} item${ticked.length === 1 ? '' : 's'}${isOpenSent ? ` · ${formatQty(pendingTotal)} pending` : ''}`}
-          </span>
-          <span className="hidden sm:inline">{isDraft ? 'Order qty' : 'Received / ordered'}</span>
-        </div>
-        {items.length === 0 ? (
-          <p className="px-5 py-10 text-center text-neutral-500">No items yet — add some below.</p>
-        ) : (
-          groupByType(items).map(([type, group]) => (
-            <div key={type}>
-              <p className="px-4 sm:px-5 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500 bg-neutral-50/60 dark:bg-white/[0.02]">{type}</p>
-              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {group.map(i => (
-                  isDraft
-                    ? <DraftLine key={i.id} item={i} onPatch={(p) => patchItem(i.id, p)} onRemoved={() => setItems(prev => prev.filter(x => x.id !== i.id))} onError={setError} />
-                    : <SentLine key={i.id} item={i} />
-                ))}
-              </ul>
-            </div>
-          ))
+            )}
+          </div>
         )}
-        {isDraft && <AddLine poId={po.id} hasSupplier={!!po.creditor_id} onAdded={() => router.refresh()} />}
       </div>
-
-      {/* Notes */}
-      {(isDraft || isOpenSent || po.notes) && (
-        <div>
-          <label className="block text-sm font-medium mb-1">Note for the supplier</label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            onBlur={saveNotes}
-            disabled={!(isDraft || isOpenSent)}
-            maxLength={PO_NOTES_MAX}
-            rows={2}
-            placeholder="e.g. Deliver to the back godown"
-            className={inputClass}
-          />
-        </div>
-      )}
-
-      {/* Goods received: purchase bills made from this PO (and older direct receipts) */}
-      {(bills.length > 0 || receipts.length > 0) && (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-          <p className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm font-medium">Goods received</p>
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
-            {bills.map(b => (
-              <li key={b.id}>
-                <Link href={`/dashboard/purchases/${b.id}`} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50 dark:hover:bg-white/5">
-                  <span className="flex items-center gap-2 min-w-0">
-                    <FileText size={16} className="shrink-0 text-neutral-400" />
-                    <span className="truncate">Purchase bill {b.number ? `#${b.number}` : ''} · {formatDate(b.date)}</span>
-                    {b.ratesPending && (
-                      <span className="shrink-0 inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400">Rates pending</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-medium tabular-nums">₹{b.total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                </Link>
-              </li>
-            ))}
-            {receipts.map(r => (
-              <li key={r.id} className="px-4 sm:px-5 py-2.5 flex justify-between gap-3">
-                <span className="truncate">{items.find(i => i.id === r.itemId)?.description || 'Item'}</span>
-                <span className="shrink-0 text-neutral-500"><b className="text-neutral-900 dark:text-neutral-100">+{formatQty(r.quantity)}</b> · {poDate(r.receivedAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   )
 }
@@ -324,8 +342,8 @@ function StockCaption({ item }) {
   if (item.stock == null) return null
   return (
     <span>
-      Stock {formatQty(item.stock)}
-      {item.lowLevel != null && ` · level ${formatQty(item.lowLevel)}`}
+      {formatQty(item.stock)} in stock
+      {item.lowLevel != null && `, level ${formatQty(item.lowLevel)}`}
     </span>
   )
 }
@@ -360,17 +378,19 @@ function DraftLine({ item, onPatch, onRemoved, onError }) {
   }
 
   return (
-    <li className={`px-4 sm:px-5 py-3 flex items-center gap-3 ${item.selected ? '' : 'opacity-60'}`}>
-      <input
-        type="checkbox"
-        checked={item.selected}
-        onChange={toggle}
-        aria-label={`Order ${item.description}`}
-        className="w-5 h-5 shrink-0 accent-[var(--color-brand)]"
-      />
-      <div className="min-w-0 flex-1">
-        <p className={`font-medium text-neutral-900 dark:text-neutral-100 ${item.selected ? '' : 'line-through'}`}>{item.description}</p>
-        <p className="text-xs text-neutral-500 mt-0.5"><StockCaption item={item} /></p>
+    <li className={`py-2.5 flex items-center gap-3 min-h-[64px] ${item.selected ? '' : 'opacity-60'}`}>
+      <label className="grid place-items-center w-11 h-11 -ml-2.5 shrink-0 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={item.selected}
+          onChange={toggle}
+          aria-label={`Order ${item.description}`}
+          className="w-6 h-6 accent-[var(--color-brand)]"
+        />
+      </label>
+      <div className="min-w-0 flex-1 flex flex-col gap-px -ml-2">
+        <span className={`row-title ${item.selected ? '' : 'line-through'}`}>{item.description}</span>
+        <span className="row-sub tabular-nums"><StockCaption item={item} /></span>
       </div>
       <input
         inputMode="decimal"
@@ -380,7 +400,7 @@ function DraftLine({ item, onPatch, onRemoved, onError }) {
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
         disabled={!item.selected}
         aria-label={`Quantity of ${item.description}`}
-        className="w-20 sm:w-24 px-3 py-2 text-base text-right border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand disabled:opacity-50"
+        className="field field-sm !w-20 md:!w-24 shrink-0 text-right tabular-nums"
       />
       <button
         type="button"
@@ -388,9 +408,9 @@ function DraftLine({ item, onPatch, onRemoved, onError }) {
         disabled={busy}
         title="Remove from this PO"
         aria-label={`Remove ${item.description}`}
-        className="w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg text-neutral-400 hover:text-red-600 hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50"
+        className="btn-icon-plain -mr-2.5 muted"
       >
-        <X size={18} />
+        <X size={20} />
       </button>
     </li>
   )
@@ -400,17 +420,14 @@ function SentLine({ item }) {
   const pending = Math.max(0, item.quantity - item.received)
   const done = pending === 0
   return (
-    <li className="px-4 sm:px-5 py-3 flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium text-neutral-900 dark:text-neutral-100">{item.description}</p>
-        <p className="text-xs text-neutral-500 mt-0.5"><StockCaption item={item} /></p>
+    <li className="py-2.5 flex items-center gap-3 min-h-[64px]">
+      <div className="min-w-0 flex-1 flex flex-col gap-px">
+        <span className="row-title">{item.description}</span>
+        <span className="row-sub tabular-nums"><StockCaption item={item} /></span>
       </div>
-      <div className="text-right shrink-0 tabular-nums">
-        <p className="font-semibold">
-          <span className={done ? 'text-green-600 dark:text-green-400' : ''}>{formatQty(item.received)}</span>
-          <span className="text-neutral-400 font-normal"> / {formatQty(item.quantity)}</span>
-        </p>
-        {!done && <p className="text-xs text-amber-600 dark:text-amber-400">{formatQty(pending)} pending</p>}
+      <div className="shrink-0 flex flex-col items-end text-right tabular-nums">
+        <span className={`row-value ${done ? 'status-ok' : ''}`}>{formatQty(item.received)} of {formatQty(item.quantity)}</span>
+        {!done && <span className="text-[15px] status-warn">{formatQty(pending)} pending</span>}
       </div>
     </li>
   )
@@ -441,13 +458,13 @@ function AddLine({ poId, hasSupplier, onAdded }) {
   }
 
   return (
-    <div className="px-4 sm:px-5 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-white/[0.02] rounded-b-2xl">
-      <p className="text-sm font-medium">Add an item</p>
-      <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
+    <div className="px-4 py-4 border-t border-neutral-100 dark:border-neutral-800">
+      <p className="row-title">Add an item</p>
+      <p className="row-sub mb-2.5">
         {hasSupplier ? 'Only this supplier\u2019s items are listed.' : 'Choose the supplier to see only their items.'} Set who supplies what in{' '}
-        <Link href="/dashboard/purchases/orders/suppliers" className="text-brand underline">Suppliers</Link>.
+        <Link href="/dashboard/purchases/orders/suppliers" className="link">Suppliers</Link>.
       </p>
-      <div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex flex-col md:flex-row gap-2.5">
         <div className="flex-1 min-w-0">
           <SearchableSelect
             options={(options || []).map(o => ({ value: o.inventoryId, label: `${o.name}  (stock ${formatQty(o.stock)})` }))}
@@ -457,19 +474,21 @@ function AddLine({ poId, hasSupplier, onAdded }) {
             disabled={!options}
           />
         </div>
-        <input
-          inputMode="decimal"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          placeholder="Qty"
-          aria-label="Quantity"
-          className="sm:w-24 px-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand"
-        />
-        <button type="button" onClick={add} disabled={!pick || parsePOQuantity(qty) === undefined || busy} className={btnBrand}>
-          <Plus size={18} /> {busy ? 'Adding…' : 'Add'}
-        </button>
+        <div className="flex gap-2.5">
+          <input
+            inputMode="decimal"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            placeholder="Qty"
+            aria-label="Quantity"
+            className="field flex-1 md:!w-24 md:flex-none tabular-nums"
+          />
+          <button type="button" onClick={add} disabled={!pick || parsePOQuantity(qty) === undefined || busy} className="btn btn-secondary h-[54px] shrink-0">
+            <Plus size={20} /> {busy ? 'Adding…' : 'Add'}
+          </button>
+        </div>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mt-2 status-bad">{error}</p>}
     </div>
   )
 }

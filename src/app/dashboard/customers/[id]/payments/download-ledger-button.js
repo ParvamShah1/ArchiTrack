@@ -323,21 +323,23 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
   return (
     <>
       <button
+        type="button"
         onClick={() => generateLedger('download')}
         disabled={!!loading}
-        className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-brand text-brand-contrast rounded-xl hover:bg-brand-dark disabled:opacity-50 font-medium text-sm transition-colors"
+        className="btn btn-secondary"
       >
         <Download size={18} />
-        {loading === 'download' ? 'Generating...' : site ? 'Download Site Ledger PDF' : 'Download Ledger PDF'}
+        {loading === 'download' ? 'Preparing' : site ? 'Download site ledger' : 'Download ledger'}
       </button>
       {canShareFiles && (
         <button
+          type="button"
           onClick={() => generateLedger('share')}
           disabled={!!loading}
-          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl disabled:opacity-50 font-medium text-sm transition-colors"
+          className="btn btn-secondary"
         >
           <Share2 size={18} />
-          {loading === 'share' ? 'Sharing...' : 'Share'}
+          {loading === 'share' ? 'Preparing' : 'Share ledger'}
         </button>
       )}
     </>

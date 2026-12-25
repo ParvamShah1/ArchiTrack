@@ -2,11 +2,11 @@ import LoadingSpinner from '@/app/components/loading-spinner'
 
 export default function Loading() {
   return (
-    <div>
-      <div className="mb-8">
-        <div className="h-5 w-32 bg-neutral-100 dark:bg-neutral-800 rounded animate-pulse mb-4" />
-        <div className="h-9 w-64 bg-neutral-200 dark:bg-neutral-700 rounded-lg animate-pulse" />
+    <div aria-busy="true">
+      <div className="flex items-center gap-3 min-h-[48px] mb-4 md:mb-5">
+        <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
       </div>
+      <div className="h-[92px] bg-neutral-200 dark:bg-neutral-800 rounded-[22px] animate-pulse mb-4" />
       <LoadingSpinner />
     </div>
   )

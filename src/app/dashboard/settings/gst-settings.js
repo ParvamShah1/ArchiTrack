@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateIgstSetting } from '@/app/actions/tenant'
 import SettingsRow from './settings-row'
+import { Switch } from './switch'
 
 // Settings → Business → GST. "Enable IGST" adds a CGST + SGST / IGST choice
 // to challans and quotations (IGST for customers in another state).
@@ -29,28 +30,18 @@ export default function GstSettings({ tenant }) {
       title="GST"
       hint="For customers in another state, bills use IGST instead of CGST + SGST."
     >
-      <div className="flex items-center gap-4">
-        <div className="flex-1">
-          <div className="font-medium text-neutral-900 dark:text-neutral-100">Enable IGST</div>
-          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Adds a &quot;CGST + SGST / IGST&quot; choice on challans and quotations. Each bill uses one or the other; IGST prints as a single tax line.
+      <div className="list-card">
+        <div className="row">
+          <div className="flex-1 min-w-0 flex flex-col gap-px">
+            <span className="row-title">Use IGST</span>
+            <span className="row-sub">
+              Adds a &quot;CGST + SGST / IGST&quot; choice on challans and quotations. Each bill uses one or the other; IGST prints as a single tax line.
+            </span>
           </div>
+          <Switch checked={enabled} onChange={toggle} disabled={saving} label="Enable IGST" />
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-label="Enable IGST"
-          onClick={toggle}
-          disabled={saving}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 after:absolute after:-inset-3 after:content-[''] ${
-            enabled ? 'bg-brand' : 'bg-neutral-300 dark:bg-neutral-700'
-          }`}
-        >
-          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-6' : 'translate-x-1'}`} />
-        </button>
       </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{error}</p>}
+      {error && <p role="alert" className="status-bad mt-2">{error}</p>}
     </SettingsRow>
   )
 }

@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeftRight, History, Warehouse } from 'lucide-react'
 import InventoryGrid from '../inventory-grid'
 import SearchableSelect from '@/components/searchable-select'
 import ExportStockButton from './export-stock-button'
 import TransferStockModal from './transfer-stock-modal'
+
+const MAX_COMPANY_CHIPS = 12
 
 /**
  * groupedData: { [warehouseId]: { id, name, is_default, companies: { [companyId]: { id, name, items } } } }
@@ -57,43 +58,26 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
   const totalCompanies = Object.values(groupedData).reduce((m, w) => Math.max(m, Object.keys(w.companies).length), 0)
   if (totalCompanies === 0) {
     return (
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
-        <p className="text-neutral-600 dark:text-neutral-400 text-lg">
-          No {productType.toLowerCase()} inventory yet. Add companies to get started.
-        </p>
-      </div>
+      <p className="muted py-6">
+        No {productType.toLowerCase()} stock yet. Add a company to start.
+      </p>
     )
   }
 
   const warehouseOptions = warehouses.map(w => ({ value: w.id, label: w.name }))
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 lg:p-8">
+    <div className="flex flex-col gap-5">
       {multiWarehouse && (
-        <div className="mb-5 sm:mb-6">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            Warehouse
-          </label>
+        <div>
+          <p className="section-title mb-2">Warehouse</p>
           {warehouses.length <= 4 ? (
-            <div className="flex flex-wrap gap-2">
-              {warehouses.map(w => {
-                const active = w.id === selectedWarehouseId
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => changeWarehouse(w.id)}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors min-h-[44px] ${
-                      active
-                        ? 'bg-brand text-brand-contrast border-brand'
-                        : 'bg-neutral-50 dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:border-brand'
-                    }`}
-                  >
-                    <Warehouse size={16} />
-                    {w.name}
-                  </button>
-                )
-              })}
+            <div className="chips">
+              {warehouses.map(w => (
+                <button key={w.id} type="button" onClick={() => changeWarehouse(w.id)} aria-pressed={w.id === selectedWarehouseId} className="chip">
+                  {w.name}
+                </button>
+              ))}
             </div>
           ) : (
             <div className="w-full md:max-w-sm">
@@ -101,7 +85,7 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
                 value={selectedWarehouseId}
                 onChange={changeWarehouse}
                 options={warehouseOptions}
-                placeholder="Select warehouse..."
+                placeholder="Choose warehouse"
                 searchInPanel
               />
             </div>
@@ -109,78 +93,81 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
         </div>
       )}
 
-      <div className="mb-6 sm:mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div className="w-full md:w-auto">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
-            Select Company
-          </label>
-          <div className="w-full md:min-w-[300px]">
+      <div>
+        <p className="section-title mb-2">Company</p>
+        {/* A few companies: chips. Many: a list you can search. */}
+        {companies.length <= MAX_COMPANY_CHIPS ? (
+          <div className="chips">
+            {companies.map(c => (
+              <button key={c.id} type="button" onClick={() => setSelectedCompanyId(c.id)} aria-pressed={c.id === selectedCompany?.id} className="chip">
+                {c.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="w-full md:max-w-sm">
             <SearchableSelect
               value={selectedCompany?.id || ''}
               onChange={(id) => { if (id) setSelectedCompanyId(id) }}
               options={companies.map(c => ({ value: c.id, label: c.name }))}
-              placeholder="Select company..."
+              placeholder="Choose company"
               searchInPanel
             />
           </div>
-          {multiWarehouse && stockedCompanies.length > 0 && stockedCompanies.length < allCompanies.length && (
-            <button
-              type="button"
-              onClick={() => setShowAllCompanies(v => !v)}
-              className="mt-2 text-xs text-brand hover:underline min-h-[32px]"
-            >
-              {showAllCompanies
-                ? `Showing all ${allCompanies.length} companies. Show only companies with stock here`
-                : `${hiddenCount} ${hiddenCount === 1 ? 'company has' : 'companies have'} no stock in ${warehouseData?.name}. Show all`}
-            </button>
-          )}
-        </div>
+        )}
+        {multiWarehouse && stockedCompanies.length > 0 && stockedCompanies.length < allCompanies.length && (
+          <button
+            type="button"
+            onClick={() => setShowAllCompanies(v => !v)}
+            className="link text-[15px] text-left mt-2 min-h-[44px]"
+          >
+            {showAllCompanies
+              ? `Showing all ${allCompanies.length} companies. Show only companies with stock here`
+              : `${hiddenCount} ${hiddenCount === 1 ? 'company has' : 'companies have'} no stock in ${warehouseData?.name}. Show all`}
+          </button>
+        )}
+      </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-          {multiWarehouse && canTransfer && (
-            <button
-              type="button"
-              onClick={() => setTransferOpen(true)}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto"
-            >
-              <ArrowLeftRight size={20} />
-              Transfer Stock
-            </button>
-          )}
-          {multiWarehouse && (
-            <Link
-              href="/dashboard/inventory/transfers"
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors w-full md:w-auto"
-            >
-              <History size={20} />
-              Transfer History
-            </Link>
-          )}
-          <ExportStockButton
-            companies={allCompanies}
+      {selectedCompany && (
+        <div>
+          <h2 className="hidden md:block text-xl font-semibold mb-3">
+            {selectedCompany.name}{multiWarehouse && warehouseData?.name ? `, ${warehouseData.name} warehouse` : ''}
+          </h2>
+          <InventoryGrid
+            key={`${selectedWarehouseId}:${selectedCompany.id}`}
+            items={selectedCompany.items}
             measurements={measurements}
             thicknesses={thicknesses}
             grades={grades}
             productType={productType}
-            tenant={tenant}
-            warehouseName={multiWarehouse ? warehouseData?.name : null}
+            isViewer={isViewer}
+            stockLevels={stockLevels}
+            stockTotals={stockTotals}
           />
         </div>
-      </div>
+      )}
 
-      {selectedCompany && (
-        <InventoryGrid
-          key={`${selectedWarehouseId}:${selectedCompany.id}`}
-          items={selectedCompany.items}
+      <div className="flex flex-wrap gap-2">
+        {multiWarehouse && canTransfer && (
+          <button type="button" onClick={() => setTransferOpen(true)} className="btn btn-secondary">
+            Move stock
+          </button>
+        )}
+        {multiWarehouse && (
+          <Link href="/dashboard/inventory/transfers" className="btn btn-secondary">
+            Moves so far
+          </Link>
+        )}
+        <ExportStockButton
+          companies={allCompanies}
           measurements={measurements}
           thicknesses={thicknesses}
           grades={grades}
           productType={productType}
-          isViewer={isViewer}
-          stockLevels={stockLevels}
-          stockTotals={stockTotals}
+          tenant={tenant}
+          warehouseName={multiWarehouse ? warehouseData?.name : null}
         />
-      )}
+      </div>
 
       {transferOpen && (
         <TransferStockModal

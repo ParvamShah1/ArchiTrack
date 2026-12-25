@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { can } from '@/lib/permission-guard'
 import { getSupplierSetup } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
@@ -17,23 +17,16 @@ export default async function SuppliersPage() {
   const setup = await getSupplierSetup()
 
   return (
-    <div>
-      <Link
-        href="/dashboard/purchases/orders"
-        className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
-      >
-        <ArrowLeft size={20} /> Purchase orders
-      </Link>
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Suppliers</h1>
-      <p className="text-neutral-600 dark:text-neutral-400 mt-1 mb-6 max-w-2xl">
-        Pick who supplies each product type. Low-stock items go into that supplier&apos;s PO, so all their items
-        go out in one message. If one company comes from someone else, set it under the product type.
-        If a single item comes from someone else, set it on that item in{' '}
-        <Link href="/dashboard/inventory/setup" className="text-brand underline">Inventory → Set up items</Link>
-        {' '}(it wins over the company and product type). Suppliers are your <Link href="/dashboard/creditors" className="text-brand underline">Creditors</Link>.
+    <div className="md:max-w-3xl">
+      <ScreenHeader back="/dashboard/purchases/orders" backLabel="Back to purchase orders" title="Suppliers" />
+      <p className="muted mb-5">
+        Choose who supplies each product type. Low items then go into the right order. If one company comes from
+        someone else, set it under the product type. If a single item comes from someone else, set it on that item in{' '}
+        <Link href="/dashboard/inventory/setup" className="link">Set up items</Link>
+        {' '}(it wins over the company and product type). Suppliers are your <Link href="/dashboard/creditors" className="link">Creditors</Link>.
       </p>
       {setup.error ? (
-        <p className="text-red-600 dark:text-red-400">{setup.error}</p>
+        <p className="status-bad">{setup.error}</p>
       ) : (
         <SuppliersEditor productTypes={setup.productTypes} companies={setup.companies} creditors={setup.creditors} />
       )}

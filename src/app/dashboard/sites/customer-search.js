@@ -45,10 +45,10 @@ export default function CustomerSearch({ onSelectCustomer }) {
 
   return (
     <div className="relative">
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" size={20} />
+      <label className="search">
+        <Search size={20} />
         <input
-          type="text"
+          type="search"
           value={query}
           onChange={handleInputChange}
           onFocus={() => {
@@ -56,37 +56,34 @@ export default function CustomerSearch({ onSelectCustomer }) {
               setShowResults(true)
             }
           }}
-          placeholder="Search customer by name, phone, or email..."
-          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+          placeholder="Customer name, phone or email"
+          aria-label="Search customer"
         />
-      </div>
+      </label>
 
-      {/* Search Results Dropdown */}
+      {/* Search results */}
       {showResults && results.length > 0 && !isCustomerSelected && (
-        <div className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg max-h-80 overflow-y-auto">
+        <div className="absolute z-10 w-full mt-2 card px-4 shadow-lg max-h-80 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
           {results.map((customer) => (
             <button
               key={customer.id}
+              type="button"
               onClick={() => handleSelect(customer)}
-              className="w-full px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors border-b border-neutral-100 dark:border-neutral-800 last:border-b-0"
+              className="w-full min-h-[56px] py-2.5 -mx-1 px-1 rounded-lg text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
             >
-              <p className="font-medium text-neutral-900 dark:text-neutral-100">{customer.name}</p>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">{customer.phone}</p>
-              {customer.email && (
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">{customer.email}</p>
-              )}
+              <p className="row-title">{customer.name}</p>
+              <p className="row-sub break-words">{[customer.phone, customer.email].filter(Boolean).join(', ')}</p>
             </button>
           ))}
         </div>
       )}
 
-      {/* No Results */}
+      {/* No results */}
       {showResults && query.length >= 2 && results.length === 0 && !isSearching && !isCustomerSelected && (
-        <div className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg p-4">
-          <p className="text-neutral-600 dark:text-neutral-400 text-center">No customers found</p>
+        <div className="absolute z-10 w-full mt-2 card shadow-lg p-4">
+          <p className="muted">No customers found</p>
         </div>
       )}
     </div>
   )
 }
-

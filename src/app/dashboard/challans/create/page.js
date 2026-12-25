@@ -7,8 +7,7 @@ import { getTenant, getTenantId } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getPermissions } from '@/lib/permission-guard'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import CreateChallanForm from './create-challan-form'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
@@ -71,28 +70,10 @@ export default async function CreateChallanPage({ searchParams }) {
 
   return (
     <div>
-      <div className="mb-8">
-        <Link
-          href="/dashboard/challans"
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Challans
-        </Link>
-
-        <h1 className="text-3xl font-bold tracking-tight text-brand">Create Challan / Receipt</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          {prefill
-            ? `Delivering pending items for ${prefill.customerName}. Change the quantities to what is going out now — the rest stays pending.`
-            : 'Add items from inventory or custom entries'}
-        </p>
-        {prefill && notInStock > 0 && (
-          <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">
-            {notInStock} pending {notInStock === 1 ? 'item is' : 'items are'} still out of stock and not on this challan.
-          </p>
-        )}
+      {/* Computer: page heading. On a phone the form shows its own, one per step. */}
+      <div className="hidden md:block">
+        <ScreenHeader back="/dashboard/challans" title="New challan" />
       </div>
-
       <Suspense>
         <CreateChallanForm
           nextChallanNumber={nextChallanNumber}
@@ -110,6 +91,18 @@ export default async function CreateChallanPage({ searchParams }) {
           canAddSalesperson={perms['salespersons.manage']}
           pendingEnabled={pendingOn}
           prefill={prefill}
+          notice={prefill && (
+            <>
+              <p className="page-sub mb-4">
+                Delivering pending items for {prefill.customerName}. Change the quantities to what is going out now. The rest stays pending.
+              </p>
+              {notInStock > 0 && (
+                <p className="mb-4 text-[15px] status-warn">
+                  {notInStock} pending {notInStock === 1 ? 'item is' : 'items are'} still out of stock and not on this challan.
+                </p>
+              )}
+            </>
+          )}
         />
       </Suspense>
     </div>

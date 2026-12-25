@@ -4,8 +4,18 @@ import { useCan } from '@/components/permissions-context'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
-import { MapPin, Calendar, ArrowUpDown, X, User } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState, useEffect } from 'react'
+
+const DATE_FILTERS = [
+  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'Last 7 days' },
+  { value: 'month', label: 'Last 30 days' },
+  { value: 'year', label: 'By year' },
+  { value: 'monthYear', label: 'By month' },
+  { value: 'custom', label: 'Custom' },
+]
 
 export default function SitesList({ customerId }) {
   const can = useCan()
@@ -95,81 +105,62 @@ export default function SitesList({ customerId }) {
   })
 
   if (loading) {
-    return (
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
-        <p className="text-neutral-600 dark:text-neutral-400">Loading sites...</p>
-      </div>
-    )
+    return <p className="muted py-6">Loading sites...</p>
   }
 
   if (sites.length === 0) {
     return (
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
-        <p className="text-neutral-600 dark:text-neutral-400 mb-4">No sites found for this customer</p>
+      <div className="py-6">
+        <p className="muted mb-4">No sites for this customer yet.</p>
         {can('sites.create') && (
-        <Link
-          href={`/dashboard/sites/new?customer=${customerId}`}
-          className="inline-flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-        >
-          Add First Site
-        </Link>
+          <Link href={`/dashboard/sites/new?customer=${customerId}`} className="btn btn-primary">
+            <Plus size={20} />
+            Site
+          </Link>
         )}
       </div>
     )
   }
 
+  const laminateCount = (site) => site.laminate_entries?.[0]?.count || 0
+  const laminateLabel = (site) => `${laminateCount(site)} ${laminateCount(site) === 1 ? 'laminate' : 'laminates'}`
+
   return (
     <div>
-      {/* Controls */}
-      <div className="mb-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-          <div className="flex items-center gap-3 flex-wrap">
+      {/* Filters */}
+      <div className="flex flex-col gap-2.5 mb-4">
+        <div className="chips" role="group" aria-label="Date added">
+          {DATE_FILTERS.map(f => (
             <button
-              onClick={toggleSort}
-              className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+              key={f.value}
+              type="button"
+              className="chip"
+              aria-pressed={dateFilter === f.value}
+              onClick={() => (f.value === 'all' ? clearFilters() : handleFilterChange(f.value))}
             >
-              <ArrowUpDown size={16} />
-              {sortOrder === 'desc' ? 'Newest First' : 'Oldest First'}
+              {f.label}
             </button>
-
-            <select
-              value={dateFilter}
-              onChange={(e) => handleFilterChange(e.target.value)}
-              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              <option value="all">All Time</option>
-              <option value="today">Today</option>
-              <option value="week">Last 7 Days</option>
-              <option value="month">Last 30 Days</option>
-              <option value="year">By Year</option>
-              <option value="monthYear">By Month</option>
-              <option value="custom">Custom Range</option>
-            </select>
-
-            {dateFilter !== 'all' && (
-              <button
-                onClick={clearFilters}
-                className="flex items-center gap-1 px-3 py-2 text-sm bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <X size={14} />
-                Clear
-              </button>
-            )}
-          </div>
-
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {filteredSites.length} {filteredSites.length === 1 ? 'site' : 'sites'}
-          </p>
+          ))}
         </div>
 
-        {/* Year Filter */}
+        <div className="chips" role="group" aria-label="Sort">
+          <button type="button" className="chip" aria-pressed={sortOrder === 'desc'} onClick={() => sortOrder !== 'desc' && toggleSort()}>
+            Newest first
+          </button>
+          <button type="button" className="chip" aria-pressed={sortOrder === 'asc'} onClick={() => sortOrder !== 'asc' && toggleSort()}>
+            Oldest first
+          </button>
+        </div>
+
+        {/* Year */}
         {dateFilter === 'year' && (
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium">Select Year:</label>
+          <div className="max-w-xs">
+            <label htmlFor="site-year" className="field-label">Year</label>
             <select
+              id="site-year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+              className="field"
             >
               <option value="">Choose year</option>
               {availableYears.map(year => (
@@ -179,83 +170,108 @@ export default function SitesList({ customerId }) {
           </div>
         )}
 
-        {/* Month Filter */}
+        {/* Month */}
         {dateFilter === 'monthYear' && (
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium">Select Month:</label>
+          <div className="max-w-xs">
+            <label htmlFor="site-month" className="field-label">Month</label>
             <input
+              id="site-month"
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+              className="field"
             />
           </div>
         )}
 
-        {/* Custom Date Range */}
+        {/* Custom range */}
         {dateFilter === 'custom' && (
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium">From:</label>
+          <div className="grid grid-cols-2 gap-3 max-w-md">
+            <div>
+              <label htmlFor="site-from" className="field-label">From</label>
               <input
+                id="site-from"
                 type="date"
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
-                className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                className="field"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium">To:</label>
+            <div>
+              <label htmlFor="site-to" className="field-label">To</label>
               <input
+                id="site-to"
                 type="date"
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
-                className="px-4 py-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+                className="field"
               />
             </div>
           </div>
         )}
       </div>
 
-      {/* Sites Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredSites.map((site) => (
-          <Link
-            key={site.id}
-            href={`/dashboard/sites/${site.id}`}
-            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 hover:shadow-lg hover:border-neutral-300 dark:hover:border-neutral-600 transition-all"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <MapPin size={20} className="text-neutral-600 dark:text-neutral-400" />
-                <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">
-                  {site.flat_number}
-                </h3>
-              </div>
-              <span className="px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-medium rounded-lg">
-                {site.laminate_entries?.[0]?.count || 0} rooms
-              </span>
+      <p className="section-title mb-2.5 tabular-nums">
+        {filteredSites.length} {filteredSites.length === 1 ? 'site' : 'sites'}
+      </p>
+
+      {filteredSites.length === 0 ? (
+        <p className="muted py-6">No sites in these dates.</p>
+      ) : (
+        <>
+          {/* Phone: rows */}
+          <div className="list-card md:hidden">
+            {filteredSites.map((site) => (
+              <Link
+                key={site.id}
+                href={`/dashboard/sites/${site.id}`}
+                className="row -mx-1 px-1 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+              >
+                <span className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{site.flat_number}</span>
+                  <span className="row-sub break-words">
+                    {[site.address, formatDate(site.created_at)].filter(Boolean).join(', ')}
+                  </span>
+                  {site.salesperson && <span className="row-sub break-words">{site.salesperson}</span>}
+                </span>
+                <span className="row-sub shrink-0 font-semibold tabular-nums">{laminateLabel(site)}</span>
+              </Link>
+            ))}
+          </div>
+
+          {/* Computer: table */}
+          <div className="hidden md:block card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Site</th>
+                    <th>Address</th>
+                    <th>Salesperson</th>
+                    <th>Added</th>
+                    <th className="num">Laminates</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSites.map((site) => (
+                    <tr key={site.id}>
+                      <td>
+                        <Link href={`/dashboard/sites/${site.id}`} className="font-semibold hover:underline underline-offset-[3px]">
+                          {site.flat_number}
+                        </Link>
+                      </td>
+                      <td className="muted max-w-md">{site.address}</td>
+                      <td className="muted">{site.salesperson || ''}</td>
+                      <td className="muted whitespace-nowrap">{formatDate(site.created_at)}</td>
+                      <td className="num font-semibold">{laminateCount(site)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4 line-clamp-2">
-              {site.address}
-            </p>
-
-            {site.salesperson && (
-              <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 mb-2">
-                <User size={14} />
-                <span className="truncate">{site.salesperson}</span>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-              <Calendar size={14} />
-              {formatDate(site.created_at)}
-            </div>
-          </Link>
-        ))}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
-

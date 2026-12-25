@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { searchPanels, createCodeOrder } from '@/app/actions/code-to-code'
 import { useDebounce } from '@/lib/hooks/use-debounce'
-import { Search, Plus, Minus, Trash2, Send, ShoppingCart } from 'lucide-react'
+import { Search, Plus, Minus, Trash2 } from 'lucide-react'
 
 export default function OrderSection({ showroomName }) {
   const [search, setSearch] = useState('')
@@ -130,163 +130,147 @@ export default function OrderSection({ showroomName }) {
   const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
-    <div className="space-y-6">
-      {/* Search */}
-      <div ref={searchRef} className="relative">
-        <div className="relative">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
-          <input
-            type="text"
-            placeholder="Search by panel no or design code..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            onFocus={() => searchResults.length > 0 && setShowResults(true)}
-            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand text-lg"
-          />
+    <div className="flex flex-col gap-5 md:max-w-3xl">
+      <div className="flex flex-col gap-2">
+        <div ref={searchRef} className="relative">
+          <label className="search">
+            <Search size={20} />
+            <input
+              type="search"
+              placeholder="Search panel number or design code"
+              aria-label="Search panels to add"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              onFocus={() => searchResults.length > 0 && setShowResults(true)}
+            />
+          </label>
+
+          {showResults && searchResults.length > 0 && (
+            <div className="absolute z-20 w-full mt-2 card px-4 shadow-lg max-h-80 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
+              {searchResults.map(panel => {
+                const isInCart = cart.find(item => item.panel.id === panel.id)
+                const isDifferentCreditor = lockedCreditorId && panel.creditor.id !== lockedCreditorId
+                return (
+                  <button
+                    key={panel.id}
+                    type="button"
+                    onClick={() => addToCart(panel)}
+                    disabled={isInCart}
+                    className="row w-full text-left disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{panel.panel_no}</span>
+                      <span className="row-sub">
+                        {panel.design_code}{panel.creditor?.name ? `, ${panel.creditor.name}` : ''}
+                      </span>
+                    </span>
+                    {isInCart ? (
+                      <span className="row-sub shrink-0">In order</span>
+                    ) : isDifferentCreditor ? (
+                      <span className="status-warn text-[15px] shrink-0">Different creditor</span>
+                    ) : (
+                      <span className="btn btn-primary btn-sm shrink-0">
+                        <Plus size={18} />
+                        Add
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {showResults && search.length >= 1 && searchResults.length === 0 && (
+            <div className="absolute z-20 w-full mt-2 card shadow-lg px-4 py-6 text-center muted">
+              No panels found
+            </div>
+          )}
         </div>
-
-        {showResults && searchResults.length > 0 && (
-          <div className="absolute z-20 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg max-h-72 overflow-y-auto">
-            {searchResults.map(panel => {
-              const isInCart = cart.find(item => item.panel.id === panel.id)
-              const isDifferentCreditor = lockedCreditorId && panel.creditor.id !== lockedCreditorId
-              return (
-                <button
-                  key={panel.id}
-                  onClick={() => addToCart(panel)}
-                  disabled={isInCart}
-                  className={`w-full px-4 py-3 text-left flex items-center justify-between gap-4 transition-colors ${
-                    isInCart
-                      ? 'bg-neutral-50 dark:bg-neutral-900 text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
-                      : isDifferentCreditor
-                        ? 'hover:bg-amber-50'
-                        : 'hover:bg-neutral-50 dark:hover:bg-white/5'
-                  }`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3">
-                      <span className="font-semibold text-neutral-900 dark:text-neutral-100">{panel.panel_no}</span>
-                      <span className="text-neutral-400 dark:text-neutral-500">|</span>
-                      <span className="text-neutral-700 dark:text-neutral-300">{panel.design_code}</span>
-                    </div>
-                    <div className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{panel.creditor?.name}</div>
-                  </div>
-                  {isInCart ? (
-                    <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">In cart</span>
-                  ) : isDifferentCreditor ? (
-                    <span className="text-xs text-amber-500 shrink-0">Different creditor</span>
-                  ) : (
-                    <Plus size={18} className="text-brand shrink-0" />
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {showResults && search.length >= 1 && searchResults.length === 0 && (
-          <div className="absolute z-20 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg px-4 py-6 text-center text-neutral-500 dark:text-neutral-400">
-            No panels found
-          </div>
-        )}
+        <p className="page-sub">One creditor for each order</p>
       </div>
 
-      {/* Cart */}
       {cart.length > 0 && (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-          {/* Cart header */}
-          <div className="px-6 py-4 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <ShoppingCart size={20} className="text-brand" />
-              <span className="font-semibold text-neutral-900 dark:text-neutral-100">Order Items</span>
-              <span className="bg-brand text-brand-contrast text-xs px-2.5 py-1 rounded-full font-medium">
-                {lockedCreditorName}
-              </span>
+        <>
+          <section className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="section-title">Order to {lockedCreditorName}</h2>
+              <button type="button" onClick={clearCart} className="link text-[15px] text-red-700 dark:text-red-400 min-h-[44px]">
+                Clear all
+              </button>
             </div>
-            <button
-              onClick={clearCart}
-              className="text-sm text-red-500 hover:text-red-700 transition-colors"
-            >
-              Clear All
-            </button>
+            <div className="list-card">
+              {cart.map(item => (
+                <div key={item.panel.id} className="row flex-wrap">
+                  <span className="flex-1 min-w-[8rem] flex flex-col gap-px">
+                    <span className="row-title">{item.panel.panel_no}</span>
+                    <span className="row-sub">{item.panel.design_code}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
+                      disabled={item.quantity <= 1}
+                      aria-label={`One less of ${item.panel.panel_no}`}
+                      className="btn-icon"
+                    >
+                      <Minus size={18} />
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      inputMode="numeric"
+                      aria-label={`Quantity of ${item.panel.panel_no}`}
+                      value={item.quantity}
+                      onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
+                      className="field field-sm w-16 text-center tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
+                      aria-label={`One more of ${item.panel.panel_no}`}
+                      className="btn-icon"
+                    >
+                      <Plus size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.panel.id)}
+                      aria-label={`Remove ${item.panel.panel_no} from the order`}
+                      className="btn-icon-plain text-red-700 dark:text-red-400"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div>
+            <label htmlFor="order-notes" className="field-label">Notes (optional, goes in the WhatsApp message)</label>
+            <textarea
+              id="order-notes"
+              value={orderNotes}
+              onChange={e => setOrderNotes(e.target.value)}
+              rows={2}
+              placeholder="e.g. Needed by Friday, deliver to godown"
+              className="field resize-none"
+            />
           </div>
 
-          {/* Cart items */}
-          <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {cart.map(item => (
-              <div key={item.panel.id} className="px-4 sm:px-6 py-4 flex items-center gap-2 sm:gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{item.panel.design_code}</div>
-                  <div className="text-sm text-neutral-500 dark:text-neutral-400">Panel: {item.panel.panel_no}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
-                    disabled={item.quantity <= 1}
-                    className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  >
-                    <Minus size={16} />
-                  </button>
-                  <input
-                    type="number"
-                    min="1"
-                    value={item.quantity}
-                    onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
-                    className="w-12 sm:w-14 text-center py-2 border border-neutral-200 dark:border-neutral-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                  <button
-                    onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
-                    className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-                  >
-                    <Plus size={16} />
-                  </button>
-                </div>
-                <button
-                  onClick={() => removeFromCart(item.panel.id)}
-                  className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {/* Cart footer */}
-          <div className="px-6 py-4 bg-neutral-50 dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-sm text-neutral-600 dark:text-neutral-400">
-                <span className="font-medium">{cart.length}</span> items, <span className="font-medium">{totalQuantity}</span> total qty
-              </div>
-            </div>
-            <div className="mb-4">
-              <label htmlFor="order-notes" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional — included in the WhatsApp message)</span>
-              </label>
-              <textarea
-                id="order-notes"
-                value={orderNotes}
-                onChange={e => setOrderNotes(e.target.value)}
-                rows={2}
-                placeholder="e.g., Urgent — needed by Friday, deliver to godown"
-                className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-              />
-            </div>
-            <button
-              onClick={handleSendOrder}
-              className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 transition-colors"
-            >
-              <Send size={18} />
-              Send Order via WhatsApp
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <p className="text-[17px] font-semibold tabular-nums">
+              {cart.length} {cart.length === 1 ? 'design' : 'designs'}, {totalQuantity} {totalQuantity === 1 ? 'panel' : 'panels'}
+            </p>
+            <button type="button" onClick={handleSendOrder} className="btn btn-primary btn-lg w-full md:w-auto">
+              Send order on WhatsApp
             </button>
           </div>
-        </div>
+        </>
       )}
 
       {cart.length === 0 && (
-        <div className="text-center py-12 text-neutral-400 dark:text-neutral-500">
-          <ShoppingCart size={48} className="mx-auto mb-3 opacity-30" />
-          <p>Search and add panels to start an order</p>
-        </div>
+        <p className="muted py-8 text-center">Search and add panels to start an order.</p>
       )}
     </div>
   )

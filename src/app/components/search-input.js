@@ -49,15 +49,15 @@ export default function SearchInput({
   }, [value])
 
   return (
-    <div className={`relative ${className}`}>
-      <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
+    <label className={`search ${className}`}>
+      <Search size={20} className="shrink-0" />
       <input
-        type="text"
+        type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+        aria-label={placeholder}
       />
-    </div>
+    </label>
   )
 }

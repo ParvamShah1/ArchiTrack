@@ -1,7 +1,7 @@
 'use client'
 
 import { deleteInventoryItem, updateStock } from '@/app/actions/inventory'
-import { Trash2, Edit, Plus, Minus } from 'lucide-react'
+import { Trash2, Pencil, Plus, Minus } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import EditInventoryModal from './edit-inventory-modal'
@@ -13,14 +13,14 @@ export default function InventoryTable({ items }) {
   const [updatingStock, setUpdatingStock] = useState(null)
 
   async function handleDelete(id) {
-    if (!confirm('Are you sure you want to delete this inventory item?')) {
+    if (!confirm('Delete this stock item?')) {
       return
     }
 
     const result = await deleteInventoryItem(id)
     
     if (result.error) {
-      alert('Error deleting item: ' + result.error)
+      alert('Could not delete the item: ' + result.error)
     } else {
       router.refresh()
     }
@@ -31,172 +31,97 @@ export default function InventoryTable({ items }) {
     const result = await updateStock(id, change, type, 'Quick update')
     
     if (result.error) {
-      alert('Error updating stock: ' + result.error)
+      alert('Could not update the stock: ' + result.error)
     } else {
       router.refresh()
     }
   }
 
   if (items.length === 0) {
-    return (
-      <div className="text-center py-8 text-neutral-600 dark:text-neutral-400">
-        No inventory items for this company yet.
-      </div>
-    )
+    return <p className="muted py-6">No stock items for this company yet.</p>
   }
+
+  // +1 / -1, Update stock, edit and delete for one item
+  const rowActions = (item, label) => (
+    <div className="flex items-center gap-1 flex-wrap">
+      <button type="button" onClick={() => quickUpdate(item.id, -1)} className="btn-icon-plain" aria-label={`Remove 1 from ${label}`} title="Remove 1">
+        <Minus size={20} />
+      </button>
+      <button type="button" onClick={() => quickUpdate(item.id, 1)} className="btn-icon-plain" aria-label={`Add 1 to ${label}`} title="Add 1">
+        <Plus size={20} />
+      </button>
+      <button type="button" onClick={() => setUpdatingStock(item)} className="btn btn-secondary btn-sm h-11 md:h-10">
+        Update stock
+      </button>
+      <button type="button" onClick={() => setEditingItem(item)} className="btn-icon-plain" aria-label={`Edit ${label}`}>
+        <Pencil size={20} />
+      </button>
+      <button type="button" onClick={() => handleDelete(item.id)} className="btn-icon-plain text-red-700 dark:text-red-400" aria-label={`Delete ${label}`}>
+        <Trash2 size={20} />
+      </button>
+    </div>
+  )
 
   return (
     <>
-      {/* Mobile: stacked cards */}
-      <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
+      {/* Phone: rows */}
+      <div className="list-card md:hidden">
         {items.map((item) => {
           const isLowStock = item.quantity <= item.minimum_stock
+          const label = [item.measurement, item.thickness].filter(Boolean).join(' ')
           return (
-            <div key={item.id} className={`p-4 space-y-3 ${isLowStock ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{item.measurement}</p>
-                  <span className="inline-flex mt-1 px-2 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-medium rounded-lg">
-                    {item.thickness}
-                  </span>
+            <div key={item.id} className="py-3 flex flex-col gap-2">
+              <div className="flex items-start gap-3">
+                <div className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{label}</span>
+                  <span className="row-sub tabular-nums">Keep at least {item.minimum_stock}</span>
+                  {item.notes && <span className="row-sub break-words">{item.notes}</span>}
                 </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  <button
-                    onClick={() => quickUpdate(item.id, -1)}
-                    className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                    title="Remove 1"
-                  >
-                    <Minus size={18} />
-                  </button>
-                  <span className={`min-w-[2.5rem] text-center text-lg font-bold ${isLowStock ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-900 dark:text-neutral-100'}`}>
-                    {item.quantity}
-                  </span>
-                  <button
-                    onClick={() => quickUpdate(item.id, 1)}
-                    className="inline-flex items-center justify-center w-11 h-11 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 rounded-lg transition-colors"
-                    title="Add 1"
-                  >
-                    <Plus size={18} />
-                  </button>
-                </div>
+                <span className="shrink-0 text-right">
+                  <span className={`row-value ${isLowStock ? 'status-warn' : ''}`}>{item.quantity}</span>
+                  <span className="row-sub"> {isLowStock ? 'running low' : 'in stock'}</span>
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-3 text-sm text-neutral-600 dark:text-neutral-400">
-                <span>Min stock: {item.minimum_stock}</span>
-                {item.notes && <span className="truncate">{item.notes}</span>}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setUpdatingStock(item)}
-                  className="flex-1 px-3 py-2.5 text-sm font-medium bg-blue-50 dark:bg-blue-500/10 text-brand hover:bg-blue-100 rounded-lg transition-colors"
-                >
-                  Update Stock
-                </button>
-                <button
-                  onClick={() => setEditingItem(item)}
-                  className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                  aria-label="Edit item"
-                >
-                  <Edit size={18} />
-                </button>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                  aria-label="Delete item"
-                >
-                  <Trash2 size={18} />
-                </button>
-              </div>
+              {rowActions(item, label)}
             </div>
           )
         })}
       </div>
 
-      {/* Desktop: table */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
-            <tr>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Measurement</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Thickness</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Stock</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Min Stock</th>
-              <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Notes</th>
-              <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {items.map((item) => {
-              const isLowStock = item.quantity <= item.minimum_stock
-              
-              return (
-                <tr key={item.id} className={`hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors ${isLowStock ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}>
-                  <td className="px-4 py-3">
-                    <span className="font-medium text-neutral-900 dark:text-neutral-100">{item.measurement}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex px-2 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm font-medium rounded-lg">
-                      {item.thickness}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-lg font-bold ${isLowStock ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-900 dark:text-neutral-100'}`}>
-                        {item.quantity}
-                      </span>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => quickUpdate(item.id, -1)}
-                          className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Remove 1"
-                        >
-                          <Minus size={16} />
-                        </button>
-                        <button
-                          onClick={() => quickUpdate(item.id, 1)}
-                          className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 rounded-lg transition-colors"
-                          title="Add 1"
-                        >
-                          <Plus size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{item.minimum_stock}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="text-sm text-neutral-500 dark:text-neutral-400">{item.notes || '—'}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => setUpdatingStock(item)}
-                        className="px-3 py-1.5 text-sm font-medium bg-blue-50 dark:bg-blue-500/10 text-brand hover:bg-blue-100 rounded-lg transition-colors"
-                      >
-                        Update Stock
-                      </button>
-                      <button
-                        onClick={() => setEditingItem(item)}
-                        className="p-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        <Edit size={16} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(item.id)}
-                        className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+      {/* Computer: table */}
+      <div className="hidden md:block card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Size</th>
+                <th>Thickness</th>
+                <th className="num">In stock</th>
+                <th className="num">Keep at least</th>
+                <th>Notes</th>
+                <th><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const isLowStock = item.quantity <= item.minimum_stock
+                const label = [item.measurement, item.thickness].filter(Boolean).join(' ')
+                return (
+                  <tr key={item.id}>
+                    <td className="font-semibold">{item.measurement}</td>
+                    <td>{item.thickness}</td>
+                    <td className={`num font-semibold ${isLowStock ? 'status-warn' : ''}`}>{item.quantity}</td>
+                    <td className="num muted">{item.minimum_stock}</td>
+                    <td className="muted">{item.notes || '—'}</td>
+                    <td><div className="flex justify-end">{rowActions(item, label)}</div></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Edit Modal */}
       {editingItem && (
         <EditInventoryModal
           item={editingItem}
@@ -204,7 +129,6 @@ export default function InventoryTable({ items }) {
         />
       )}
 
-      {/* Stock Update Modal */}
       {updatingStock && (
         <StockUpdateModal
           item={updatingStock}

@@ -19,16 +19,7 @@ export default async function PurchaseOrdersPage({ searchParams }) {
 
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Purchases</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1 max-w-2xl">
-          One PO per supplier. Tick the items, set the quantities and send it on WhatsApp. When goods arrive,
-          tap <b>Receive goods</b> — it records the purchase bill and adds the stock.
-        </p>
-      </div>
-      <PurchasesTabs active="orders" />
-
-      {error && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mb-4 status-bad">{error}</p>}
       <POList
         tab={tab}
         orders={orders}
@@ -37,6 +28,7 @@ export default async function PurchaseOrdersPage({ searchParams }) {
         isOwner={role === 'owner'}
         autoCreate={tenant?.po_auto_create === true}
         stockAlertsOn={isFeatureEnabled(tenant, 'stock_alerts')}
+        tabs={<PurchasesTabs active="orders" />}
       />
     </div>
   )

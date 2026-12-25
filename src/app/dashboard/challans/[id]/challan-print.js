@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Printer, Share2 } from 'lucide-react'
+import { Printer, Share2, Download } from 'lucide-react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
 
@@ -80,7 +80,9 @@ function buildSharePDF(jsPDF, canvas) {
   return pdf
 }
 
-export default function ChallanPrint({ challan, tenant }) {
+// `actions` = more buttons for the row (Edit, Return goods); `children` sit
+// between the buttons and the printed copy. Both are screen-only.
+export default function ChallanPrint({ challan, tenant, actions = null, children = null }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
   // Blank out every rate/amount on the printed copy (for handwritten pricing).
@@ -289,49 +291,46 @@ export default function ChallanPrint({ challan, tenant }) {
   return (
     <div>
       {/* Action Buttons */}
-      <div className="mb-6 print-hidden">
-        <div className="flex gap-3 mb-3 flex-wrap">
-          <button
-            onClick={generatePDF}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Download PDF
-          </button>
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Print
-          </button>
+      <div className="mb-6 print-hidden flex flex-col gap-3">
+        <div className="flex gap-2.5 flex-wrap">
           {isMobile && (
             <button
               onClick={handleShareWhatsApp}
               disabled={isSharing}
-              className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-primary"
             >
               <Share2 size={20} />
-              {isSharing ? 'Sharing...' : 'Share'}
+              {isSharing ? 'Sharing…' : 'Share'}
             </button>
           )}
+          <button
+            onClick={generatePDF}
+            className={`btn ${isMobile ? 'btn-secondary' : 'btn-primary'}`}
+          >
+            <Download size={20} />
+            Download PDF
+          </button>
+          <button
+            onClick={handlePrint}
+            className="btn btn-secondary"
+          >
+            <Printer size={20} />
+            Print
+          </button>
+          {actions}
         </div>
-        <label
-          className={`inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 font-medium cursor-pointer select-none transition-colors ${
-            hideRates
-              ? 'border-brand bg-brand/10 text-neutral-900 dark:text-white'
-              : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:border-brand/60'
-          }`}
-        >
+        <label className="self-start inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none font-semibold">
           <input
             type="checkbox"
             checked={hideRates}
             onChange={(e) => setHideRates(e.target.checked)}
-            className="w-5 h-5 accent-brand"
+            className="w-6 h-6 accent-brand"
           />
-          Blank Rates &amp; Amounts
+          Blank rates and amounts
         </label>
       </div>
+
+      {children}
 
       {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
       <div className="overflow-x-auto print:overflow-visible">

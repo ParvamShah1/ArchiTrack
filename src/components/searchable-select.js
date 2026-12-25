@@ -138,9 +138,9 @@ export default function SearchableSelect({
           disabled={disabled}
           onClick={() => { if (!disabled) (open ? setOpen(false) : openDropdown()) }}
           onKeyDown={handleKeyDown}
-          className={`w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 text-left border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          className={`w-full min-h-[54px] px-4 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] text-[18px] font-semibold text-left focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <span className={`flex-1 min-w-0 truncate ${selected ? 'text-neutral-900 dark:text-neutral-100' : 'text-neutral-400 dark:text-neutral-500'}`}>
+          <span className={`flex-1 min-w-0 truncate ${selected ? 'text-neutral-950 dark:text-neutral-50' : 'font-normal text-neutral-400 dark:text-neutral-500'}`}>
             {triggerLabel}
           </span>
           {clearable && selected && !disabled && (
@@ -149,16 +149,16 @@ export default function SearchableSelect({
               tabIndex={-1}
               aria-label="Clear"
               onClick={(e) => { e.stopPropagation(); pick(null) }}
-              className="p-2 -m-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+              className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
             >
-              <X size={16} />
+              <X size={18} />
             </span>
           )}
-          <ChevronDown size={18} className={`flex-shrink-0 text-neutral-400 dark:text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown size={20} className={`shrink-0 text-neutral-600 dark:text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       ) : (
       <div
-        className={`w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-brand flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
+        className={`w-full min-h-[54px] px-4 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] text-[18px] font-semibold text-neutral-950 dark:text-neutral-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-brand focus-within:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
         onClick={() => {
           if (disabled) return
           openDropdown()
@@ -178,19 +178,19 @@ export default function SearchableSelect({
           onKeyDown={handleKeyDown}
           placeholder={selected ? selected.label : placeholder}
           disabled={disabled}
-          className="flex-1 min-w-0 bg-transparent text-neutral-900 dark:text-neutral-100 outline-none placeholder-neutral-400 dark:placeholder-neutral-500"
+          className="flex-1 min-w-0 h-11 bg-transparent font-semibold text-neutral-950 dark:text-neutral-50 outline-none placeholder:font-normal placeholder:text-neutral-400 dark:placeholder:text-neutral-500"
         />
         {clearable && selected && !disabled && (
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); pick(null) }}
-            className="p-2 -m-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+            className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
             tabIndex={-1}
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         )}
-        <ChevronDown size={18} className={`text-neutral-400 dark:text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={20} className={`shrink-0 text-neutral-600 dark:text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </div>
       )}
 
@@ -207,11 +207,11 @@ export default function SearchableSelect({
       )}
 
       {open && !disabled && (
-        <div className="absolute z-20 mt-1 w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-20 mt-1.5 w-full bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg overflow-hidden">
         {searchInPanel && (
-          <div className="p-2 border-b border-neutral-200 dark:border-neutral-700">
+          <div className="p-2.5 border-b border-neutral-100 dark:border-neutral-800">
             <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 pointer-events-none" />
+              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-600 dark:text-neutral-400 pointer-events-none" />
               <input
                 ref={panelSearchRef}
                 type="text"
@@ -220,21 +220,21 @@ export default function SearchableSelect({
                 onKeyDown={handleKeyDown}
                 placeholder="Type to search..."
                 aria-label="Search options"
-                className="w-full pl-9 pr-8 py-2.5 text-base bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full h-11 pl-11 pr-11 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-full text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-600 dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => { setQuery(''); panelSearchRef.current?.focus() }}
                   aria-label="Clear search"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 p-2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
                 >
-                  <X size={14} />
+                  <X size={16} />
                 </button>
               )}
             </div>
             {query.trim() && (
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 px-1">
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1.5 px-1 tabular-nums">
                 {filtered.length} of {options.length} match
               </p>
             )}
@@ -242,10 +242,10 @@ export default function SearchableSelect({
         )}
         <ul
           ref={listRef}
-          className="relative max-h-60 overflow-auto py-1"
+          className="relative max-h-64 overflow-auto px-1.5 py-1.5"
         >
           {filtered.length === 0 ? (
-            <li className="px-4 py-2 text-sm text-neutral-500 dark:text-neutral-400">No matches</li>
+            <li className="flex items-center min-h-[44px] px-3 text-base text-neutral-600 dark:text-neutral-400">No matches</li>
           ) : (
             filtered.map((opt, idx) => (
               <li
@@ -258,7 +258,7 @@ export default function SearchableSelect({
                   if (last && last.x === e.clientX && last.y === e.clientY) return
                   if (idx !== highlightIndex) setHighlightIndex(idx)
                 }}
-                className={`px-4 py-2 text-sm cursor-pointer ${idx === highlightIndex ? 'bg-neutral-100 dark:bg-white/10' : ''} ${opt.value === value ? 'font-semibold text-brand' : 'text-neutral-800 dark:text-neutral-200'}`}
+                className={`flex items-center min-h-[44px] px-3 py-2 rounded-xl text-base leading-snug cursor-pointer ${idx === highlightIndex ? 'bg-[#EFF9CB] text-neutral-950 dark:bg-white/15 dark:text-neutral-50' : ''} ${opt.value === value ? 'font-semibold' : 'font-normal'}`}
               >
                 {opt.label}
               </li>

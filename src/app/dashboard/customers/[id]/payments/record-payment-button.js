@@ -9,10 +9,12 @@ import SearchableSelect from '@/components/searchable-select'
 import { todayLocal, formatDate } from '@/lib/utils'
 
 const REF_MODES = [
-  { key: 'account', label: 'On Account' },
-  { key: 'challan', label: 'Against Challan' },
-  { key: 'site', label: 'Against Site' },
+  { key: 'account', label: 'On account' },
+  { key: 'challan', label: 'Against challan' },
+  { key: 'site', label: 'Against site' },
 ]
+
+const METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
 
 export default function RecordPaymentButton({ customerId, customerName, totalPending, challans = [], sites = [] }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -23,10 +25,13 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
   const [refMode, setRefMode] = useState('account')
   const [refChallanIds, setRefChallanIds] = useState([])
   const [refSiteId, setRefSiteId] = useState('')
+  const [method, setMethod] = useState('')
   const router = useRouter()
 
   const numericAmount = parseFloat(amount) || 0
   const advanceAmount = numericAmount > totalPending ? numericAmount - Math.max(totalPending, 0) : 0
+  const leftAfter = totalPending - numericAmount
+  const money = (n) => `₹${Math.abs(n).toLocaleString('en-IN')}`
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -37,6 +42,10 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     }
     if (refMode === 'site' && !refSiteId) {
       setError('Please select the site this payment is against')
+      return
+    }
+    if (!method) {
+      setError('Choose a payment method')
       return
     }
 
@@ -66,6 +75,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
       setRefMode('account')
       setRefChallanIds([])
       setRefSiteId('')
+      setMethod('')
       setLoading(false)
       setError(null)
       setIsOpen(false)
@@ -83,56 +93,92 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
     setRefMode('account')
     setRefChallanIds([])
     setRefSiteId('')
+    setMethod('')
   }
 
   return (
     <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-      >
-        Record Payment
+      <button type="button" onClick={() => setIsOpen(true)} className="btn btn-primary">
+        Take payment
       </button>
 
       {isOpen && (
-        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-brand">Record Payment</h2>
-              <button
-                onClick={handleClose}
-                className="p-2 -m-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300"
-              >
+        <Modal onClose={handleClose}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
+                <h2 className="text-[22px] font-semibold leading-tight">Take payment</h2>
+                <p className="page-sub break-words">{customerName}</p>
+              </div>
+              <button type="button" onClick={handleClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1.5">
                 <X size={24} />
               </button>
             </div>
 
-            <div className="mb-6 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl">
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">Customer</p>
-              <p className="font-semibold text-lg">{customerName}</p>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
-                {totalPending < 0 ? 'Current Advance' : 'Current Pending'}
-              </p>
-              <p className={`font-bold text-xl ${totalPending < 0 ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400'}`}>
-                ₹{Math.abs(totalPending).toLocaleString('en-IN')}
-              </p>
+            <div className="hero flex items-center justify-between gap-3 mb-5">
+              <span className="hero-label">{totalPending < 0 ? 'Advance now' : 'Pending now'}</span>
+              <span className="text-[22px] font-semibold tabular-nums">{money(totalPending)}</span>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Payment For *
-                </label>
-                <div className="grid grid-cols-3 gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+                <label htmlFor="payment-amount" className="field-label">Amount</label>
+                <input
+                  id="payment-amount"
+                  type="number"
+                  name="amount"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="field tabular-nums"
+                  placeholder="0"
+                />
+                {totalPending > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAmount(String(Math.round(totalPending * 100) / 100))}
+                    className="link mt-1 min-h-[44px] inline-flex items-center tabular-nums"
+                  >
+                    Full amount, {money(totalPending)}
+                  </button>
+                )}
+                {advanceAmount > 0 && (
+                  <p className="text-[15px] status-ok mt-1.5">
+                    ₹{advanceAmount.toLocaleString('en-IN')} will be kept as advance and set against future orders.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <p className="field-label" id="payment-method-label">Payment method</p>
+                <input type="hidden" name="payment_method" value={method} />
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="payment-method-label">
+                  {METHODS.map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => { setMethod(m); setError(null) }}
+                      aria-pressed={method === m}
+                      className="chip"
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="field-label" id="payment-for-label">Payment for</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="payment-for-label">
                   {REF_MODES.map(mode => (
                     <button
                       key={mode.key}
                       type="button"
                       onClick={() => { setRefMode(mode.key); setError(null) }}
-                      className={`px-2 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-                        refMode === mode.key
-                          ? 'bg-brand text-brand-contrast shadow-sm'
-                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-                      }`}
+                      aria-pressed={refMode === mode.key}
+                      className="chip"
                     >
                       {mode.label}
                     </button>
@@ -140,9 +186,9 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                 </div>
 
                 {refMode === 'challan' && (
-                  <div className="mt-2">
+                  <div className="mt-3">
                     {challans.length === 0 ? (
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">No challans found for this customer.</p>
+                      <p className="muted">No challans for this customer.</p>
                     ) : (
                       <>
                         <SearchableSelect
@@ -151,7 +197,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                             if (v && !refChallanIds.includes(v)) setRefChallanIds(prev => [...prev, v])
                             setError(null)
                           }}
-                          placeholder={refChallanIds.length > 0 ? 'Add another challan...' : 'Select challan(s)...'}
+                          placeholder={refChallanIds.length > 0 ? 'Add another challan' : 'Select challans'}
                           options={challans
                             .filter(c => !refChallanIds.includes(c.id))
                             .map(c => ({
@@ -160,23 +206,23 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                             }))}
                         />
                         {refChallanIds.length > 0 && (
-                          <div className="flex flex-wrap gap-2 mt-2">
+                          <div className="flex flex-wrap gap-2 mt-2.5">
                             {refChallanIds.map(id => {
                               const c = challans.find(ch => ch.id === id)
                               if (!c) return null
                               return (
                                 <span
                                   key={id}
-                                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 bg-brand/10 text-brand border border-brand/20 rounded-lg text-sm font-medium"
+                                  className="inline-flex items-center gap-1 h-11 pl-4 pr-1 rounded-full border border-neutral-200 dark:border-neutral-800 font-semibold tabular-nums"
                                 >
-                                  #{c.challan_number} · ₹{parseFloat(c.total_amount).toLocaleString('en-IN')}
+                                  #{c.challan_number}, ₹{parseFloat(c.total_amount).toLocaleString('en-IN')}
                                   <button
                                     type="button"
                                     onClick={() => setRefChallanIds(prev => prev.filter(x => x !== id))}
-                                    className="p-1 hover:bg-brand/20 rounded"
+                                    className="grid place-items-center w-9 h-9 rounded-full hover:bg-neutral-100 dark:hover:bg-white/10"
                                     aria-label={`Remove challan ${c.challan_number}`}
                                   >
-                                    <X size={14} />
+                                    <X size={16} />
                                   </button>
                                 </span>
                               )
@@ -189,15 +235,15 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                 )}
 
                 {refMode === 'site' && (
-                  <div className="mt-2">
+                  <div className="mt-3">
                     {sites.length === 0 ? (
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">No sites found for this customer.</p>
+                      <p className="muted">No sites for this customer.</p>
                     ) : (
                       <SearchableSelect
                         value={refSiteId}
                         onChange={(v) => { setRefSiteId(v || ''); setError(null) }}
                         clearable
-                        placeholder="Select site..."
+                        placeholder="Select site"
                         options={sites.map(s => ({
                           value: s.id,
                           label: `${s.flat_number ? `${s.flat_number}, ` : ''}${s.address}`,
@@ -209,92 +255,42 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Amount *
-                </label>
+                <label htmlFor="payment-date" className="field-label">Date</label>
                 <input
-                  type="number"
-                  name="amount"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                  placeholder="Enter amount"
-                />
-                {advanceAmount > 0 && (
-                  <p className="text-xs text-green-600 dark:text-green-400 mt-1.5">
-                    ₹{advanceAmount.toLocaleString('en-IN')} will be recorded as advance and adjusted against future orders.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Payment Date *
-                </label>
-                <input
+                  id="payment-date"
                   type="date"
                   name="payment_date"
                   required
                   defaultValue={todayLocal()}
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
+                  className="field"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Payment Method *
-                </label>
-                <select
-                  name="payment_method"
-                  required
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                >
-                  <option value="">Select method</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Cheque">Cheque</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Card">Card</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  Notes (Optional)
+                <label htmlFor="payment-notes" className="field-label">
+                  Notes <span className="font-normal">(optional)</span>
                 </label>
                 <textarea
+                  id="payment-notes"
                   name="notes"
-                  rows="3"
-                  className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent resize-none"
-                  placeholder="Add any notes..."
+                  rows="2"
+                  className="field resize-none"
                 />
               </div>
 
-              {error && (
-                <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg">
-                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-3 text-[17px]">
+                <span className="muted">{leftAfter < 0 ? 'Advance after this' : 'Left after this'}</span>
+                <span className="font-semibold tabular-nums">{money(leftAfter)}</span>
+              </div>
 
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="flex-1 px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-lg font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-                  disabled={loading}
-                >
+              {error && <p role="alert" className="status-bad">{error}</p>}
+
+              <div className="flex flex-col-reverse gap-2.5 md:flex-row md:justify-end">
+                <button type="button" onClick={handleClose} className="btn btn-secondary" disabled={loading}>
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast rounded-lg font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-                  disabled={loading}
-                >
-                  {loading ? 'Recording...' : 'Record Payment'}
+                <button type="submit" className="btn btn-primary btn-lg md:h-12 md:text-base md:px-[22px]" disabled={loading}>
+                  {loading ? 'Saving' : 'Save payment'}
                 </button>
               </div>
             </form>

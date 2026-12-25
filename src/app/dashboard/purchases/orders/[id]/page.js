@@ -1,6 +1,5 @@
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { can } from '@/lib/permission-guard'
 import { getPurchaseOrder, getPOCreditors } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
@@ -21,16 +20,15 @@ export default async function PurchaseOrderPage({ params }) {
   // PDF header (no logo)
   const { businessName, address, phone, gstin } = resolveLetterhead(tenant)
 
+  const back = `/dashboard/purchases/orders?tab=${tab}`
+
   return (
     <div>
-      <Link
-        href={`/dashboard/purchases/orders?tab=${tab}`}
-        className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
-      >
-        <ArrowLeft size={20} /> Purchase orders
-      </Link>
       {data.error ? (
-        <p className="text-red-600 dark:text-red-400">{data.error}</p>
+        <>
+          <ScreenHeader back={back} backLabel="Back to purchase orders" title="Purchase order" />
+          <p className="status-bad">{data.error}</p>
+        </>
       ) : (
         <PODetail
           key={`${data.po.updated_at}:${data.items.length}`}
@@ -41,6 +39,7 @@ export default async function PurchaseOrderPage({ params }) {
           creditors={creditors}
           businessName={tenant?.business_name || tenant?.name || 'Business'}
           letterhead={{ businessName, address, phone, gstin }}
+          back={back}
         />
       )}
     </div>

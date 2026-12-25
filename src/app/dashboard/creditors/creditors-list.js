@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createCreditor, updateCreditor, deleteCreditor } from '@/app/actions/creditors'
-import { Plus, Edit, Trash2, X, Phone, ChevronRight, Wallet } from 'lucide-react'
+import { Plus, Edit, Trash2, X, ChevronRight } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import Modal from '@/components/modal'
 import { useCan } from '@/components/permissions-context'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
+import ScreenHeader from '@/components/ui/screen-header'
 
 export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch }) {
   const can = useCan()
@@ -60,136 +61,98 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
     else router.refresh()
   }
 
+  const canCreate = can('creditors.create')
+  const canLedger = can('creditors.ledger')
+
   return (
     <div>
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center mb-6">
-        <SearchInput placeholder="Search creditors..." paramKey="q" pageParam="page" className="w-full sm:w-72" />
-        {can('creditors.create') && (
-        <button
-          onClick={openAdd}
-          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-        >
-          <Plus size={18} />
-          Add Creditor
-        </button>
+      <ScreenHeader title="Creditors">
+        {canCreate && (
+          <>
+            <button
+              type="button"
+              onClick={openAdd}
+              aria-label="New creditor"
+              className="inline-grid place-items-center shrink-0 w-[46px] h-[46px] rounded-full bg-brand text-brand-contrast hover:bg-brand-dark transition-colors md:hidden"
+            >
+              <Plus size={24} />
+            </button>
+            <button type="button" onClick={openAdd} className="btn btn-primary hidden md:inline-flex">
+              <Plus size={20} />
+              New creditor
+            </button>
+          </>
         )}
-      </div>
+      </ScreenHeader>
+
+      <SearchInput placeholder="Search creditors" paramKey="q" pageParam="page" className="w-full md:w-80 mb-4" />
 
       {creditors.length === 0 ? (
-        <div className="text-center py-12 text-neutral-500 dark:text-neutral-400">
-          {hasSearch ? 'No creditors match your search.' : 'No creditors added yet. Click "Add Creditor" to get started.'}
-        </div>
+        <p className="muted py-4">
+          {hasSearch ? 'No creditors match your search.' : 'No creditors added yet.'}
+        </p>
       ) : (
         <>
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-            {/* Mobile: stacked cards */}
-            <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-              {creditors.map(c => (
-                <div key={c.id} className="p-4 space-y-2">
-                  <Link href={`/dashboard/creditors/${c.id}`} className="font-medium text-neutral-900 dark:text-neutral-100 hover:text-brand inline-flex items-center gap-1">
-                    {c.name}
-                    <ChevronRight size={14} className="opacity-60" />
-                  </Link>
-                  <div className="text-sm text-neutral-600 dark:text-neutral-400 space-y-0.5">
-                    {c.phone && (
-                      <p className="flex items-center gap-1.5"><Phone size={14} />{c.phone}</p>
-                    )}
-                    {c.gstin && <p className="font-mono">{c.gstin}</p>}
-                  </div>
-                  <div className="flex items-center gap-2 pt-1">
-                    {can('creditors.ledger') && (
-                    <Link
-                      href={`/dashboard/creditors/${c.id}/payments`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                    >
-                      <Wallet size={15} />
-                      Payments
-                    </Link>
-                    )}
-                    <div className="flex-1" />
-                    {canEdit && (
-                      <button
-                        onClick={() => openEdit(c)}
-                        title="Edit creditor"
-                        className="inline-flex items-center justify-center w-11 h-11 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        <Edit size={17} />
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button
-                        onClick={() => handleDelete(c)}
-                        title="Delete creditor"
-                        className="inline-flex items-center justify-center w-11 h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Phone: rows. The row opens the creditor; edit and delete sit at its end. */}
+          <div className="list-card md:hidden">
+            {creditors.map(c => (
+              <div key={c.id} className="row !gap-0">
+                <Link href={`/dashboard/creditors/${c.id}`} className="flex-1 min-w-0 flex flex-col gap-px py-1">
+                  <span className="row-title">{c.name}</span>
+                  {(c.phone || c.gstin) && (
+                    <span className="row-sub break-words">{[c.phone, c.gstin].filter(Boolean).join(', ')}</span>
+                  )}
+                </Link>
+                {canEdit && (
+                  <button type="button" onClick={() => openEdit(c)} aria-label={`Edit ${c.name}`} className="btn-icon-plain">
+                    <Edit size={20} />
+                  </button>
+                )}
+                {canDelete && (
+                  <button type="button" onClick={() => handleDelete(c)} aria-label={`Delete ${c.name}`} className="btn-icon-plain text-red-700 dark:text-red-400">
+                    <Trash2 size={20} />
+                  </button>
+                )}
+                <Link href={`/dashboard/creditors/${c.id}`} aria-hidden="true" tabIndex={-1} className="grid place-items-center w-7 h-11 -mr-1.5 muted">
+                  <ChevronRight size={20} />
+                </Link>
+              </div>
+            ))}
+          </div>
 
-            {/* Desktop: table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+          {/* Computer: table */}
+          <div className="card overflow-hidden hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
                   <tr>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Name</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Phone</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">GSTIN</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>GSTIN</th>
+                    <th className="num">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody>
                   {creditors.map(c => (
-                    <tr key={c.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">
-                        <Link href={`/dashboard/creditors/${c.id}`} className="hover:text-brand inline-flex items-center gap-1">
-                          {c.name}
-                          <ChevronRight size={14} className="opacity-60" />
-                        </Link>
+                    <tr key={c.id}>
+                      <td className="font-semibold">
+                        <Link href={`/dashboard/creditors/${c.id}`} className="hover:underline underline-offset-[3px]">{c.name}</Link>
                       </td>
-                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400">
-                        {c.phone ? (
-                          <span className="flex items-center gap-1.5">
-                            <Phone size={14} />
-                            {c.phone}
-                          </span>
-                        ) : (
-                          <span className="text-neutral-400 dark:text-neutral-500">—</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-neutral-600 dark:text-neutral-400 font-mono text-sm">
-                        {c.gstin || <span className="text-neutral-400 dark:text-neutral-500">—</span>}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2 items-center">
-                          {can('creditors.ledger') && (
-                          <Link
-                            href={`/dashboard/creditors/${c.id}/payments`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            <Wallet size={15} />
-                            Payments
-                          </Link>
+                      <td className="muted whitespace-nowrap">{c.phone || '—'}</td>
+                      <td className="muted">{c.gstin || '—'}</td>
+                      <td>
+                        <div className="flex justify-end items-center gap-1">
+                          {canLedger && (
+                            <Link href={`/dashboard/creditors/${c.id}/payments`} className="btn btn-ghost btn-sm">Payments</Link>
                           )}
                           {canEdit && (
-                            <button
-                              onClick={() => openEdit(c)}
-                              title="Edit creditor"
-                              className="inline-flex items-center justify-center w-9 h-9 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                            >
-                              <Edit size={15} />
+                            <button type="button" onClick={() => openEdit(c)} title="Edit creditor" aria-label={`Edit ${c.name}`} className="btn-icon-plain">
+                              <Edit size={18} />
                             </button>
                           )}
                           {canDelete && (
-                            <button
-                              onClick={() => handleDelete(c)}
-                              title="Delete creditor"
-                              className="inline-flex items-center justify-center w-9 h-9 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-                            >
-                              <Trash2 size={15} />
+                            <button type="button" onClick={() => handleDelete(c)} title="Delete creditor" aria-label={`Delete ${c.name}`} className="btn-icon-plain text-red-700 dark:text-red-400">
+                              <Trash2 size={18} />
                             </button>
                           )}
                         </div>
@@ -205,74 +168,33 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
       )}
 
       {showModal && (
-        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-brand">
-                {editing ? 'Edit Creditor' : 'Add Creditor'}
-              </h3>
-              <button onClick={closeModal} className="p-2 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors">
-                <X size={20} />
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-[22px] p-5 md:p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
+          <div className="flex justify-between items-center gap-3 mb-5">
+            <h2 className="text-xl font-semibold">{editing ? 'Edit creditor' : 'New creditor'}</h2>
+            <button type="button" onClick={closeModal} aria-label="Close" className="btn-icon-plain -mr-2">
+              <X size={22} />
+            </button>
+          </div>
+          <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="flex flex-col gap-4">
+            <div>
+              <label htmlFor="name" className="field-label">Creditor name</label>
+              <input type="text" id="name" name="name" required defaultValue={editing?.name || ''} className="field" />
+            </div>
+            <div>
+              <label htmlFor="phone" className="field-label">Phone number (optional)</label>
+              <input type="tel" id="phone" name="phone" defaultValue={editing?.phone || ''} className="field" />
+            </div>
+            <div>
+              <label htmlFor="gstin" className="field-label">GSTIN (optional)</label>
+              <input type="text" id="gstin" name="gstin" defaultValue={editing?.gstin || ''} className="field uppercase" maxLength={15} />
+            </div>
+            <div className="flex flex-col-reverse md:flex-row md:justify-end gap-2.5 pt-2">
+              <button type="button" onClick={closeModal} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={isSubmitting} className="btn btn-primary">
+                {isSubmitting ? 'Saving…' : 'Save creditor'}
               </button>
             </div>
-            <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="space-y-4">
-              <div>
-                <label htmlFor="name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Creditor Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  required
-                  defaultValue={editing?.name || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Enter creditor name"
-                />
-              </div>
-              <div>
-                <label htmlFor="phone" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  defaultValue={editing?.phone || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="Enter phone number"
-                />
-              </div>
-              <div>
-                <label htmlFor="gstin" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                  GSTIN
-                </label>
-                <input
-                  type="text"
-                  id="gstin"
-                  name="gstin"
-                  defaultValue={editing?.gstin || ''}
-                  className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand uppercase"
-                  placeholder="Optional"
-                  maxLength={15}
-                />
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? (editing ? 'Updating...' : 'Adding...') : (editing ? 'Update Creditor' : 'Add Creditor')}
-                </button>
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+          </form>
         </Modal>
       )}
     </div>

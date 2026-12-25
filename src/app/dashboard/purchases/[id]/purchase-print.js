@@ -1,6 +1,6 @@
 'use client'
 
-import { Printer } from 'lucide-react'
+import { Printer, FileDown } from 'lucide-react'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -10,7 +10,9 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
-export default function PurchasePrint({ purchase, tenant }) {
+// `actions`: extra on-screen buttons (Pay, Edit) shown beside Download PDF and Print.
+// `downloadPrimary` is off when one of those is the screen's main action.
+export default function PurchasePrint({ purchase, tenant, actions = null, downloadPrimary = true }) {
   async function generatePDF() {
     const original = document.querySelector('.print-purchase')
     if (!original) return
@@ -139,23 +141,16 @@ export default function PurchasePrint({ purchase, tenant }) {
 
   return (
     <div>
-      <div className="mb-6 print-hidden">
-        <div className="flex gap-3 mb-3 flex-wrap">
-          <button
-            onClick={generatePDF}
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Download PDF
-          </button>
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"
-          >
-            <Printer size={20} />
-            Print
-          </button>
-        </div>
+      <div className="mb-5 flex flex-wrap gap-2.5 print-hidden">
+        <button type="button" onClick={generatePDF} className={`btn flex-1 md:flex-none ${downloadPrimary ? 'btn-primary' : 'btn-secondary'}`}>
+          <FileDown size={20} />
+          Download PDF
+        </button>
+        <button type="button" onClick={handlePrint} className="btn btn-secondary flex-1 md:flex-none">
+          <Printer size={20} />
+          Print
+        </button>
+        {actions}
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">

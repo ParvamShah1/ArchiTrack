@@ -16,11 +16,9 @@ export default function InventoryCard({
 
   if (options.length === 0) {
     return (
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-        <h2 className="text-xl font-bold mb-4">{title}</h2>
-        <p className="text-neutral-500 dark:text-neutral-400 text-center py-8">
-          No {productType.toLowerCase()} inventory yet.
-        </p>
+      <div>
+        <h2 className="text-xl font-semibold mb-2">{title}</h2>
+        <p className="muted py-4">No {productType.toLowerCase()} stock yet.</p>
       </div>
     )
   }
@@ -30,18 +28,19 @@ export default function InventoryCard({
     : groupedData[selectedOption] || []
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <h2 className="text-xl font-bold text-brand">{title}</h2>
+    <div>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <h2 className="text-xl font-semibold">{title}</h2>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <label className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
-            {selectorLabel}:
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <label htmlFor={`inventory-card-${productType}`} className="muted whitespace-nowrap">
+            {selectorLabel}
           </label>
           <select
+            id={`inventory-card-${productType}`}
             value={selectedOption}
             onChange={(e) => setSelectedOption(e.target.value)}
-            className="flex-1 sm:flex-none px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
+            className="field field-sm flex-1 md:flex-none md:w-56"
           >
             {options.map(option => {
               const displayName = productType === 'Plywood' 

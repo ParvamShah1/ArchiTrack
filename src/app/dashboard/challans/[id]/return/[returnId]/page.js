@@ -1,7 +1,6 @@
 import { getChallan } from '@/app/actions/challans'
 import { getTenant } from '@/lib/tenant'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
 import { notFound } from 'next/navigation'
 import ReturnPrint from './return-print'
 import '../../print-styles.css'
@@ -18,21 +17,12 @@ export default async function ReturnNotePage({ params, searchParams }) {
 
   return (
     <div>
-      <div className="mb-8 print:hidden">
-        <Link
-          href={challanHref}
-          className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 mb-4"
-        >
-          <ArrowLeft size={20} />
-          Back to Challan
-        </Link>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
-          Return {ret.return_number}
-        </h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">
-          {challan.customer_name} • Challan #{challan.challan_number}
-        </p>
-      </div>
+      <ScreenHeader
+        back={challanHref}
+        backLabel="Back to challan"
+        title={`Return ${ret.return_number}`}
+        sub={`${challan.customer_name}, challan #${challan.challan_number}`}
+      />
 
       <ReturnPrint challan={challan} ret={ret} tenant={tenant} />
     </div>

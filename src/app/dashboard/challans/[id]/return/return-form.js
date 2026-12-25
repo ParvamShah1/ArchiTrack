@@ -10,8 +10,6 @@ const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFra
 const qtyText = (n) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const today = () => new Date().toISOString().split('T')[0]
 
-const inputClass = 'w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent'
-
 export default function ReturnForm({ challan, lines, backHref }) {
   const router = useRouter()
   const [quantities, setQuantities] = useState({})
@@ -64,30 +62,30 @@ export default function ReturnForm({ challan, lines, backHref }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-lg font-bold text-brand">Items returned</h2>
-          <button type="button" onClick={returnAll} className="text-sm font-medium text-brand hover:underline">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5 max-w-3xl">
+      <section className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="section-title">How many came back?</h2>
+          <button type="button" onClick={returnAll} className="btn btn-secondary btn-sm min-h-[44px]">
             Return everything
           </button>
         </div>
 
-        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        <div className="list-card">
           {lines.map(line => {
             const value = quantities[line.key] ?? ''
             const tooMany = (Number(value) || 0) > line.returnable + 1e-9
             return (
-              <div key={line.key} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{line.description}</p>
-                  <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                    Delivered {qtyText(line.delivered)}
-                    {line.returned > 0 && <> • Already returned {qtyText(line.returned)}</>}
-                    {' '}• {money(line.rate)} each
+              <div key={line.key} className="row">
+                <div className="flex-1 min-w-0 flex flex-col gap-px">
+                  <p className="row-title">{line.description}</p>
+                  <p className="row-sub">
+                    {qtyText(line.delivered)} delivered
+                    {line.returned > 0 && <>, {qtyText(line.returned)} already returned</>}
+                    , {money(line.rate)} each
                   </p>
                 </div>
-                <div className="sm:w-40">
+                <div className="shrink-0 w-28">
                   <input
                     type="number"
                     inputMode="decimal"
@@ -99,18 +97,34 @@ export default function ReturnForm({ challan, lines, backHref }) {
                     onChange={e => setQty(line.key, e.target.value)}
                     placeholder={line.returnable > 0 ? `Max ${qtyText(line.returnable)}` : 'All returned'}
                     aria-label={`Quantity of ${line.description} returned`}
-                    className={`${inputClass} ${tooMany ? 'border-red-500 dark:border-red-500' : ''} disabled:opacity-50`}
+                    aria-invalid={tooMany || undefined}
+                    className={`field field-sm text-right tabular-nums placeholder:text-sm ${tooMany ? 'border-red-600 dark:border-red-500' : ''}`}
                   />
                 </div>
               </div>
             )
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+      {hasStockLines && (
+        <label className="card px-4 py-3 flex items-center gap-3 min-h-[64px] cursor-pointer">
+          <span className="flex-1 min-w-0 flex flex-col gap-px">
+            <span className="row-title">Add back to stock</span>
+            <span className="row-sub">Turn off for damaged sheets that can&apos;t be sold again.</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={restock}
+            onChange={e => setRestock(e.target.checked)}
+            className="w-6 h-6 shrink-0 accent-[var(--color-brand)]"
+          />
+        </label>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="return_date" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Return date</label>
+          <label htmlFor="return_date" className="field-label">Return date</label>
           <input
             id="return_date"
             type="date"
@@ -118,11 +132,11 @@ export default function ReturnForm({ challan, lines, backHref }) {
             min={challan.date}
             value={returnDate}
             onChange={e => setReturnDate(e.target.value)}
-            className={inputClass}
+            className="field"
           />
         </div>
         <div>
-          <label htmlFor="reason" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Reason (optional)</label>
+          <label htmlFor="reason" className="field-label">Reason (optional)</label>
           <input
             id="reason"
             type="text"
@@ -130,40 +144,26 @@ export default function ReturnForm({ challan, lines, backHref }) {
             value={reason}
             onChange={e => setReason(e.target.value)}
             placeholder="e.g. Damaged sheets, extra material"
-            className={inputClass}
+            className="field"
           />
         </div>
-        {hasStockLines && (
-          <label className="md:col-span-2 flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={restock}
-              onChange={e => setRestock(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-[var(--color-brand)]"
-            />
-            <span>
-              <span className="font-medium text-neutral-900 dark:text-neutral-100">Add returned items back to stock</span>
-              <span className="block text-sm text-neutral-500 dark:text-neutral-400">Untick if the goods are damaged and can&apos;t be sold again.</span>
-            </span>
-          </label>
-        )}
       </div>
 
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6">
-        <dl className="space-y-1 text-sm">
-          <div className="flex justify-between"><dt className="text-neutral-600 dark:text-neutral-400">Items value</dt><dd>{money(totals.subtotal)}</dd></div>
-          {totals.cgst_amount > 0 && <div className="flex justify-between"><dt className="text-neutral-600 dark:text-neutral-400">CGST</dt><dd>{money(totals.cgst_amount)}</dd></div>}
-          {totals.sgst_amount > 0 && <div className="flex justify-between"><dt className="text-neutral-600 dark:text-neutral-400">SGST</dt><dd>{money(totals.sgst_amount)}</dd></div>}
-          {totals.igst_amount > 0 && <div className="flex justify-between"><dt className="text-neutral-600 dark:text-neutral-400">IGST</dt><dd>{money(totals.igst_amount)}</dd></div>}
+      <div className="card p-4">
+        <dl className="flex flex-col gap-1.5 tabular-nums">
+          <div className="flex justify-between gap-4"><dt className="muted">Items value</dt><dd className="font-semibold">{money(totals.subtotal)}</dd></div>
+          {totals.cgst_amount > 0 && <div className="flex justify-between gap-4"><dt className="muted">CGST</dt><dd className="font-semibold">{money(totals.cgst_amount)}</dd></div>}
+          {totals.sgst_amount > 0 && <div className="flex justify-between gap-4"><dt className="muted">SGST</dt><dd className="font-semibold">{money(totals.sgst_amount)}</dd></div>}
+          {totals.igst_amount > 0 && <div className="flex justify-between gap-4"><dt className="muted">IGST</dt><dd className="font-semibold">{money(totals.igst_amount)}</dd></div>}
           {Number(challan.lumpsum_discount) > 0 && (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">The challan&apos;s whole-bill discount is applied in the same proportion.</p>
+            <p className="text-[15px] muted">The challan&apos;s whole-bill discount is applied in the same proportion.</p>
           )}
-          <div className="flex justify-between pt-2 mt-2 border-t border-neutral-200 dark:border-neutral-800 text-base font-bold">
-            <dt>Credit to customer</dt>
-            <dd className="text-violet-600 dark:text-violet-400">{money(totals.total_amount)}</dd>
+          <div className="flex justify-between items-baseline gap-4 pt-3 mt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+            <dt className="text-[17px] font-semibold">Credit to customer</dt>
+            <dd className="text-[22px] font-semibold">{money(totals.total_amount)}</dd>
           </div>
         </dl>
-        <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="mt-2 text-[15px] muted">
           {onLedger
             ? 'This amount is credited on the customer’s ledger and lowers their pending balance. Transport and labour charges are not refunded.'
             : 'This receipt has no saved customer, so no ledger is changed. Settle any refund at the counter.'}
@@ -171,19 +171,19 @@ export default function ReturnForm({ challan, lines, backHref }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p role="alert" className="status-bad">{error}</p>
       )}
 
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
-        <Link href={backHref} className="text-center px-5 py-2.5 rounded-xl font-medium bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 transition-colors">
+      <div className="action-bar">
+        <Link href={backHref} className="btn btn-secondary hidden md:inline-flex">
           Cancel
         </Link>
         <button
           type="submit"
           disabled={saving || chosen.length === 0 || Boolean(overLimit)}
-          className="px-5 py-2.5 rounded-xl font-medium bg-brand text-brand-contrast hover:bg-brand-dark disabled:opacity-50 transition-colors"
+          className="btn btn-primary btn-lg"
         >
-          {saving ? 'Saving...' : 'Save Return'}
+          {saving ? 'Saving…' : 'Save return'}
         </button>
       </div>
     </form>

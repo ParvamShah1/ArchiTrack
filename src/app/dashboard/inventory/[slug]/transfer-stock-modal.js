@@ -74,54 +74,51 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
     onClose()
   }
 
-  const inputClass = 'w-full px-4 py-3 sm:py-2.5 text-base sm:text-sm bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
-  const labelClass = 'block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5'
   const fromName = warehouses.find(w => w.id === fromId)?.name
   const toName = warehouses.find(w => w.id === toId)?.name
 
   return (
-    <Modal onClose={() => !saving && onClose()} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={() => !saving && onClose()} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">Transfer Stock</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Move {productType.toLowerCase()} between warehouses
+          <h2 className="text-xl font-semibold">Move stock</h2>
+          <p className="muted text-[15px]">
+            {productType} from one warehouse to another
           </p>
         </div>
-        <button type="button" onClick={onClose} disabled={saving} aria-label="Close"
-          className="inline-flex items-center justify-center w-11 h-11 -m-2 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 rounded-lg">
-          <X size={20} />
+        <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className={labelClass}>From</label>
+            <label className="field-label">From</label>
             <SearchableSelect
               value={fromId}
               onChange={changeFrom}
               options={warehouses.map(w => ({ value: w.id, label: w.name }))}
-              placeholder="Source warehouse"
+              placeholder="From warehouse"
               searchInPanel
             />
           </div>
           <div>
-            <label className={labelClass}>To</label>
+            <label className="field-label">To</label>
             <SearchableSelect
               value={toId}
               onChange={(id) => { if (id) setToId(id) }}
               options={warehouses.filter(w => w.id !== fromId).map(w => ({ value: w.id, label: w.name }))}
-              placeholder="Destination warehouse"
+              placeholder="To warehouse"
               searchInPanel
             />
           </div>
         </div>
 
         <div>
-          <label className={labelClass}>Company</label>
+          <label className="field-label">Company</label>
           {companies.length === 0 ? (
-            <p className="text-sm text-neutral-500 dark:text-neutral-400 italic">
+            <p className="muted">
               No {productType.toLowerCase()} stock in {fromName || 'this warehouse'}.
             </p>
           ) : (
@@ -129,19 +126,19 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
               value={companies.some(c => c.id === companyId) ? companyId : ''}
               onChange={changeCompany}
               options={companies.map(c => ({ value: c.id, label: c.name }))}
-              placeholder="Select company..."
+              placeholder="Choose company"
               searchInPanel
             />
           )}
         </div>
 
         <div>
-          <label className={labelClass}>Item</label>
+          <label className="field-label">Item</label>
           <SearchableSelect
             value={inventoryId}
             onChange={(id) => { setInventoryId(id || ''); setQuantity('') }}
-            options={items.map(i => ({ value: i.id, label: `${itemLabel(i)} (Stock: ${i.quantity})` }))}
-            placeholder={companyId ? 'Select item...' : 'Pick a company first'}
+            options={items.map(i => ({ value: i.id, label: `${itemLabel(i)} (${i.quantity} in stock)` }))}
+            placeholder={companyId ? 'Choose item' : 'Choose a company first'}
             disabled={!companyId || items.length === 0}
             searchInPanel
           />
@@ -149,10 +146,11 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className={labelClass}>
-              Quantity{selectedItem ? <span className="text-neutral-400 font-normal"> (max {max})</span> : null}
+            <label htmlFor="transfer-qty" className="field-label">
+              Quantity{selectedItem ? ` (up to ${max})` : ''}
             </label>
             <input
+              id="transfer-qty"
               type="number"
               inputMode="numeric"
               min="1"
@@ -160,41 +158,39 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               disabled={!selectedItem}
-              className={inputClass}
+              className="field tabular-nums"
               placeholder="0"
             />
             {selectedItem && Number.isInteger(qty) && qty > max && (
-              <p className="text-xs text-red-600 dark:text-red-400 mt-1">Only {max} available</p>
+              <p className="status-bad text-[15px] mt-1">Only {max} in stock</p>
             )}
           </div>
           <div>
-            <label className={labelClass}>Note <span className="text-neutral-400 font-normal">(optional)</span></label>
+            <label htmlFor="transfer-note" className="field-label">Note (optional)</label>
             <input
+              id="transfer-note"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className={inputClass}
-              placeholder="e.g. for site delivery"
+              className="field"
             />
           </div>
         </div>
 
         {selectedItem && Number.isInteger(qty) && qty > 0 && qty <= max && (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 bg-neutral-50 dark:bg-neutral-800 rounded-xl px-3 py-2">
-            {fromName}: {max} → {max - qty} &nbsp;·&nbsp; {toName}: +{qty}
+          <p className="muted tabular-nums">
+            {fromName}: {max} to {max - qty}. {toName}: +{qty}.
           </p>
         )}
 
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="status-bad">{error}</p>}
 
-        <div className="flex flex-col-reverse sm:flex-row gap-3 pt-1">
-          <button type="button" onClick={onClose} disabled={saving}
-            className="flex-1 px-4 py-2.5 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-xl font-medium transition-colors disabled:opacity-50">
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+          <button type="button" onClick={onClose} disabled={saving} className="btn btn-secondary flex-1">
             Cancel
           </button>
-          <button type="submit" disabled={!canSubmit}
-            className="flex-1 px-4 py-2.5 bg-brand text-brand-contrast hover:bg-brand-dark rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            {saving ? 'Moving...' : 'Move Stock'}
+          <button type="submit" disabled={!canSubmit} className="btn btn-primary flex-1">
+            {saving ? 'Moving…' : 'Move stock'}
           </button>
         </div>
       </form>

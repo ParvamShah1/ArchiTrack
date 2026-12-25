@@ -9,7 +9,7 @@ const OPTIONS = [
 
 export default function TaxModeSwitch({ value, onChange }) {
   return (
-    <div role="radiogroup" aria-label="GST type" className="inline-flex rounded-lg border border-neutral-300 dark:border-neutral-700 overflow-hidden">
+    <div role="radiogroup" aria-label="GST type" className="flex flex-wrap gap-2">
       {OPTIONS.map(o => (
         <button
           key={o.value}
@@ -17,11 +17,7 @@ export default function TaxModeSwitch({ value, onChange }) {
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`px-3 min-h-[36px] text-sm font-medium transition-colors ${
-            value === o.value
-              ? 'bg-brand text-brand-contrast'
-              : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/5'
-          }`}
+          className={`chip ${value === o.value ? 'chip-on' : ''}`}
         >
           {o.label}
         </button>

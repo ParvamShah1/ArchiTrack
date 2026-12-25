@@ -8,18 +8,12 @@ export default function PurchasesTabs({ active }) {
     { key: 'bills', label: 'Purchase bills', href: '/dashboard/purchases' },
   ]
   return (
-    <div className="inline-flex p-1 mb-6 rounded-xl bg-neutral-100 dark:bg-white/5">
+    <nav className="chips mb-4" aria-label="Purchases">
       {tabs.map(t => (
-        <Link
-          key={t.key}
-          href={t.href}
-          className={`inline-flex items-center px-4 min-h-[40px] rounded-lg text-sm font-medium transition-colors ${
-            active === t.key ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-sm' : 'text-neutral-600 dark:text-neutral-400'
-          }`}
-        >
+        <Link key={t.key} href={t.href} className="chip" aria-current={active === t.key ? 'page' : undefined}>
           {t.label}
         </Link>
       ))}
-    </div>
+    </nav>
   )
 }

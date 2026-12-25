@@ -8,7 +8,9 @@ import { useCan } from '@/components/permissions-context'
 
 // Connects the room list and the add form: "Add laminate to <room>" opens the
 // form with that room pre-selected. Rooms are derived from existing entries.
-export default function LaminatesSection({ siteId, laminates }) {
+// `actions` are the other header buttons (Share PDF, Edit site); `children`
+// (the facts card) sit between the buttons and the room list.
+export default function LaminatesSection({ siteId, laminates, actions = null, children = null }) {
   const [openWithRoom, setOpenWithRoom] = useState(null)
   const can = useCan()
 
@@ -17,14 +19,17 @@ export default function LaminatesSection({ siteId, laminates }) {
 
   return (
     <>
-      {can('sites.create') && <AddLaminateForm siteId={siteId} existingRooms={rooms} openWithRoom={openWithRoom} />}
-      <div className="mt-6">
-        <LaminateTable
-          siteId={siteId}
-          laminates={laminates}
-          onAddToRoom={can('sites.create') ? (room) => setOpenWithRoom({ room, nonce: Date.now() }) : undefined}
-        />
-      </div>
+      {can('sites.create') ? (
+        <AddLaminateForm siteId={siteId} existingRooms={rooms} openWithRoom={openWithRoom} actions={actions} />
+      ) : (
+        <div className="flex flex-wrap gap-2.5 mb-5">{actions}</div>
+      )}
+      {children}
+      <LaminateTable
+        siteId={siteId}
+        laminates={laminates}
+        onAddToRoom={can('sites.create') ? (room) => setOpenWithRoom({ room, nonce: Date.now() }) : undefined}
+      />
     </>
   )
 }

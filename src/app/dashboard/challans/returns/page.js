@@ -1,0 +1,52 @@
+import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { getChallansPage } from '@/app/actions/challans'
+import { can } from '@/lib/permission-guard'
+import ScreenHeader from '@/components/ui/screen-header'
+import Pagination from '@/app/components/pagination'
+import ChallanSearch from '../challan-search'
+
+const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+// Goods return: pick the challan the goods came from, then record the return on it.
+export default async function GoodsReturnPage({ searchParams }) {
+  const params = await searchParams
+  const page = parseInt(params?.page, 10) || 1
+  const search = typeof params?.q === 'string' ? params.q : ''
+
+  const [allowed, result] = await Promise.all([can('challans.returns'), getChallansPage({ page, search })])
+  if (!allowed) redirect('/dashboard/challans')
+  const { data: challans, count, pageSize } = result
+
+  return (
+    <div className="max-w-3xl flex flex-col">
+      <ScreenHeader back="/dashboard/challans" backLabel="Back to challans" title="Goods return" sub="Which challan are they from?" />
+
+      <ChallanSearch placeholder="Search challan no., customer or salesperson" />
+
+      {challans.length === 0 ? (
+        <p className="muted py-8 text-center">{search ? 'No challans match your search.' : 'No challans yet.'}</p>
+      ) : (
+        <div className="list-card mt-4">
+          {challans.map(c => (
+            <Link
+              key={c.id}
+              prefetch={false}
+              href={`/dashboard/challans/${c.id}/return?from=${encodeURIComponent('/dashboard/challans/returns')}`}
+              className="row"
+            >
+              <span className="flex-1 min-w-0 flex flex-col gap-px">
+                <span className="row-title">{c.customer_name}</span>
+                <span className="row-sub">#{c.challan_number}, {shortDate(c.date)}{c.is_walkin && ', walk-in'}</span>
+              </span>
+              <span className="row-value shrink-0">{money(c.total_amount)}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <Pagination currentPage={page} totalCount={count} pageSize={pageSize} />
+    </div>
+  )
+}

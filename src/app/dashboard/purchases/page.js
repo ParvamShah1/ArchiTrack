@@ -1,13 +1,16 @@
 import Link from 'next/link'
-import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
+import { Plus, Edit } from 'lucide-react'
 import { getPurchasesPage } from '@/app/actions/purchases'
 import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import Pagination from '@/app/components/pagination'
+import ScreenHeader from '@/components/ui/screen-header'
 import DeletePurchaseButton from './delete-purchase-button'
 import PurchasesTabs from './purchases-tabs'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+
+const money = (n) => `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default async function PurchasesPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
@@ -25,118 +28,78 @@ export default async function PurchasesPage({ searchParams }) {
 
   return (
     <div>
-      <div className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${showOrders ? 'mb-4' : 'mb-8'}`}>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-brand">Purchases</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-1">Record what you bought from creditors</p>
-        </div>
+      <ScreenHeader title="Purchase bills">
         {canCreate && (
-          <Link
-            href="/dashboard/purchases/create"
-            className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-          >
-            <Plus size={18} />
-            Record Purchase
-          </Link>
+          <>
+            <Link href="/dashboard/purchases/create" aria-label="Record purchase" className="inline-grid place-items-center shrink-0 w-[46px] h-[46px] rounded-full bg-brand text-brand-contrast hover:bg-brand-dark transition-colors md:hidden">
+              <Plus size={24} />
+            </Link>
+            <Link href="/dashboard/purchases/create" className="btn btn-primary hidden md:inline-flex">
+              <Plus size={20} />
+              Record purchase
+            </Link>
+          </>
         )}
-      </div>
+      </ScreenHeader>
       {showOrders && <PurchasesTabs active="bills" />}
 
       {purchasesPage.data.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-2xl">
-          <ShoppingBag size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-3" />
-          <p className="text-neutral-600 dark:text-neutral-400">No purchases recorded yet.</p>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">Click &ldquo;Record Purchase&rdquo; to add the first one.</p>
-        </div>
+        <p className="muted py-6">No purchases recorded yet.</p>
       ) : (
         <>
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-            {/* Mobile: stacked cards */}
-            <div className="md:hidden divide-y divide-neutral-200 dark:divide-neutral-800">
-              {purchasesPage.data.map(p => (
-                <div key={p.id} className="p-4 space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
-                        {p.purchase_number || '—'}
-                      </p>
-                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}</p>
-                      <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(p.date)}</p>
-                    </div>
-                    <div className="flex-shrink-0 text-right">
-                      <p className="font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">Subtotal ₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Link
-                      href={`/dashboard/purchases/${p.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                    >
-                      <Eye size={15} />
-                      View
-                    </Link>
-                    {canEdit && (
-                      <Link
-                        href={`/dashboard/purchases/${p.id}/edit`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        <Edit size={15} />
-                        Edit
-                      </Link>
-                    )}
-                    {canDelete && (
-                      <DeletePurchaseButton
-                        purchaseId={p.id}
-                        purchaseNumber={p.purchase_number}
-                        creditorName={p.creditor?.name}
-                        date={formatDate(p.date)}
-                      />
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Phone: rows. The whole row opens the bill; edit and delete are on the bill. */}
+          <div className="list-card md:hidden">
+            {purchasesPage.data.map(p => (
+              <Link key={p.id} href={`/dashboard/purchases/${p.id}`} className="row">
+                <span className="flex-1 min-w-0 flex flex-col gap-px">
+                  <span className="row-title">{p.creditor?.name || '—'}</span>
+                  <span className="row-sub">{p.purchase_number ? `${p.purchase_number}, ` : ''}{formatDate(p.date)}</span>
+                </span>
+                <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                  <span className="row-value">{money(p.total_amount)}</span>
+                  {p.rates_pending
+                    ? <span className="text-[15px] status-warn">Rates pending</span>
+                    : <span className="row-sub tabular-nums">Subtotal {money(p.subtotal)}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
 
-            {/* Desktop: table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800">
+          {/* Computer: table */}
+          <div className="card overflow-hidden hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
                   <tr>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">No.</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Date</th>
-                    <th className="text-left px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Creditor</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Subtotal</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Total</th>
-                    <th className="text-right px-6 py-3 text-sm font-semibold text-neutral-700 dark:text-neutral-300">Actions</th>
+                    <th>Bill</th>
+                    <th>Creditor</th>
+                    <th>Date</th>
+                    <th className="num">Subtotal</th>
+                    <th className="num">Total</th>
+                    <th className="num">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                <tbody>
                   {purchasesPage.data.map(p => (
-                    <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap text-neutral-900 dark:text-neutral-100">
-                        {p.purchase_number ? p.purchase_number : <span className="text-neutral-400 dark:text-neutral-500">—</span>}
+                    <tr key={p.id}>
+                      <td className="font-semibold whitespace-nowrap">
+                        <Link href={`/dashboard/purchases/${p.id}`} className="hover:underline underline-offset-[3px]">
+                          {p.purchase_number || '—'}
+                        </Link>
                       </td>
-                      <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
-                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}</td>
-                      <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className="px-6 py-4 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
-                          <Link
-                            href={`/dashboard/purchases/${p.id}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                          >
-                            <Eye size={15} />
-                            View
-                          </Link>
+                      <td>
+                        {p.creditor?.name || '—'}
+                        {p.rates_pending && <span className="ml-2 status-warn">Rates pending</span>}
+                      </td>
+                      <td className="whitespace-nowrap muted">{formatDate(p.date)}</td>
+                      <td className="num muted">{money(p.subtotal)}</td>
+                      <td className="num font-semibold">{money(p.total_amount)}</td>
+                      <td>
+                        <div className="flex justify-end items-center gap-1">
+                          <Link href={`/dashboard/purchases/${p.id}`} className="btn btn-ghost btn-sm">View</Link>
                           {canEdit && (
-                            <Link
-                              href={`/dashboard/purchases/${p.id}/edit`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
-                            >
-                              <Edit size={15} />
-                              Edit
+                            <Link href={`/dashboard/purchases/${p.id}/edit`} aria-label={`Edit purchase ${p.purchase_number || ''}`.trim()} title="Edit purchase" className="btn-icon-plain">
+                              <Edit size={18} />
                             </Link>
                           )}
                           {canDelete && (
@@ -159,13 +122,5 @@ export default async function PurchasesPage({ searchParams }) {
         </>
       )}
     </div>
-  )
-}
-
-function RatesPending() {
-  return (
-    <span className="ml-2 align-middle inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400">
-      Rates pending
-    </span>
   )
 }

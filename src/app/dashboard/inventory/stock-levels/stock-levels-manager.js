@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Layers, X, Check } from 'lucide-react'
+import { Search, X, Check } from 'lucide-react'
 import Modal from '@/components/modal'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { parseStockLevel, stockStatus, formatQty } from '@/lib/stock-levels'
@@ -9,9 +9,6 @@ import { getStockLevelProducts, setStockLevel, bulkSetStockLevels } from '@/app/
 import StockStatusBadge from '@/components/stock-alerts/stock-status-badge'
 
 const PAGE_SIZE = 50
-const inputClass =
-  'w-full px-3 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand'
-
 export default function StockLevelsManager({ companies }) {
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
@@ -49,65 +46,51 @@ export default function StockLevelsManager({ companies }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {/* Filters */}
-      <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search item…"
-            className={`${inputClass} pl-10`}
-          />
-        </div>
-        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={`${inputClass} lg:w-64`}>
+      <div className="flex flex-col md:flex-row gap-3">
+        <label className="search flex-1">
+          <Search size={20} />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item" aria-label="Search item" />
+        </label>
+        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
           <option value="">All companies</option>
           {companies.map(c => (
             <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
           ))}
         </select>
-        <label className="inline-flex items-center gap-2 min-h-[44px] px-1 text-sm text-neutral-700 dark:text-neutral-300 whitespace-nowrap">
-          <input type="checkbox" checked={onlyTracked} onChange={(e) => setOnlyTracked(e.target.checked)} className="w-4 h-4" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOnlyTracked(v => !v)} aria-pressed={onlyTracked} className="chip">
           Only items with a level
-        </label>
-        <button
-          type="button"
-          onClick={() => setBulkOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium hover:bg-brand-dark transition-colors whitespace-nowrap"
-        >
-          <Layers size={18} /> Set in bulk
+        </button>
+        <button type="button" onClick={() => setBulkOpen(true)} className="btn btn-secondary ml-auto">
+          Set in bulk
         </button>
       </div>
 
-      {result.error && <p className="text-sm text-red-600 dark:text-red-400">{result.error}</p>}
+      {result.error && <p className="status-bad">{result.error}</p>}
 
       {/* List */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500 flex justify-between gap-4">
-          <span>{loading ? 'Loading…' : `${result.total} item${result.total === 1 ? '' : 's'}`}</span>
-          <span className="hidden sm:inline">Low-stock level</span>
-        </div>
+      <div>
+        <p className="section-title mb-2.5 flex justify-between gap-4">
+          <span className="tabular-nums">{loading ? 'Loading…' : `${result.total} item${result.total === 1 ? '' : 's'}`}</span>
+          <span className="hidden md:inline">Low-stock level</span>
+        </p>
         {!loading && result.products.length === 0 ? (
-          <p className="px-5 py-12 text-center text-neutral-500">
-            {debounced || companyId || onlyTracked ? 'No items match' : 'No stock items yet'}
+          <p className="muted py-6">
+            {debounced || companyId || onlyTracked ? 'No items match.' : 'No stock items yet.'}
           </p>
         ) : (
-          <ul className={`divide-y divide-neutral-200 dark:divide-neutral-800 ${loading ? 'opacity-50' : ''}`}>
+          <ul className={`list-card ${loading ? 'opacity-50' : ''}`}>
             {result.products.map(p => (
               <LevelRow key={`${p.key}:${reload}`} product={p} onSaved={(lvl) => setLevel(p.key, lvl)} />
             ))}
           </ul>
         )}
         {!loading && result.products.length < result.total && (
-          <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 text-center">
-            <button
-              type="button"
-              onClick={loadMore}
-              disabled={loadingMore}
-              className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium hover:bg-neutral-100 dark:hover:bg-white/5 disabled:opacity-50"
-            >
+          <div className="mt-4 flex justify-center">
+            <button type="button" onClick={loadMore} disabled={loadingMore} className="btn btn-secondary">
               {loadingMore ? 'Loading…' : `Show more (${result.total - result.products.length} left)`}
             </button>
           </div>
@@ -149,18 +132,18 @@ function LevelRow({ product, onSaved }) {
   }
 
   return (
-    <li className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium text-neutral-900 dark:text-neutral-100">{product.realName}</p>
-        <p className="text-sm text-neutral-500 mt-0.5 flex items-center gap-2 flex-wrap">
-          In stock: <span className="font-medium text-neutral-700 dark:text-neutral-300">{formatQty(product.quantity)}</span>
+    <li className="row">
+      <div className="min-w-0 flex-1 flex flex-col gap-px">
+        <span className="row-title">{product.realName}</span>
+        <span className="row-sub tabular-nums flex items-center gap-2 flex-wrap">
+          {formatQty(product.quantity)} in stock
           {status && <StockStatusBadge status={status} />}
-        </p>
-        {error && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        </span>
+        {error && <span className="status-bad text-[15px]">{error}</span>}
       </div>
       <form
         onSubmit={(e) => { e.preventDefault(); save() }}
-        className="flex items-center gap-2 sm:w-44"
+        className="shrink-0 flex items-center gap-1.5"
       >
         <input
           inputMode="decimal"
@@ -170,9 +153,9 @@ function LevelRow({ product, onSaved }) {
           disabled={busy}
           placeholder="No level"
           aria-label={`Low-stock level for ${product.realName}`}
-          className={`${inputClass} text-right`}
+          className="field field-sm w-24 md:w-32 text-right tabular-nums"
         />
-        <span className="w-5 shrink-0 text-green-600">{done && <Check size={18} />}</span>
+        <span className="w-5 shrink-0 status-ok">{done && <Check size={18} />}</span>
       </form>
     </li>
   )
@@ -233,22 +216,22 @@ function BulkLevelModal({ companies, onClose, onDone }) {
   const items = (k) => `${k} item${k === 1 ? '' : 's'}`
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Set levels in bulk</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">One low-stock level for every item of a company, or just some sizes.</p>
+          <h2 className="text-xl font-semibold">Set levels in bulk</h2>
+          <p className="muted text-[15px]">One low-stock level for every item of a company, or only some sizes.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5">
-          <X size={20} />
+        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
+          <X size={22} />
         </button>
       </div>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Company</label>
-          <select value={companyId} onChange={(e) => changeCompany(e.target.value)} className={inputClass}>
-            <option value="">Choose a company…</option>
+          <label htmlFor="bulk-level-company" className="field-label">Company</label>
+          <select id="bulk-level-company" value={companyId} onChange={(e) => changeCompany(e.target.value)} className="field">
+            <option value="">Choose a company</option>
             {companies.map(c => (
               <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
             ))}
@@ -256,7 +239,7 @@ function BulkLevelModal({ companies, onClose, onDone }) {
         </div>
 
         {companyId && !loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <>
             {options.sizes.length > 1 && (
               <Filter label="Size" value={size} onChange={setSize} values={options.sizes} />
             )}
@@ -266,33 +249,33 @@ function BulkLevelModal({ companies, onClose, onDone }) {
             {options.thicknesses.length > 1 && (
               <Filter label="Thickness" value={thickness} onChange={setThickness} values={options.thicknesses} />
             )}
-          </div>
+          </>
         )}
 
         <div>
-          <label className="block text-sm font-medium mb-1">Low-stock level</label>
-          <input inputMode="decimal" value={levelText} onChange={(e) => setLevelText(e.target.value)} placeholder="e.g. 20" className={inputClass} />
+          <label htmlFor="bulk-level" className="field-label">Low-stock level</label>
+          <input id="bulk-level" inputMode="decimal" value={levelText} onChange={(e) => setLevelText(e.target.value)} className="field tabular-nums" />
           {levelText.trim() && level === undefined && (
-            <p className="mt-1 text-sm text-red-600 dark:text-red-400">Enter a number above 0</p>
+            <p className="status-bad text-[15px] mt-1">Enter a number above 0</p>
           )}
         </div>
 
         {companyId && (
-          <div className="rounded-xl border border-neutral-200 dark:border-neutral-800">
-            <div className="px-3 py-2 border-b border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500">
+          <div>
+            <p className="section-title mb-2">
               {loading ? 'Loading items…'
                 : loaded.error ? loaded.error
-                : `${items(n)}${tracked ? ` · ${tracked} already have a level (will be replaced)` : ''}`}
-            </div>
+                : `${items(n)}${tracked ? `, ${tracked} already have a level and will be replaced` : ''}`}
+            </p>
             {n > 0 && (
-              <ul className="max-h-56 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-sm">
+              <ul className="card rounded-xl px-3 max-h-56 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px]">
                 {picked.map(p => (
-                  <li key={p.key} className="px-3 py-2 flex justify-between gap-3">
+                  <li key={p.key} className="py-2 flex justify-between gap-3">
                     <span className="truncate">{p.realName}</span>
-                    <span className="shrink-0 text-neutral-500">
+                    <span className="shrink-0 muted tabular-nums">
                       {formatQty(p.quantity)}
                       {p.lowLevel != null && ` / ${formatQty(p.lowLevel)}`}
-                      {level > 0 && <span className="text-neutral-900 dark:text-neutral-100 font-medium"> → {formatQty(level)}</span>}
+                      {level > 0 && <span className="text-neutral-950 dark:text-neutral-50 font-semibold"> → {formatQty(level)}</span>}
                     </span>
                   </li>
                 ))}
@@ -301,27 +284,17 @@ function BulkLevelModal({ companies, onClose, onDone }) {
           </div>
         )}
 
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="status-bad">{error}</p>}
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => run(true)}
-            disabled={!!saving || tracked === 0}
-            className="px-4 min-h-[44px] rounded-xl text-red-600 dark:text-red-400 font-medium hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-40"
-          >
-            {saving === 'clear' ? 'Removing…' : `Remove levels (${tracked})`}
+        <div className="flex flex-col gap-2.5 pt-1">
+          <button type="button" onClick={() => run(false)} disabled={!!saving || n === 0 || !(level > 0)} className="btn btn-primary">
+            {saving === 'set' ? 'Saving…' : `Set level for ${items(n)}`}
           </button>
-          <div className="flex flex-col-reverse sm:flex-row gap-2">
-            <button type="button" onClick={onClose} className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 font-medium">Cancel</button>
-            <button
-              type="button"
-              onClick={() => run(false)}
-              disabled={!!saving || n === 0 || !(level > 0)}
-              className="px-5 min-h-[44px] rounded-xl bg-brand text-brand-contrast font-medium disabled:opacity-50"
-            >
-              {saving === 'set' ? 'Saving…' : `Set level for ${items(n)}`}
+          <div className="flex flex-col-reverse sm:flex-row gap-2.5">
+            <button type="button" onClick={() => run(true)} disabled={!!saving || tracked === 0} className="btn btn-danger flex-1">
+              {saving === 'clear' ? 'Removing…' : `Remove levels (${tracked})`}
             </button>
+            <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
           </div>
         </div>
       </div>
@@ -329,14 +302,17 @@ function BulkLevelModal({ companies, onClose, onDone }) {
   )
 }
 
+// One-of-few choice inside the bulk dialog: "All" plus each value
 function Filter({ label, value, onChange, values }) {
   return (
     <div>
-      <label className="block text-sm font-medium mb-1">{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
-        <option value="">All</option>
-        {values.map(v => <option key={v} value={v}>{v}</option>)}
-      </select>
+      <p className="field-label">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => onChange('')} aria-pressed={!value} className="chip">All</button>
+        {values.map(v => (
+          <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v} className="chip">{v}</button>
+        ))}
+      </div>
     </div>
   )
 }

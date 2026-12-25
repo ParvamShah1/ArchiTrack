@@ -24,7 +24,7 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
     const result = await createInventoryItem(formData)
 
     if (result.error) {
-      alert('Error adding inventory: ' + result.error)
+      alert('Could not add the stock: ' + result.error)
       setIsSubmitting(false)
     } else {
       e.target.reset()
@@ -35,20 +35,17 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Product Type */}
         <div>
-          <label htmlFor="product_type" className="block text-sm font-medium mb-2">
-            Product Type <span className="text-red-500">*</span>
-          </label>
+          <label htmlFor="product_type" className="field-label">Product type</label>
           <select
             id="product_type"
             name="product_type"
             value={productType}
             onChange={(e) => setProductType(e.target.value)}
             required
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            className="field"
           >
             {productTypes.map((type) => (
               <option key={type.id} value={type.name}>{type.name}</option>
@@ -56,37 +53,21 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
           </select>
         </div>
 
-        {/* Company */}
         <div>
-          <label htmlFor="company_id" className="block text-sm font-medium mb-2">
-            Company <span className="text-red-500">*</span>
-          </label>
-          <select
-            id="company_id"
-            name="company_id"
-            required
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-          >
-            <option value="">Select company</option>
+          <label htmlFor="company_id" className="field-label">Company</label>
+          <select id="company_id" name="company_id" required className="field">
+            <option value="">Choose company</option>
             {companies.map((company) => (
               <option key={company.id} value={company.id}>{company.name}</option>
             ))}
           </select>
         </div>
 
-        {/* Grade (if configured) */}
         {grades.length > 0 && (
           <div>
-            <label htmlFor="grade" className="block text-sm font-medium mb-2">
-              Grade <span className="text-red-500">*</span>
-            </label>
-            <select
-              id="grade"
-              name="grade"
-              required
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              <option value="">Select grade</option>
+            <label htmlFor="grade" className="field-label">Grade</label>
+            <select id="grade" name="grade" required className="field">
+              <option value="">Choose grade</option>
               {grades.map((grade) => (
                 <option key={grade} value={grade}>{grade}</option>
               ))}
@@ -94,19 +75,11 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
           </div>
         )}
 
-        {/* Measurement (if configured) */}
         {measurements.length > 0 && (
           <div>
-            <label htmlFor="measurement" className="block text-sm font-medium mb-2">
-              Measurement <span className="text-red-500">*</span>
-            </label>
-            <select
-              id="measurement"
-              name="measurement"
-              required
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              <option value="">Select measurement</option>
+            <label htmlFor="measurement" className="field-label">Size</label>
+            <select id="measurement" name="measurement" required className="field">
+              <option value="">Choose size</option>
               {measurements.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
@@ -114,60 +87,29 @@ export default function AddInventoryForm({ productTypes, productConfigs, allComp
           </div>
         )}
 
-        {/* Thickness */}
         <div>
-          <label htmlFor="thickness" className="block text-sm font-medium mb-2">
-            Thickness <span className="text-red-500">*</span>
-          </label>
-          <select
-            id="thickness"
-            name="thickness"
-            required
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-          >
-            <option value="">Select thickness</option>
+          <label htmlFor="thickness" className="field-label">Thickness</label>
+          <select id="thickness" name="thickness" required className="field">
+            <option value="">Choose thickness</option>
             {thicknesses.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </div>
 
-        {/* Quantity */}
         <div>
-          <label htmlFor="quantity" className="block text-sm font-medium mb-2">
-            Quantity <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="number"
-            id="quantity"
-            name="quantity"
-            required
-            min="0"
-            className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-            placeholder="0"
-          />
+          <label htmlFor="quantity" className="field-label">How many?</label>
+          <input type="number" inputMode="numeric" id="quantity" name="quantity" required min="0" className="field tabular-nums" placeholder="0" />
         </div>
       </div>
 
       <div>
-        <label htmlFor="notes" className="block text-sm font-medium mb-2">
-          Notes <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-        </label>
-        <textarea
-          id="notes"
-          name="notes"
-          rows={2}
-          className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-          placeholder="Additional notes"
-        />
+        <label htmlFor="notes" className="field-label">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows={2} className="field resize-none" />
       </div>
 
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="w-full bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
-      >
-        {isSubmitting ? 'Adding...' : 'Add to Inventory'}
+      <button type="submit" disabled={isSubmitting} className="btn btn-primary btn-lg w-full md:w-auto md:self-end">
+        {isSubmitting ? 'Adding…' : 'Add stock'}
       </button>
     </form>
   )

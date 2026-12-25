@@ -1,7 +1,6 @@
 'use client'
 
 import { deleteSite } from '@/app/actions/sites'
-import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -26,13 +25,8 @@ export default function DeleteSiteButton({ siteId, flatNumber, backHref = '/dash
   }
 
   return (
-    <button
-      onClick={handleDelete}
-      disabled={isDeleting}
-      className="flex items-center gap-2 px-4 py-2 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
-    >
-      <Trash2 size={16} />
-      {isDeleting ? 'Deleting...' : 'Delete'}
+    <button onClick={handleDelete} disabled={isDeleting} className="btn btn-danger w-full md:w-auto">
+      {isDeleting ? 'Deleting...' : 'Delete site'}
     </button>
   )
 }
