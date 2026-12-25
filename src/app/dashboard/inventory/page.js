@@ -26,6 +26,8 @@ export default async function InventoryPage() {
   const showStockAlerts = isFeatureEnabled(tenant, 'stock_alerts') && perms['inventory.stock_alerts']
   const showPurchaseOrders = isFeatureEnabled(tenant, 'purchase_orders') && perms['purchases.orders']
   if (showPurchaseOrders) await autoFillPurchaseOrders()
+  // "Last purchased" in the master search: bill lines are tied to stock items only with purchase orders on
+  const showLastPurchased = isFeatureEnabled(tenant, 'purchases') && isFeatureEnabled(tenant, 'purchase_orders') && perms['purchases.view']
   const alerts = showStockAlerts ? await getStockAlerts() : null
   const outCount = alerts?.out.length || 0
   const lowCount = alerts?.low.length || 0
@@ -126,7 +128,7 @@ export default async function InventoryPage() {
         </Link>
       )}
 
-      {searchItems.length > 0 && <InventorySearch items={searchItems} multiWarehouse={warehouseNames.size > 1} />}
+      {searchItems.length > 0 && <InventorySearch items={searchItems} multiWarehouse={warehouseNames.size > 1} showLastPurchased={!!showLastPurchased} />}
 
       {productTypes.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">

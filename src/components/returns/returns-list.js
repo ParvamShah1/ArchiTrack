@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Trash2, PackageCheck, PackageX } from 'lucide-react'
+import { Trash2, PackageCheck, PackageX, Printer } from 'lucide-react'
 import { deleteChallanReturn } from '@/app/actions/returns'
 import { formatDate } from '@/lib/utils'
 
@@ -37,6 +37,7 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
       {returns.map((ret) => {
         const items = ret.challan_return_items || []
         const challanHref = `/dashboard/challans/${ret.challan_id}${fromPath ? `?from=${encodeURIComponent(fromPath)}` : ''}`
+        const printHref = `/dashboard/challans/${ret.challan_id}/return/${ret.id}${fromPath ? `?from=${encodeURIComponent(fromPath)}` : ''}`
         return (
           <div key={ret.id} className="py-3 flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -68,6 +69,14 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
                 <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{ret.reason}</p>
               )}
             </div>
+            <Link
+              href={printHref}
+              className="flex-shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3 text-sm font-medium text-brand hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
+              aria-label={`Print return ${ret.return_number}`}
+            >
+              <Printer size={18} />
+              Print
+            </Link>
             {canDelete && (
               <button
                 onClick={() => handleDelete(ret)}

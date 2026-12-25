@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Search, ChevronRight, History, X } from 'lucide-react'
+import { Search, ChevronRight, History, PackagePlus, X } from 'lucide-react'
 import { formatQty } from '@/lib/stock-levels'
 import { formatDate } from '@/lib/utils'
 import Modal from '@/components/modal'
-import { getItemLastSales } from '@/app/actions/item-sales'
+import { getItemLastSales, getItemLastPurchases } from '@/app/actions/item-sales'
 
 const MAX_RESULTS = 50
 
@@ -16,16 +16,17 @@ const MAX_RESULTS = 50
  * `items`: [{ key, name, aliases: string[], slug, companyId, ids, total, byWarehouse: [[name, qty]] }]
  * (one per product, totals over all warehouses). A result opens its product
  * type with the company selected. On desktop each result also has "Last sold to":
- * the customers this item last went to.
+ * the customers this item last went to, and (with `showLastPurchased`) "Last
+ * purchased": the suppliers it last came from.
  */
-export default function InventorySearch({ items, multiWarehouse = false }) {
+export default function InventorySearch({ items, multiWarehouse = false, showLastPurchased = false }) {
   const [query, setQuery] = useState('')
-  const [history, setHistory] = useState(null) // { name, rows | null, error }
+  const [history, setHistory] = useState(null) // { kind: 'sold' | 'purchased', name, rows | null, error }
 
-  async function openHistory(item) {
-    setHistory({ name: item.name, rows: null })
-    const r = await getItemLastSales(item.ids)
-    setHistory(h => (h && h.name === item.name ? { name: item.name, rows: r.data || [], error: r.error } : h))
+  async function openHistory(item, kind) {
+    setHistory({ kind, name: item.name, rows: null })
+    const r = await (kind === 'purchased' ? getItemLastPurchases : getItemLastSales)(item.ids)
+    setHistory(h => (h && h.name === item.name && h.kind === kind ? { kind, name: item.name, rows: r.data || [], error: r.error } : h))
   }
 
   // Each item is searchable by its real name and by every other name (Item names)
@@ -105,11 +106,20 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
                     {/* Desktop only */}
                     <button
                       type="button"
-                      onClick={() => openHistory(i)}
+                      onClick={() => openHistory(i, 'sold')}
                       className="hidden md:inline-flex shrink-0 items-center gap-2 px-4 text-sm font-medium text-brand border-l border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
                     >
                       <History size={16} /> Last sold to
                     </button>
+                    {showLastPurchased && (
+                      <button
+                        type="button"
+                        onClick={() => openHistory(i, 'purchased')}
+                        className="hidden md:inline-flex shrink-0 items-center gap-2 px-4 text-sm font-medium text-brand border-l border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+                      >
+                        <PackagePlus size={16} /> Last purchased
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -125,7 +135,7 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold">Last sold to</h2>
+              <h2 className="text-lg font-bold">{history.kind === 'purchased' ? 'Last purchased from' : 'Last sold to'}</h2>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 break-words">{history.name}</p>
             </div>
             <button
@@ -142,14 +152,18 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
           ) : history.error ? (
             <p className="py-8 text-center text-red-600 dark:text-red-400">{history.error}</p>
           ) : history.rows.length === 0 ? (
-            <p className="py-8 text-center text-neutral-500 dark:text-neutral-400">This item hasn&apos;t been sold on any challan yet.</p>
+            <p className="py-8 text-center text-neutral-500 dark:text-neutral-400">
+              {history.kind === 'purchased'
+                ? 'No purchase bill has this item yet.'
+                : 'This item hasn\u2019t been sold on any challan yet.'}
+            </p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400 border-b border-neutral-200 dark:border-neutral-800">
                   <th className="py-2 pr-3 font-medium">Date</th>
-                  <th className="py-2 pr-3 font-medium">Customer</th>
-                  <th className="py-2 pr-3 font-medium">Challan</th>
+                  <th className="py-2 pr-3 font-medium">{history.kind === 'purchased' ? 'Supplier' : 'Customer'}</th>
+                  <th className="py-2 pr-3 font-medium">{history.kind === 'purchased' ? 'Bill' : 'Challan'}</th>
                   <th className="py-2 pr-3 font-medium text-right">Qty</th>
                   <th className="py-2 font-medium text-right">Rate</th>
                 </tr>
@@ -158,10 +172,13 @@ export default function InventorySearch({ items, multiWarehouse = false }) {
                 {history.rows.map(r => (
                   <tr key={r.id}>
                     <td className="py-2.5 pr-3 whitespace-nowrap">{formatDate(r.date)}</td>
-                    <td className="py-2.5 pr-3 font-medium break-words">{r.customer}</td>
+                    <td className="py-2.5 pr-3 font-medium break-words">{history.kind === 'purchased' ? r.supplier : r.customer}</td>
                     <td className="py-2.5 pr-3 whitespace-nowrap">
-                      <Link href={`/dashboard/challans/${r.challanId}`} className="text-brand hover:underline">
-                        {r.challanNumber}
+                      <Link
+                        href={history.kind === 'purchased' ? `/dashboard/purchases/${r.purchaseId}` : `/dashboard/challans/${r.challanId}`}
+                        className="text-brand hover:underline"
+                      >
+                        {history.kind === 'purchased' ? (r.purchaseNumber || 'View bill') : r.challanNumber}
                       </Link>
                     </td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatQty(r.quantity)}</td>
