@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { FileText, Printer, FileSpreadsheet, IndianRupee, Settings, UserCircle, ChevronRight, Search } from 'lucide-react'
+import { FileText, Printer, FileSpreadsheet, IndianRupee, Settings, UserCircle, ChevronRight, Search, Sun } from 'lucide-react'
 import { getDashboardStats } from '@/app/actions/dashboard'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { getPendingCount } from '@/app/actions/pending-items'
@@ -76,7 +76,7 @@ export default async function HomePage() {
           </span>
           <h1 className="flex-1 min-w-0 text-[19px] font-semibold truncate">{tenantName}</h1>
           <Link href="/dashboard/account" aria-label="Account" className="grid place-items-center w-11 h-11 -mr-2.5 rounded-full hover:bg-neutral-100 dark:hover:bg-white/10">
-            <UserCircle size={24} strokeWidth={1.8} />
+            <Sun size={24} strokeWidth={1.8} />
           </Link>
         </header>
 
@@ -102,7 +102,6 @@ export default async function HomePage() {
                     </Link>
                   )}
                 </div>
-                <div className="px-1.5"><Bars days={days} peak={peak} /></div>
               </>
             )}
             {actions.length > 0 && (
@@ -121,27 +120,15 @@ export default async function HomePage() {
           </div>
         )}
 
-        {todo.length > 0 && (
-          <ListCard>
-            {todo.map(t => <RowLink key={t.key} href={t.href} title={t.title} hint={t.hint} />)}
-          </ListCard>
-        )}
-
         {tabs.flatMap(t => t.groups).map(g => (
-          <section key={g.label} className="flex flex-col gap-2.5">
-            <h2 className="px-1 text-base font-medium text-neutral-600 dark:text-neutral-400">{g.label}</h2>
-            <div className="grid grid-cols-4 gap-x-2 gap-y-4">
-              {g.links.map(l => <Tile key={l.key} href={l.href} label={l.label} icon={NAV_ICONS[l.key]} badge={badges[l.key]} />)}
-            </div>
-          </section>
+          <TileCard key={g.label} title={g.label}>
+            {g.links.map(l => <Tile key={l.key} href={l.href} label={l.label} icon={NAV_ICONS[l.key]} badge={badges[l.key]} />)}
+          </TileCard>
         ))}
-        <section className="flex flex-col gap-2.5">
-          <h2 className="px-1 text-base font-medium text-neutral-600 dark:text-neutral-400">Settings</h2>
-          <div className="grid grid-cols-4 gap-x-2 gap-y-4">
-            {role === 'owner' && <Tile href="/dashboard/settings" label="Settings" icon={Settings} />}
-            <Tile href="/dashboard/account" label="Account" icon={UserCircle} />
-          </div>
-        </section>
+        <TileCard title="Settings">
+          {role === 'owner' && <Tile href="/dashboard/settings" label="Settings" icon={Settings} />}
+          <Tile href="/dashboard/account" label="Account" icon={UserCircle} />
+        </TileCard>
       </div>
 
       {/* ===== Computer ===== */}
@@ -296,14 +283,23 @@ function Bars({ days, peak, tall }) {
   )
 }
 
+function TileCard({ title, children }) {
+  return (
+    <section className="flex flex-col gap-3.5 px-2.5 pt-4 pb-3.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+      <h2 className="px-2 text-[17px] font-semibold">{title}</h2>
+      <div className="grid grid-cols-4 gap-y-4">{children}</div>
+    </section>
+  )
+}
+
 function Tile({ href, label, icon: Icon, badge }) {
   return (
-    <Link href={href} prefetch={false} className="relative flex flex-col items-center gap-2 text-[13px] font-medium leading-tight text-center">
-      <span className="grid place-items-center w-14 h-14 rounded-[18px] bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+    <Link href={href} prefetch={false} className="relative flex flex-col items-center gap-[7px] px-0.5 text-[13px] font-medium leading-tight text-center">
+      <span className="grid place-items-center w-[54px] h-[54px] rounded-[18px] bg-[color-mix(in_srgb,var(--color-brand)_45%,white)] text-[#131315] dark:bg-[color-mix(in_srgb,var(--color-brand)_18%,transparent)] dark:text-neutral-50">
         {Icon && <Icon size={24} strokeWidth={1.8} />}
       </span>
       {badge > 0 && (
-        <span className="absolute -top-1.5 right-[calc(50%-36px)] grid place-items-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-brand text-brand-contrast text-xs font-semibold tabular-nums">{badge}</span>
+        <span className="absolute -top-[5px] left-1/2 ml-[13px] grid place-items-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#B42318] text-white text-[13px] font-semibold tabular-nums">{badge}</span>
       )}
       {label}
     </Link>

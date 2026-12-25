@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, FileText, Layers, ShoppingBag, BarChart3, Settings, Plus, LogOut } from 'lucide-react'
+import { Home, FileText, Layers, Truck, BarChart3, Settings, Plus, LogOut } from 'lucide-react'
 import ThemeToggle from '@/components/theme-toggle'
 import TenantSwitcher from './tenant-switcher'
 import { logout } from '@/app/actions/auth'
 import { visibleNav, locate } from '@/lib/nav'
 
-const TAB_ICONS = { sell: FileText, stock: Layers, buy: ShoppingBag, reports: BarChart3 }
+const TAB_ICONS = { sell: FileText, stock: Layers, buy: Truck, reports: BarChart3 }
 
 /**
  * App navigation. Desktop: a dark bar with the work tabs (Today, Sell, Stock,
@@ -86,10 +86,10 @@ export default function AppNav({ tenantName = 'ArchiTrack', logoUrl, role, permi
         )}
       </div>
 
-      {/* Phone: bottom tab bar */}
+      {/* Phone: floating tab bar */}
       <nav
         aria-label="Main"
-        className={`${focused ? 'hidden' : ''} md:hidden print:hidden fixed bottom-0 inset-x-0 z-30 grid auto-cols-fr grid-flow-col px-1.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-white dark:bg-[#1D1D20] border-t border-neutral-100 dark:border-[#2B2B30] text-[13px]`}
+        className={`${focused ? 'hidden' : ''} md:hidden print:hidden fixed left-3 right-3 bottom-[max(14px,env(safe-area-inset-bottom))] z-30 grid auto-cols-fr grid-flow-col h-[70px] p-[5px] rounded-[35px] text-[13px] backdrop-blur-xl backdrop-saturate-[1.8] bg-white/[0.62] border border-white/85 shadow-[0_8px_28px_rgba(19,19,21,0.16),0_0_0_1px_rgba(19,19,21,0.06)] dark:bg-[#1D1D20]/70 dark:border-white/10 dark:shadow-[0_8px_28px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.04)]`}
       >
         <BottomTab href="/dashboard" label="Home" icon={Home} active={onHome || here.tab === null} />
         {tabs.map(t => (
@@ -121,11 +121,11 @@ function BottomTab({ href, label, icon: Icon, active }) {
       href={href}
       prefetch={false}
       aria-current={active ? 'page' : undefined}
-      className={`flex flex-col items-center justify-center gap-1 min-h-[52px] ${active ? 'text-neutral-900 dark:text-neutral-50 font-semibold' : 'text-neutral-600 dark:text-neutral-400 font-medium'}`}
+      className={`flex flex-col items-center justify-center gap-[3px] rounded-[29px] ${active
+        ? 'font-semibold text-brand-contrast bg-[color-mix(in_srgb,var(--color-brand)_62%,transparent)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)] dark:bg-brand dark:shadow-none'
+        : 'font-medium text-neutral-600 dark:text-neutral-400'}`}
     >
-      <span className={`grid place-items-center w-[52px] h-[30px] rounded-full ${active ? 'bg-brand text-brand-contrast' : ''}`}>
-        <Icon size={22} strokeWidth={1.8} />
-      </span>
+      <span className="grid place-items-center h-[26px]"><Icon size={22} strokeWidth={1.8} /></span>
       {label}
     </Link>
   )
