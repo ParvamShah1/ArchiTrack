@@ -1,15 +1,16 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Check } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import SupplierChoice from '@/components/purchases/supplier-choice'
+import { Sheet } from '@/components/purchases/ui'
 import { setProductTypeSupplier, setCompanySupplier } from '@/app/actions/purchase-orders'
 
 export default function SuppliersEditor({ productTypes, companies, creditors }) {
   const [typeSupplier, setTypeSupplier] = useState(() => Object.fromEntries(productTypes.map(t => [t.id, t.supplierId || ''])))
   const [companySupplier, setCompanySupplierState] = useState(() => Object.fromEntries(companies.map(c => [c.id, c.supplierId || ''])))
   const [open, setOpen] = useState({})
-  const [saved, setSaved] = useState(null)
-  const [error, setError] = useState('')
+  const [choosing, setChoosing] = useState(null) // { kind, id, name, value, noneLabel }
 
   const companiesByType = useMemo(() => {
     const m = {}
@@ -18,27 +19,13 @@ export default function SuppliersEditor({ productTypes, companies, creditors }) 
   }, [companies])
   const nameOf = (id) => creditors.find(c => c.id === id)?.name
 
-  function flash(key) {
-    setSaved(key)
-    setTimeout(() => setSaved(s => (s === key ? null : s)), 1500)
-  }
-
-  async function changeType(id, creditorId) {
-    const prev = typeSupplier[id]
-    setTypeSupplier(s => ({ ...s, [id]: creditorId }))
-    setError('')
-    const r = await setProductTypeSupplier(id, creditorId || null)
-    if (r.error) { setTypeSupplier(s => ({ ...s, [id]: prev })); return setError(r.error) }
-    flash(`t:${id}`)
-  }
-
-  async function changeCompany(id, creditorId) {
-    const prev = companySupplier[id]
-    setCompanySupplierState(s => ({ ...s, [id]: creditorId }))
-    setError('')
-    const r = await setCompanySupplier(id, creditorId || null)
-    if (r.error) { setCompanySupplierState(s => ({ ...s, [id]: prev })); return setError(r.error) }
-    flash(`c:${id}`)
+  async function save(value) {
+    const { kind, id } = choosing
+    const r = kind === 'type' ? await setProductTypeSupplier(id, value || null) : await setCompanySupplier(id, value || null)
+    if (r.error) return r.error
+    const set = kind === 'type' ? setTypeSupplier : setCompanySupplierState
+    set(s => ({ ...s, [id]: value }))
+    setChoosing(null)
   }
 
   if (creditors.length === 0) {
@@ -46,62 +33,88 @@ export default function SuppliersEditor({ productTypes, companies, creditors }) 
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {error && <p className="status-bad" role="alert">{error}</p>}
+    <div className="flex flex-col gap-4">
       {productTypes.map(t => {
         const list = companiesByType[t.name.toLowerCase()] || []
         const overrides = list.filter(c => companySupplier[c.id]).length
         const typeName = nameOf(typeSupplier[t.id])
         return (
-          <div key={t.id} className="card">
-            <div className="p-4 flex flex-col md:flex-row md:items-center gap-2.5 md:gap-4">
-              <div className="flex-1 min-w-0 flex flex-col gap-px">
-                <span className="row-title">{t.name}</span>
-                <span className="row-sub tabular-nums">
+          <div key={t.id} className="list-card">
+            <SupplierRow
+              name={t.name}
+              supplier={typeName || 'No supplier'}
+              onClick={() => setChoosing({ kind: 'type', id: t.id, name: t.name, value: typeSupplier[t.id], noneLabel: 'No supplier' })}
+            />
+            {list.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setOpen(o => ({ ...o, [t.id]: !o[t.id] }))}
+                aria-expanded={!!open[t.id]}
+                className="w-full min-h-[48px] py-2 flex items-center justify-between gap-2 text-left muted"
+              >
+                <span>
                   {list.length} compan{list.length === 1 ? 'y' : 'ies'}
                   {overrides > 0 && `, ${overrides} from a different supplier`}
                 </span>
-              </div>
-              <div className="flex items-center gap-2 md:w-80">
-                <select value={typeSupplier[t.id]} onChange={(e) => changeType(t.id, e.target.value)} className="field" aria-label={`Supplier for ${t.name}`}>
-                  <option value="">No supplier</option>
-                  {creditors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                <span className="w-5 shrink-0 status-ok" aria-live="polite">{saved === `t:${t.id}` && <Check size={20} aria-label="Saved" />}</span>
-              </div>
-            </div>
-            {list.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setOpen(o => ({ ...o, [t.id]: !o[t.id] }))}
-                  aria-expanded={!!open[t.id]}
-                  className={`w-full px-4 min-h-[48px] flex items-center gap-2 text-left border-t border-neutral-100 dark:border-neutral-800 muted hover:bg-neutral-50 dark:hover:bg-white/5 ${open[t.id] ? '' : 'rounded-b-2xl'}`}
-                >
-                  {open[t.id] ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                  A company comes from someone else?
-                </button>
-                {open[t.id] && (
-                  <ul className="px-4 divide-y divide-neutral-100 dark:divide-neutral-800 border-t border-neutral-100 dark:border-neutral-800">
-                    {list.map(c => (
-                      <li key={c.id} className="py-3 flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
-                        <span className="flex-1 font-semibold">{c.name}</span>
-                        <div className="flex items-center gap-2 md:w-80">
-                          <select value={companySupplier[c.id]} onChange={(e) => changeCompany(c.id, e.target.value)} className="field" aria-label={`Supplier for ${c.name}`}>
-                            <option value="">{typeName ? `Same as ${t.name} (${typeName})` : `Same as ${t.name}`}</option>
-                            {creditors.map(cr => <option key={cr.id} value={cr.id}>{cr.name}</option>)}
-                          </select>
-                          <span className="w-5 shrink-0 status-ok" aria-live="polite">{saved === `c:${c.id}` && <Check size={20} aria-label="Saved" />}</span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+                {open[t.id] ? <ChevronUp size={20} className="shrink-0" /> : <ChevronDown size={20} className="shrink-0" />}
+              </button>
             )}
+            {open[t.id] && list.map(c => (
+              <SupplierRow
+                key={c.id}
+                name={c.name}
+                supplier={nameOf(companySupplier[c.id]) || (typeName ? `Same as ${t.name} (${typeName})` : `Same as ${t.name}`)}
+                onClick={() => setChoosing({ kind: 'company', id: c.id, name: c.name, value: companySupplier[c.id], noneLabel: `Same as ${t.name}` })}
+              />
+            ))}
           </div>
         )
       })}
+
+      {choosing && <ChooseSupplier choosing={choosing} creditors={creditors} onSave={save} onClose={() => setChoosing(null)} />}
     </div>
+  )
+}
+
+function SupplierRow({ name, supplier, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`Change the supplier for ${name}`} className="row w-full text-left">
+      <span className="flex-1 min-w-0 flex flex-col gap-px">
+        <span className="row-title">{name}</span>
+        <span className="row-sub break-words">{supplier}</span>
+      </span>
+      <span className="shrink-0 text-[15px] font-semibold muted">Change</span>
+    </button>
+  )
+}
+
+function ChooseSupplier({ choosing, creditors, onSave, onClose }) {
+  const [value, setValue] = useState(choosing.value)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setBusy(true)
+    setError('')
+    const failed = await onSave(value)
+    if (failed) {
+      setError(failed)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={`Supplier for ${choosing.name}`}
+      onClose={onClose}
+      footer={
+        <button type="button" onClick={save} disabled={busy} className="btn btn-primary btn-lg">
+          {busy ? 'Saving…' : 'Save supplier'}
+        </button>
+      }
+    >
+      <SupplierChoice creditors={creditors} value={value} onChange={setValue} noneLabel={choosing.noneLabel} />
+      {error && <p className="status-bad" role="alert">{error}</p>}
+    </Sheet>
   )
 }

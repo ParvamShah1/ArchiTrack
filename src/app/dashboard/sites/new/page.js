@@ -1,4 +1,4 @@
-import { createSite } from '@/app/actions/sites'
+import { createSite, getRecentSiteCustomers } from '@/app/actions/sites'
 import { getCustomer } from '@/app/actions/customers'
 import ScreenHeader from '@/components/ui/screen-header'
 import { redirect } from 'next/navigation'
@@ -7,36 +7,47 @@ import { isFeatureEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getPermissions } from '@/lib/permission-guard'
 import SalespersonPicker from '@/components/salesperson-picker'
+import CustomerChoice from './customer-choice'
 
 export default async function NewSitePage({ searchParams }) {
   const params = await searchParams
   const customerId = params.customer
 
-  if (!customerId) {
-    redirect('/dashboard/sites')
-  }
-
-  const [customer, tenant, perms] = await Promise.all([getCustomer(customerId), getTenant(), getPermissions()])
+  const [customer, tenant, perms, recent] = await Promise.all([
+    customerId ? getCustomer(customerId) : null,
+    getTenant(),
+    getPermissions(),
+    getRecentSiteCustomers(),
+  ])
   if (!perms['sites.create']) redirect('/dashboard/sites')
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
-  if (!customer) {
+  if (customerId && !customer) {
     redirect('/dashboard/sites')
   }
 
+  // The chosen customer first, then the others with recent sites
+  const customers = [customer, ...recent.map(r => r.customer).filter(c => c.id !== customer?.id)]
+    .filter(Boolean)
+    .map(c => ({ id: c.id, name: c.name }))
+
   async function handleCreate(formData) {
     'use server'
+    if (!customerId) return
     return createSite(customerId, formData)
   }
 
   return (
     <div>
       <ScreenHeader
-        back={`/dashboard/sites?customer=${encodeURIComponent(customerId)}`}
+        back={customerId ? `/dashboard/sites?customer=${encodeURIComponent(customerId)}` : '/dashboard/sites'}
         title="New site"
-        sub={customer.name}
       />
+
+      <div className="max-w-2xl mb-4">
+        <CustomerChoice customers={customers} selectedId={customer?.id} />
+      </div>
 
       <form action={handleCreate} className="max-w-2xl">
         <div className="flex flex-col gap-4 md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:p-6 dark:md:bg-neutral-900 dark:md:border-neutral-800">
@@ -48,7 +59,7 @@ export default async function NewSitePage({ searchParams }) {
               name="flat_number"
               required
               className="field"
-              placeholder="A-101, Flat 5B, Villa 3"
+              placeholder="Flat 5B or Villa 3"
             />
           </div>
 
@@ -60,7 +71,6 @@ export default async function NewSitePage({ searchParams }) {
                 id="owner_name"
                 name="owner_name"
                 className="field"
-                placeholder="Mr. Sharma"
               />
             </div>
             <div>
@@ -70,7 +80,6 @@ export default async function NewSitePage({ searchParams }) {
                 id="owner_phone"
                 name="owner_phone"
                 className="field"
-                placeholder="Phone number"
               />
             </div>
           </div>
@@ -83,7 +92,6 @@ export default async function NewSitePage({ searchParams }) {
               required
               rows={3}
               className="field resize-none"
-              placeholder="Complete address"
             />
           </div>
 
@@ -92,8 +100,9 @@ export default async function NewSitePage({ searchParams }) {
             <div>
               <label className="field-label">Salesperson (optional)</label>
               <SalespersonPicker
+                key={customer?.id || 'none'}
                 salespersons={salespersons}
-                defaultValue={customer.salesperson_ids || []}
+                defaultValue={customer?.salesperson_ids || []}
                 canAdd={perms['salespersons.manage']}
               />
               <p className="page-sub mt-1.5">Fills into challans for this site.</p>
@@ -106,7 +115,6 @@ export default async function NewSitePage({ searchParams }) {
                 id="salesperson"
                 name="salesperson"
                 className="field"
-                placeholder="Salesperson for this site"
               />
               <p className="page-sub mt-1.5">Fills into challans for this site.</p>
             </div>
@@ -124,7 +132,7 @@ export default async function NewSitePage({ searchParams }) {
         </div>
 
         <div className="action-bar">
-          <button type="submit" className="btn btn-primary btn-lg">Save site</button>
+          <button type="submit" disabled={!customer} className="btn btn-primary btn-lg">Save site</button>
         </div>
       </form>
     </div>

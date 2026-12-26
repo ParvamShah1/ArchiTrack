@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X } from 'lucide-react'
-import Modal from '@/components/modal'
+import Link from 'next/link'
+import SheetModal from '../sheet-modal'
 import SearchableSelect from '@/components/searchable-select'
 import { transferStock } from '@/app/actions/warehouses'
 
@@ -15,7 +15,7 @@ function itemLabel(item) {
  * Move stock of one product from one warehouse to another.
  * groupedData is the same warehouse → company → items map the page renders.
  */
-export default function TransferStockModal({ warehouses, groupedData, initialFromId, initialCompanyId, productType, onClose }) {
+export default function TransferStockModal({ warehouses, groupedData, initialFromId, initialCompanyId, productType, productTypes = [], slug, onClose }) {
   const router = useRouter()
   const [fromId, setFromId] = useState(initialFromId || warehouses[0]?.id || '')
   const [toId, setToId] = useState(() => warehouses.find(w => w.id !== (initialFromId || warehouses[0]?.id))?.id || '')
@@ -78,42 +78,38 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
   const toName = warehouses.find(w => w.id === toId)?.name
 
   return (
-    <Modal onClose={() => !saving && onClose()} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div>
-          <h2 className="text-xl font-semibold">Move stock</h2>
-          <p className="muted text-[15px]">
-            {productType} from one warehouse to another
-          </p>
-        </div>
-        <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
-          <X size={22} />
-        </button>
-      </div>
+    <SheetModal
+      title="Move stock"
+      sub={productType}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      busy={saving}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} disabled={saving} className="btn btn-secondary hidden md:inline-flex">
+            Cancel
+          </button>
+          <button type="submit" disabled={!canSubmit} className="btn btn-primary btn-lg md:h-12 md:text-base">
+            {saving ? 'Moving…' : 'Move stock'}
+          </button>
+        </>
+      )}
+    >
+        {productTypes.length > 1 && (
+          <div>
+            <p className="field-label">Product type</p>
+            <div className="chips">
+              {productTypes.map(t => (
+                <Link key={t.id} href={`/dashboard/inventory/${t.slug}?move=1`} prefetch={false} aria-current={t.slug === slug ? 'page' : undefined} className="chip">
+                  {t.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="field-label">From</label>
-            <SearchableSelect
-              value={fromId}
-              onChange={changeFrom}
-              options={warehouses.map(w => ({ value: w.id, label: w.name }))}
-              placeholder="From warehouse"
-              searchInPanel
-            />
-          </div>
-          <div>
-            <label className="field-label">To</label>
-            <SearchableSelect
-              value={toId}
-              onChange={(id) => { if (id) setToId(id) }}
-              options={warehouses.filter(w => w.id !== fromId).map(w => ({ value: w.id, label: w.name }))}
-              placeholder="To warehouse"
-              searchInPanel
-            />
-          </div>
-        </div>
+        <WarehouseChoice label="From" value={fromId} onChange={changeFrom} warehouses={warehouses} />
+        <WarehouseChoice label="To" value={toId} onChange={(id) => { if (id) setToId(id) }} warehouses={warehouses.filter(w => w.id !== fromId)} />
 
         <div>
           <label className="field-label">Company</label>
@@ -144,7 +140,7 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label htmlFor="transfer-qty" className="field-label">
               Quantity{selectedItem ? ` (up to ${max})` : ''}
@@ -159,7 +155,6 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
               onChange={(e) => setQuantity(e.target.value)}
               disabled={!selectedItem}
               className="field tabular-nums"
-              placeholder="0"
             />
             {selectedItem && Number.isInteger(qty) && qty > max && (
               <p className="status-bad text-[15px] mt-1">Only {max} in stock</p>
@@ -184,16 +179,30 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
         )}
 
         {error && <p className="status-bad">{error}</p>}
+    </SheetModal>
+  )
+}
 
-        <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
-          <button type="button" onClick={onClose} disabled={saving} className="btn btn-secondary flex-1">
-            Cancel
-          </button>
-          <button type="submit" disabled={!canSubmit} className="btn btn-primary flex-1">
-            {saving ? 'Moving…' : 'Move stock'}
-          </button>
+/** One warehouse: chips for a few, a list you can search for many. */
+function WarehouseChoice({ label, value, onChange, warehouses }) {
+  return (
+    <div>
+      <p className="field-label">{label}</p>
+      {warehouses.length <= 4 ? (
+        <div className="chips">
+          {warehouses.map(w => (
+            <button key={w.id} type="button" onClick={() => onChange(w.id)} aria-pressed={w.id === value} className="chip">{w.name}</button>
+          ))}
         </div>
-      </form>
-    </Modal>
+      ) : (
+        <SearchableSelect
+          value={value}
+          onChange={onChange}
+          options={warehouses.map(w => ({ value: w.id, label: w.name }))}
+          placeholder="Choose warehouse"
+          searchInPanel
+        />
+      )}
+    </div>
   )
 }

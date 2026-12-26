@@ -8,7 +8,7 @@ import { Search } from 'lucide-react'
  * Search box for the customer list. Writes the `q` query key after a short
  * pause and goes back to page 1, the same way the shared SearchInput does.
  */
-export default function CustomerSearch({ placeholder = 'Search customers' }) {
+export default function CustomerSearch({ placeholder = 'Name, phone, area, city or station' }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()

@@ -17,9 +17,10 @@ const MAX_RESULTS = 50
  * (one per product, totals over all warehouses). A result opens its product
  * type with the company selected. On desktop each result also has "Last sold to":
  * the customers this item last went to, and (with `showLastPurchased`) "Last
- * purchased": the suppliers it last came from.
+ * purchased": the suppliers it last came from. `header` sits above the box on a
+ * phone and beside it on a computer; `onOpen` hears which result was clicked.
  */
-export default function InventorySearch({ items, multiWarehouse = false, showLastPurchased = false }) {
+export default function InventorySearch({ items, multiWarehouse = false, showLastPurchased = false, header = null, onOpen }) {
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState(null) // { kind: 'sold' | 'purchased', name, rows | null, error }
 
@@ -54,19 +55,22 @@ export default function InventorySearch({ items, multiWarehouse = false, showLas
   const shown = matches.slice(0, MAX_RESULTS)
 
   return (
-    <div className="mb-5">
-      <label className="search">
-        <Search size={20} />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={items.some(i => i.aliases?.length)
-            ? 'Search name, other name, company, size'
-            : 'Search company, type, size, thickness'}
-          aria-label="Search stock"
-        />
-      </label>
+    <div>
+      <div className="md:flex md:items-center md:justify-between md:gap-6">
+        {header}
+        {items.length > 0 && (
+          <label className="search md:flex-1 md:max-w-sm">
+            <Search size={21} strokeWidth={1.8} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search any item"
+              aria-label="Search any item by name, other name, company, size or thickness"
+            />
+          </label>
+        )}
+      </div>
 
       {words.length > 0 && (
         matches.length === 0 ? (
@@ -82,6 +86,12 @@ export default function InventorySearch({ items, multiWarehouse = false, showLas
                 <li key={i.key} className="flex items-center gap-2">
                   <Link
                     href={`/dashboard/inventory/${i.slug}?company=${i.companyId}`}
+                    onClick={(e) => {
+                      // A new tab or window leaves this one as it is
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                      setQuery('')
+                      onOpen?.(i)
+                    }}
                     className="row flex-1 min-w-0 -mx-1 px-1 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
                   >
                     <span className="flex-1 min-w-0 flex flex-col gap-px">
@@ -98,7 +108,7 @@ export default function InventorySearch({ items, multiWarehouse = false, showLas
                     </span>
                     <span className="shrink-0 flex flex-col items-end text-right">
                       <span className={`row-value ${i.total > 0 ? '' : 'status-bad'}`}>{formatQty(i.total)}</span>
-                      <span className="row-sub">in stock</span>
+                      <span className="row-sub font-semibold">in stock</span>
                     </span>
                     <ChevronRight size={20} className="shrink-0 muted" />
                   </Link>

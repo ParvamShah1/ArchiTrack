@@ -3,8 +3,7 @@
 import { updateLaminate } from '@/app/actions/laminates'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X } from 'lucide-react'
-import Modal from '@/components/modal'
+import PhoneScreen from '../phone-screen'
 import { PhotoInput, laminatePhotoPaths } from './laminate-photo'
 import { rateInputValue } from '@/lib/laminate-rate'
 
@@ -33,15 +32,18 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-5 md:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
-        <div className="flex justify-between items-center gap-3 mb-4">
-          <h3 className="text-[22px] font-semibold leading-tight">Edit laminate</h3>
-          <button type="button" onClick={onClose} className="btn-icon-plain -mr-2" aria-label="Close">
-            <X size={22} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <PhoneScreen
+      onClose={onClose}
+      keepOpen
+      title="Edit laminate"
+      sub={laminate.model_name}
+      footer={
+        <button type="submit" form="edit-laminate" disabled={isSubmitting} className="btn btn-primary btn-lg w-full">
+          {isSubmitting ? 'Saving...' : 'Save laminate'}
+        </button>
+      }
+    >
+        <form id="edit-laminate" onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
             <div>
               <label htmlFor="room" className="field-label">Room</label>
@@ -127,16 +129,7 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
               className="field resize-none"
             />
           </div>
-
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1">
-              {isSubmitting ? 'Saving...' : 'Save laminate'}
-            </button>
-            <button type="button" onClick={onClose} className="btn btn-secondary">
-              Cancel
-            </button>
-          </div>
         </form>
-    </Modal>
+    </PhoneScreen>
   )
 }

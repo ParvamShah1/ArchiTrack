@@ -3,9 +3,11 @@ import Link from 'next/link'
 import { getPurchase } from '@/app/actions/purchases'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
-import { formatDate } from '@/lib/utils'
 import ScreenHeader from '@/components/ui/screen-header'
+import PhoneSearch from '@/components/purchases/phone-search'
+import { BTN_CELL, Figure, rupees, shortDate } from '@/components/purchases/ui'
 import PurchasePrint from './purchase-print'
+import { BillItems, BillTotals } from './bill-lines'
 import DeletePurchaseButton from '../delete-purchase-button'
 import { getPermissions } from '@/lib/permission-guard'
 import './print-styles.css'
@@ -23,26 +25,33 @@ export default async function PurchaseViewPage({ params }) {
 
   const canEdit = perms['purchases.edit']
   const canDelete = perms['purchases.delete']
+  const canOpenCreditor = !!purchase.creditor?.id && isFeatureEnabled(tenant, 'creditors') && perms['creditors.view']
   // Paying happens on the creditor's ledger, so the link needs what that screen needs
-  const canPay = !!purchase.creditor?.id && isFeatureEnabled(tenant, 'creditors')
-    && perms['creditors.view'] && perms['creditors.ledger'] && perms['creditors.payments']
+  const canPay = canOpenCreditor && perms['creditors.ledger'] && perms['creditors.payments']
   const creditorName = purchase.creditor?.name || '—'
 
   return (
-    <div>
+    <div className="md:max-w-3xl print:max-w-none">
       <ScreenHeader
         back="/dashboard/purchases"
         backLabel="Back to purchase bills"
         title={purchase.purchase_number ? `Bill ${purchase.purchase_number}` : 'Purchase bill'}
-        sub={`${creditorName}, ${formatDate(purchase.date)}`}
-      />
+        sub={`${creditorName}, ${shortDate(purchase.date)}`}
+      >
+        <PhoneSearch />
+      </ScreenHeader>
 
-      <div className="hero mb-4 flex items-end justify-between gap-3 print:hidden">
-        <div className="flex flex-col gap-2">
-          <span className="hero-label">Total</span>
-          <span className="hero-value">₹{Number(purchase.total_amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-        </div>
-        {purchase.rates_pending && <span className="text-[15px] font-semibold text-[#F2B366]">Rates pending</span>}
+      <div className="flex flex-col gap-4 mb-4 print:hidden">
+        <Figure
+          label="Total"
+          value={rupees(purchase.total_amount)}
+          note={purchase.rates_pending && <span className="status-warn">Rates pending</span>}
+        />
+        {canPay && (
+          <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary btn-lg !h-14 w-full md:w-auto md:self-start">
+            <span className="truncate">Pay {creditorName}</span>
+          </Link>
+        )}
       </div>
 
       <PurchasePrint
@@ -51,27 +60,33 @@ export default async function PurchaseViewPage({ params }) {
         downloadPrimary={!canPay}
         actions={
           <>
-            {canPay && (
-              <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary order-first w-full md:w-auto">
-                Pay {creditorName}
-              </Link>
-            )}
-            {canEdit && (
-              <Link href={`/dashboard/purchases/${id}/edit`} className="btn btn-secondary flex-1 md:flex-none">
-                Edit bill
-              </Link>
-            )}
+            {canEdit && <Link href={`/dashboard/purchases/${id}/edit`} className={BTN_CELL}>Edit bill</Link>}
+            {canOpenCreditor && <Link href={`/dashboard/creditors/${purchase.creditor.id}`} className={BTN_CELL}>Creditor</Link>}
           </>
         }
-      />
+      >
+        <section className="flex flex-col gap-2.5">
+          <h2 className="section-title">Items</h2>
+          <div className="list-card">
+            <BillItems purchase={purchase} editHref={canEdit ? `/dashboard/purchases/${id}/edit` : null} />
+          </div>
+        </section>
+        <div className="list-card"><BillTotals purchase={purchase} /></div>
+        {purchase.notes && (
+          <section className="flex flex-col gap-1.5">
+            <h2 className="section-title">Notes</h2>
+            <p className="whitespace-pre-line break-words">{purchase.notes}</p>
+          </section>
+        )}
+      </PurchasePrint>
 
       {canDelete && (
-        <div className="mt-2 print:hidden">
+        <div className="mt-4 print:hidden">
           <DeletePurchaseButton
             purchaseId={purchase.id}
             purchaseNumber={purchase.purchase_number}
             creditorName={purchase.creditor?.name}
-            date={formatDate(purchase.date)}
+            date={shortDate(purchase.date)}
             label="Delete bill"
             redirectTo="/dashboard/purchases"
           />

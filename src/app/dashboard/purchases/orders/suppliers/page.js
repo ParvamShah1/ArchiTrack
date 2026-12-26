@@ -5,6 +5,7 @@ import { can } from '@/lib/permission-guard'
 import { getSupplierSetup } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
+import PhoneSearch from '@/components/purchases/phone-search'
 import SuppliersEditor from './suppliers-editor'
 
 // Purchases → Purchase orders → Suppliers: who supplies each product type,
@@ -18,18 +19,22 @@ export default async function SuppliersPage() {
 
   return (
     <div className="md:max-w-3xl">
-      <ScreenHeader back="/dashboard/purchases/orders" backLabel="Back to purchase orders" title="Suppliers" />
-      <p className="muted mb-5">
-        Choose who supplies each product type. Low items then go into the right order. If one company comes from
-        someone else, set it under the product type. If a single item comes from someone else, set it on that item in{' '}
-        <Link href="/dashboard/inventory/setup" className="link">Set up items</Link>
-        {' '}(it wins over the company and product type). Suppliers are your <Link href="/dashboard/creditors" className="link">Creditors</Link>.
+      <ScreenHeader back="/dashboard/purchases/orders" backLabel="Back to purchase orders" title="Suppliers">
+        <PhoneSearch />
+      </ScreenHeader>
+      <p className="muted mb-4">
+        Choose who supplies each product type, or a single company under it. Low items then go into the right order.
       </p>
       {setup.error ? (
         <p className="status-bad">{setup.error}</p>
       ) : (
         <SuppliersEditor productTypes={setup.productTypes} companies={setup.companies} creditors={setup.creditors} />
       )}
+      <p className="muted mt-4">
+        If one item comes from someone else, set it on that item in{' '}
+        <Link href="/dashboard/inventory/setup" className="link">Set up items</Link>; it wins over the company and product type.
+        Suppliers are your <Link href="/dashboard/creditors" className="link">Creditors</Link>.
+      </p>
     </div>
   )
 }

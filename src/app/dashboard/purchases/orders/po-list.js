@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, ChevronRight, X } from 'lucide-react'
-import Modal from '@/components/modal'
-import SearchableSelect from '@/components/searchable-select'
 import ScreenHeader from '@/components/ui/screen-header'
 import { useCan } from '@/components/permissions-context'
-import { PO_STATUS, poDate } from '@/lib/purchase-orders'
+import { PO_STATUS } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
+import SupplierChoice from '@/components/purchases/supplier-choice'
+import { useOpenBeside } from '@/components/purchases/open-row'
+import { AddLabel, BTN_ADD, BTN_CELL, BTN_GRID, BTN_SOFT, LIST_HEADER, ROW_ON, Sheet, SwitchMark, shortDate } from '@/components/purchases/ui'
 import { makePOsFromLowStock, setPOAutoCreate, createPurchaseOrder } from '@/app/actions/purchase-orders'
 
 const BASE = '/dashboard/purchases/orders'
@@ -30,22 +30,28 @@ const STATUS_CLASS = {
   cancelled: 'status-bad',
 }
 
+const items = (n) => `${n} item${n === 1 ? '' : 's'}`
+
 function itemsLine(o) {
   return o.status === 'draft'
-    ? `${o.lineCount} of ${o.allLines} item${o.allLines === 1 ? '' : 's'} ticked, ${formatQty(o.ordered)} qty`
-    : `${o.lineCount} item${o.lineCount === 1 ? '' : 's'}, ${formatQty(o.received)} of ${formatQty(o.ordered)} received`
+    ? `${o.lineCount} of ${items(o.allLines)} ticked, ${formatQty(o.ordered)} qty`
+    : `${items(o.lineCount)}, ${formatQty(o.received)} of ${formatQty(o.ordered)} received`
 }
 
-function dateLine(o) {
-  return o.sentAt ? `sent ${poDate(o.sentAt)}` : poDate(o.createdAt)
+// Phone, second line on the right: what is still open about the order
+function openLine(o) {
+  if (o.status === 'draft') return o.lineCount < o.allLines ? `${o.lineCount} of ${o.allLines} ticked` : ''
+  if (o.status === 'sent' || o.status === 'partly_received') return `${formatQty(o.received)} of ${formatQty(o.ordered)} came`
+  return PO_STATUS[o.status]?.label
 }
 
-export default function POList({ tab, orders, counts, creditors, isOwner, autoCreate, stockAlertsOn, tabs = null }) {
+export default function POList({ tab, orders, counts, creditors, isOwner, autoCreate, stockAlertsOn, search = null, selectedId = null, panel = null }) {
   const router = useRouter()
   const can = useCan()
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState('')
   const [newOpen, setNewOpen] = useState(false)
+  const { openId, isOpening, open } = useOpenBeside(selectedId)
 
   async function makeFromLowStock() {
     setBusy('make')
@@ -71,21 +77,19 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
 
   return (
     <div>
-      <ScreenHeader title="Purchase orders" sub={waiting > 0 ? `${waiting} waiting for goods` : undefined}>
-        <button
-          type="button"
-          onClick={() => setNewOpen(true)}
-          aria-label="New order"
-          className="inline-grid place-items-center shrink-0 w-[46px] h-[46px] rounded-full bg-brand text-brand-contrast hover:bg-brand-dark transition-colors md:hidden"
+      <div className={LIST_HEADER}>
+        <ScreenHeader
+          back="/dashboard/buy"
+          backLabel="Back to Buy"
+          title="Purchase orders"
+          sub={waiting > 0 ? <span className="hidden md:inline">{waiting} waiting for goods</span> : undefined}
         >
-          <Plus size={24} />
-        </button>
-        <button type="button" onClick={() => setNewOpen(true)} className="btn btn-primary hidden md:inline-flex">
-          <Plus size={20} /> New order
-        </button>
-      </ScreenHeader>
-
-      {tabs}
+          {search}
+          <button type="button" onClick={() => setNewOpen(true)} aria-label="New order" className={BTN_ADD}>
+            <AddLabel>New order</AddLabel>
+          </button>
+        </ScreenHeader>
+      </div>
 
       <div className="flex flex-col gap-4">
         <div className="chips" role="tablist" aria-label="Order status">
@@ -112,53 +116,63 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
                   <span className="flex-1 min-w-0 flex flex-col gap-px">
                     <span className={`row-title ${o.noSupplier && o.status === 'draft' ? 'text-[#8A4B00] dark:text-[#F2B366]' : ''}`}>{o.supplierName}</span>
                     <span className="row-sub">
-                      {o.poNumber}, {dateLine(o)}{o.autoCreated && o.status === 'draft' ? ', from low stock' : ''}
+                      {o.poNumber}, {shortDate(o.sentAt || o.createdAt)}{o.autoCreated && o.status === 'draft' ? ', from low stock' : ''}
                     </span>
-                    <span className="row-sub tabular-nums">{itemsLine(o)}</span>
                   </span>
-                  <span className={`shrink-0 text-[15px] ${STATUS_CLASS[o.status] || 'muted'}`}>{PO_STATUS[o.status]?.label}</span>
-                  <ChevronRight size={20} className="shrink-0 muted" />
+                  <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right tabular-nums">
+                    <span className="row-value">{items(o.lineCount)}</span>
+                    {openLine(o) && <span className={`text-[15px] font-semibold ${STATUS_CLASS[o.status] || 'muted'}`}>{openLine(o)}</span>}
+                  </span>
                 </Link>
               ))}
             </div>
 
-            {/* Computer: table */}
-            <div className="card overflow-hidden hidden md:block">
-              <div className="overflow-x-auto">
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>No.</th>
-                      <th>Supplier</th>
-                      <th>Date</th>
-                      <th>Items</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.map(o => (
-                      <tr key={o.id}>
-                        <td className="font-semibold whitespace-nowrap">
-                          <Link href={`${BASE}/${o.id}`} className="hover:underline underline-offset-[3px]">{o.poNumber}</Link>
-                        </td>
-                        <td>
-                          <Link href={`${BASE}/${o.id}`} className={o.noSupplier && o.status === 'draft' ? 'status-warn' : ''}>{o.supplierName}</Link>
-                          {o.autoCreated && o.status === 'draft' && <span className="ml-2 muted text-[15px]">from low stock</span>}
-                        </td>
-                        <td className="whitespace-nowrap muted">{dateLine(o)}</td>
-                        <td className="muted">{itemsLine(o)}</td>
-                        <td className={`whitespace-nowrap ${STATUS_CLASS[o.status] || 'muted'}`}>{PO_STATUS[o.status]?.label}</td>
+            {/* Computer: table, with the picked order beside it when there is room */}
+            <div className={`hidden md:grid items-start gap-[18px] ${panel ? 'lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]' : ''}`}>
+              <div className="card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>No.</th>
+                        <th>Supplier</th>
+                        <th>Date</th>
+                        <th>Items</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {orders.map(o => (
+                        <tr
+                          key={o.id}
+                          onClick={panel ? (e) => { if (!e.target.closest('a, button')) open(o.id) } : undefined}
+                          className={panel ? `lg:cursor-pointer ${openId === o.id ? ROW_ON : ''}` : ''}
+                        >
+                          <td className="font-semibold whitespace-nowrap">
+                            <Link href={`${BASE}/${o.id}`} className="hover:underline underline-offset-[3px]">{o.poNumber}</Link>
+                          </td>
+                          <td className={o.noSupplier && o.status === 'draft' ? 'status-warn' : ''}>
+                            {/* Beside the list when there is room, else the order's own screen */}
+                            <button type="button" onClick={() => open(o.id)} className="hidden lg:inline text-left">{o.supplierName}</button>
+                            <Link href={`${BASE}/${o.id}`} className="lg:hidden">{o.supplierName}</Link>
+                            {o.autoCreated && o.status === 'draft' && <span className="ml-2 muted font-normal text-[15px]">from low stock</span>}
+                          </td>
+                          <td className="whitespace-nowrap">{shortDate(o.sentAt || o.createdAt)}</td>
+                          <td className="muted">{itemsLine(o)}</td>
+                          <td className={`whitespace-nowrap ${STATUS_CLASS[o.status] || 'muted'}`}>{PO_STATUS[o.status]?.label}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
+              {panel && <section className={`card hidden lg:block lg:sticky lg:top-[142px] lg:max-h-[calc(100vh-160px)] lg:overflow-y-auto transition-opacity ${isOpening ? 'opacity-50' : ''}`}>{panel}</section>}
             </div>
           </>
         )}
 
         {stockAlertsOn && (
-          <button type="button" onClick={makeFromLowStock} disabled={busy === 'make'} className="btn btn-secondary w-full md:w-auto md:self-start">
+          <button type="button" onClick={makeFromLowStock} disabled={busy === 'make'} className={`${BTN_SOFT} w-full md:w-auto md:self-start`}>
             {busy === 'make' ? 'Making orders…' : 'Make orders from low stock'}
           </button>
         )}
@@ -179,26 +193,19 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
               onClick={toggleAuto}
               disabled={!isOwner || busy === 'auto'}
               title={isOwner ? '' : 'Only the owner can change this'}
-              className="grid place-items-center shrink-0 w-[58px] h-11 disabled:cursor-not-allowed"
+              className="grid place-items-center shrink-0 h-11 disabled:cursor-not-allowed"
             >
-              <span className={`relative block w-[58px] h-[34px] rounded-full transition-colors ${autoCreate ? 'bg-brand' : 'bg-neutral-300 dark:bg-neutral-700'}`}>
-                <span className={`absolute top-[3px] left-[3px] w-7 h-7 rounded-full bg-white shadow transition-transform ${autoCreate ? 'translate-x-6' : ''}`} />
-              </span>
+              <SwitchMark on={autoCreate} />
             </button>
           </div>
         )}
 
-        <div className="list-card md:max-w-xl">
-          <Link href={`${BASE}/suppliers`} className="row">
-            <span className="flex-1 row-title">Suppliers</span>
-            <ChevronRight size={20} className="shrink-0 muted" />
-          </Link>
+        <div className={BTN_GRID}>
+          <Link href={`${BASE}/suppliers`} className={BTN_CELL}>Suppliers</Link>
           {stockAlertsOn && can('inventory.stock_alerts') && (
-            <Link href="/dashboard/inventory/stock-alerts" className="row">
-              <span className="flex-1 row-title">Low stock</span>
-              <ChevronRight size={20} className="shrink-0 muted" />
-            </Link>
+            <Link href="/dashboard/inventory/stock-alerts" className={BTN_CELL}>Low stock</Link>
           )}
+          <Link href="/dashboard/purchases" className={BTN_CELL}>Purchase bills</Link>
         </div>
       </div>
 
@@ -223,36 +230,26 @@ function NewPOModal({ creditors, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[22px] p-5 md:p-6 w-full max-w-md max-h-[90dvh] overflow-visible">
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h2 className="text-xl font-semibold">New order</h2>
-          <p className="page-sub mt-0.5">Pick the supplier. If they already have a draft, you&apos;ll continue that one.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-2">
-          <X size={22} />
+    <Sheet
+      title="New order"
+      onClose={onClose}
+      footer={
+        <button type="button" onClick={create} disabled={!creditorId || busy} className="btn btn-primary btn-lg">
+          {busy ? 'Opening…' : 'Continue'}
         </button>
-      </div>
+      }
+    >
       {creditors.length === 0 ? (
         <p className="muted">
           Add your suppliers in <Link href="/dashboard/creditors" className="link">Creditors</Link> first.
         </p>
       ) : (
-        <SearchableSelect
-          options={creditors.map(c => ({ value: c.id, label: c.name }))}
-          value={creditorId}
-          onChange={setCreditorId}
-          placeholder="Choose a supplier…"
-          searchInPanel
-        />
+        <>
+          <SupplierChoice creditors={creditors} value={creditorId} onChange={setCreditorId} />
+          <p className="muted">If they already have a draft, you&apos;ll continue that one.</p>
+        </>
       )}
-      {error && <p className="mt-3 status-bad">{error}</p>}
-      <div className="flex flex-col-reverse md:flex-row md:justify-end gap-2.5 mt-5">
-        <button type="button" onClick={onClose} className="btn btn-secondary">Cancel</button>
-        <button type="button" onClick={create} disabled={!creditorId || busy} className="btn btn-primary">
-          {busy ? 'Opening…' : 'Continue'}
-        </button>
-      </div>
-    </Modal>
+      {error && <p className="status-bad" role="alert">{error}</p>}
+    </Sheet>
   )
 }

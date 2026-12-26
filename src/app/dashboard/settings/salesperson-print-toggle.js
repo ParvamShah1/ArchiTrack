@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateReceiptDisplaySettings } from '@/app/actions/tenant'
 import SettingsRow from './settings-row'
+import { SAVE_BUTTON } from './settings-view'
 import { SwitchRow } from './switch'
 
 // Whether challans and walk-in receipts print "Salesperson: …" (when one is
@@ -23,24 +24,17 @@ export default function SalespersonPrintToggle({ tenant }) {
   }
 
   return (
-    <SettingsRow
-      title="Salesperson on challan"
-      hint="Choose whether the salesperson's name is printed on challans and walk-in receipts."
-    >
-      <div className="list-card">
-        <SwitchRow
-          title="Print salesperson on challan"
-          hint="Printed under the phone number when a salesperson is filled in. Also applies to walk-in receipts."
-          checked={on} onChange={setOn} disabled={saving}
-        />
-      </div>
+    <SettingsRow>
+      <SwitchRow
+        title="Print salesperson on challan"
+        more="Under the phone number, when a salesperson is filled in. Also on walk-in receipts."
+        checked={on} onChange={setOn} disabled={saving}
+      />
 
       {on !== saved && (
-        <div className="mt-3 flex justify-end">
-          <button onClick={handleSave} disabled={saving} className="btn btn-primary w-full md:w-auto">
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
+        <button type="button" onClick={handleSave} disabled={saving} className={SAVE_BUTTON}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
       )}
     </SettingsRow>
   )

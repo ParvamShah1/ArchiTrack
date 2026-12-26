@@ -12,8 +12,8 @@ export default async function DashboardReports() {
   ])
 
   return (
-    <section className="flex flex-col gap-2.5 pb-8">
-      <h2 className="section-title">Sales report</h2>
+    <section className="flex flex-col gap-4 pt-2">
+      <h2 className="page-title">Sales report</h2>
       <SalesReports
         productTypes={productTypes.data || []}
         companies={companies.data || []}

@@ -23,13 +23,12 @@ export default async function CreatePurchasePage({ searchParams }) {
         title={fromPO ? 'Receive goods' : 'Record purchase'}
         sub={fromPO ? `${fromPO.po.po_number}, ${fromPO.po.creditor_name}` : undefined}
       />
-      <p className="muted mb-4 md:max-w-3xl">
-        {fromPO
-          ? "Change the quantities to what actually arrived, put 0 for what didn't come, and add rates now or later. Saving adds the stock."
-          : stockEnabled
-            ? 'Items added from stock go into your inventory when you save.'
-            : 'Items bought from a creditor.'}
-      </p>
+      {fromPO && (
+        <p className="muted mb-4 md:max-w-3xl">Put 0 for what didn&apos;t come. Saving adds the stock.</p>
+      )}
+      {!fromPO && stockEnabled && (
+        <p className="muted mb-4 md:max-w-3xl">Items picked from stock are added to your stock when you save.</p>
+      )}
       {prefill?.error && <p className="mb-4 status-bad">{prefill.error}</p>}
 
       <CreatePurchaseForm creditors={creditors} stockEnabled={stockEnabled} prefill={fromPO} />

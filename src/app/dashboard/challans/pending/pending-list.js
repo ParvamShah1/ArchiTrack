@@ -5,14 +5,18 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, X } from 'lucide-react'
 import Modal from '@/components/modal'
+import ScreenHeader from '@/components/ui/screen-header'
+import { SearchButton } from '@/components/ui/hub'
 import SearchableSelect from '@/components/searchable-select'
 import { useStockOptions } from '@/components/purchases/stock-picker'
 import { formatQty } from '@/lib/stock-levels'
 import { formatDate } from '@/lib/utils'
 import { poStatusText } from '@/lib/purchase-orders'
 import { addPendingToPO, cancelPendingItem, createPendingItem } from '@/app/actions/pending-items'
+import { btnGrid, fullPanel, gridBtn } from '../styles'
+import { DialogHeader } from '../ui'
 
-export default function PendingList({ items, canOrder, isViewer, customers, customerId }) {
+export default function PendingList({ header, items, canOrder, isViewer, customers, customerId }) {
   const router = useRouter()
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState(null) // { error?, text }
@@ -46,113 +50,105 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="muted">
-        Goods customers ordered that you still have to deliver. Make the challan when the stock comes in; whatever isn&apos;t delivered stays pending.
-      </p>
-
-      <div className="flex flex-wrap gap-2.5">
+    <div>
+      <ScreenHeader {...header}>
+        <span className="contents md:hidden"><SearchButton /></span>
         {!isViewer && (
-          <button type="button" onClick={() => setAddOpen(true)} className="btn btn-primary">
+          <button type="button" onClick={() => setAddOpen(true)} className="btn btn-primary h-[46px] gap-1.5 pl-3 pr-4">
             <Plus size={20} /> Add
           </button>
         )}
-        {canOrder && items.length > 0 && !customerId && (
-          <button type="button" onClick={() => run('po-all', () => addPendingToPO())} disabled={!!busy} className="btn btn-secondary">
-            {busy === 'po-all' ? 'Adding…' : 'Add all to purchase orders'}
-          </button>
+      </ScreenHeader>
+
+      <div className="flex flex-col gap-4">
+        <p className="muted">Goods customers ordered that you still have to deliver.</p>
+
+        {message && (
+          <p role="status" className={message.error ? 'status-bad' : 'status-ok'}>{message.text}</p>
         )}
+
+        {groups.length === 0 && <p className="muted py-8 text-center">Nothing pending.</p>}
+
+        {groups.map(g => {
+          const ready = !isViewer && g.lines.some(l => (l.stock || 0) > 0)
+          const orderable = canOrder ? g.lines.filter(l => !l.po || l.po.status === 'draft') : []
+          // One line to order: its button goes under the card. More: one on each line.
+          const orderButton = (l, className) => (
+            <button
+              type="button"
+              onClick={() => run(`po-${l.id}`, () => addPendingToPO(l.productKey))}
+              disabled={!!busy}
+              className={className}
+            >
+              {busy === `po-${l.id}` ? 'Adding…' : 'Add to order'}
+            </button>
+          )
+          return (
+            <section key={g.id} className="flex flex-col gap-2.5">
+              <h2 className="section-title break-words">{g.name}</h2>
+              <ul className="list-card">
+                {g.lines.map(l => {
+                  const inStock = (l.stock || 0) > 0
+                  const poText = poStatusText(l.po)
+                  return (
+                    <li key={l.id} className="row">
+                      <div className="flex-1 min-w-0 flex flex-col gap-px">
+                        <p className="row-title">{l.description}</p>
+                        <p className="row-sub">
+                          {inStock ? `${formatQty(l.stock)} in stock` : 'Out of stock'}{poText && `, ${poText}`}
+                        </p>
+                        <p className="row-sub">
+                          {formatDate(l.createdAt)}
+                          {l.challanNumber && (
+                            <>, from <Link href={`/dashboard/challans/${l.challanId}`} className="link">{l.challanNumber}</Link></>
+                          )}
+                          {l.delivered > 0 && <>, {formatQty(l.delivered)} of {formatQty(l.quantity)} delivered</>}
+                        </p>
+                        {orderable.length > 1 && orderable.includes(l) && orderButton(l, 'btn btn-secondary btn-sm min-h-[44px] self-start mt-1.5')}
+                      </div>
+                      <p className="shrink-0 flex flex-col items-end tabular-nums">
+                        <span className="row-value">{formatQty(l.remaining)}</span>
+                        <span className={`text-[15px] ${inStock ? 'font-semibold muted' : 'status-bad'}`}>pending</span>
+                      </p>
+                      {!isViewer && (
+                        <button
+                          type="button"
+                          onClick={() => run(`cancel-${l.id}`, () => cancelPendingItem(l.id), `Remove ${formatQty(l.remaining)} pending of ${l.description} for ${g.name}?`)}
+                          disabled={!!busy}
+                          aria-label="Remove pending item"
+                          className="btn-icon-plain -mr-3"
+                        >
+                          <X size={20} />
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              {(ready || orderable.length === 1) && (
+                <div className="grid grid-cols-2 gap-2.5 mt-1.5">
+                  {ready && <Link href={`/dashboard/challans/create?pending_customer=${g.id}`} className={gridBtn}>Make challan</Link>}
+                  {orderable.length === 1 && orderButton(orderable[0], gridBtn)}
+                </div>
+              )}
+            </section>
+          )
+        })}
+
         {canOrder && (
-          <Link href="/dashboard/purchases/orders" className="btn btn-secondary">Purchase orders</Link>
+          <section className="flex flex-col gap-2.5">
+            <h2 className="section-title">Ordering</h2>
+            <div className={btnGrid}>
+              {items.length > 0 && !customerId && (
+                <button type="button" onClick={() => run('po-all', () => addPendingToPO())} disabled={!!busy} className={gridBtn}>
+                  {busy === 'po-all' ? 'Adding…' : 'Add all to orders'}
+                </button>
+              )}
+              <Link href="/dashboard/purchases/orders" className={gridBtn}>Purchase orders</Link>
+            </div>
+          </section>
         )}
       </div>
-
-      {message && (
-        <p role="status" className={message.error ? 'status-bad' : 'status-ok'}>{message.text}</p>
-      )}
-
-      {groups.length === 0 ? (
-        <p className="muted py-8 text-center">Nothing pending.</p>
-      ) : (
-        <div className="flex flex-col gap-5">
-          {groups.map(g => {
-            const ready = g.lines.some(l => (l.stock || 0) > 0)
-            return (
-              <section key={g.id} className="flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <h2 className="text-[17px] font-semibold break-words">{g.name}</h2>
-                  <p className="row-sub tabular-nums">
-                    {g.lines.length} {g.lines.length === 1 ? 'item' : 'items'}, {formatQty(g.lines.reduce((s, l) => s + l.remaining, 0))} pending
-                  </p>
-                </div>
-                <div className="card px-4">
-                  <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {g.lines.map(l => {
-                      const inStock = (l.stock || 0) > 0
-                      const poText = poStatusText(l.po)
-                      return (
-                        <li key={l.id} className="py-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-                          <div className="flex items-start gap-3 flex-1 min-w-0">
-                            <div className="flex-1 min-w-0 flex flex-col gap-px">
-                              <p className="row-title">{l.description}</p>
-                              <p className="text-[15px]">
-                                <span className={inStock ? 'status-ok' : 'status-bad'}>
-                                  {inStock ? `${formatQty(l.stock)} in stock` : 'Out of stock'}
-                                </span>
-                                {poText && <span className="muted">, {poText}</span>}
-                              </p>
-                              <p className="row-sub">
-                                {formatDate(l.createdAt)}
-                                {l.challanNumber && (
-                                  <>, from <Link href={`/dashboard/challans/${l.challanId}`} className="link">{l.challanNumber}</Link></>
-                                )}
-                                {l.delivered > 0 && <>, {formatQty(l.delivered)} of {formatQty(l.quantity)} delivered</>}
-                              </p>
-                            </div>
-                            <p className="shrink-0 text-right status-warn tabular-nums">{formatQty(l.remaining)} pending</p>
-                          </div>
-                          {(canOrder && (!l.po || l.po.status === 'draft') || !isViewer) && (
-                            <div className="flex items-center gap-2 shrink-0">
-                              {canOrder && (!l.po || l.po.status === 'draft') && (
-                                <button
-                                  type="button"
-                                  onClick={() => run(`po-${l.id}`, () => addPendingToPO(l.productKey))}
-                                  disabled={!!busy}
-                                  className="btn btn-secondary btn-sm min-h-[44px]"
-                                >
-                                  {busy === `po-${l.id}` ? 'Adding…' : 'Add to order'}
-                                </button>
-                              )}
-                              {!isViewer && (
-                                <button
-                                  type="button"
-                                  onClick={() => run(`cancel-${l.id}`, () => cancelPendingItem(l.id), `Remove ${formatQty(l.remaining)} pending of ${l.description} for ${g.name}?`)}
-                                  disabled={!!busy}
-                                  aria-label="Remove pending item"
-                                  className="btn-icon-plain ml-auto md:ml-0"
-                                >
-                                  <X size={20} />
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  {!isViewer && ready && (
-                    <div className="py-3 border-t border-neutral-100 dark:border-neutral-800">
-                      <Link href={`/dashboard/challans/create?pending_customer=${g.id}`} className="btn btn-primary w-full md:w-auto">
-                        Make challan
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-      )}
 
       {addOpen && (
         <AddPendingModal
@@ -184,9 +180,9 @@ function AddPendingModal({ customers, customerId: fixedCustomerId, onClose, onAd
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto">
-      <h2 className="text-[22px] font-semibold leading-tight tracking-tight">Add pending item</h2>
-      <p className="muted mt-1 mb-5">For an order you couldn&apos;t bill at all because the item is out of stock.</p>
+    <Modal onClose={onClose} panelClassName={fullPanel}>
+      <DialogHeader title="Add pending item" onBack={onClose} />
+      <p className="muted mt-3 mb-4">For an order you couldn&apos;t bill because the item is out of stock.</p>
       <div className="flex flex-col gap-4">
         <div>
           <label className="field-label">Customer</label>
@@ -220,9 +216,9 @@ function AddPendingModal({ customers, customerId: fixedCustomerId, onClose, onAd
         </div>
       </div>
       {error && <p role="alert" className="mt-3 status-bad">{error}</p>}
-      <div className="flex flex-col-reverse gap-2.5 mt-6 md:flex-row md:justify-end">
-        <button type="button" onClick={onClose} className="btn btn-secondary">Cancel</button>
-        <button type="button" onClick={save} disabled={busy || !customerId || !inventoryId || !(Number(qty) > 0)} className="btn btn-primary">
+      <div className="action-bar">
+        <button type="button" onClick={onClose} className="btn btn-secondary hidden md:inline-flex">Cancel</button>
+        <button type="button" onClick={save} disabled={busy || !customerId || !inventoryId || !(Number(qty) > 0)} className="btn btn-primary btn-lg md:h-12 md:text-base">
           {busy ? 'Saving…' : 'Save'}
         </button>
       </div>

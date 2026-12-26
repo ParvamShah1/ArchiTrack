@@ -17,18 +17,23 @@ export default async function PendingItemsPage({ searchParams }) {
   const [result, customers] = await Promise.all([getPendingItems({ customerId: customerId || null }), getCustomers()])
   const customer = customerId ? customers.find(c => c.id === customerId) : null
 
+  const header = {
+    back: customer ? `/dashboard/customers/${customer.id}/payments` : '/dashboard/challans',
+    backLabel: customer ? `Back to ${customer.name}` : 'Back to challans',
+    title: 'Pending items',
+    sub: customer ? customer.name : undefined,
+  }
+
   return (
     <div className="max-w-3xl">
-      <ScreenHeader
-        back={customer ? `/dashboard/customers/${customer.id}/payments` : '/dashboard/challans'}
-        backLabel={customer ? `Back to ${customer.name}` : 'Back to challans'}
-        title="Pending items"
-        sub={customer ? customer.name : undefined}
-      />
       {result.error ? (
-        <p role="alert" className="status-bad">{result.error}</p>
+        <>
+          <ScreenHeader {...header} />
+          <p role="alert" className="status-bad">{result.error}</p>
+        </>
       ) : (
         <PendingList
+          header={header}
           items={result.items}
           canOrder={result.canOrder}
           isViewer={!canChange}

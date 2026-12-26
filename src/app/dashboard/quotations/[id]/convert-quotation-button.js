@@ -5,22 +5,21 @@ import { useRouter } from 'next/navigation'
 import { convertQuotation } from '@/app/actions/quotations'
 
 /**
- * "Turn into challan" and, where walk-in receipts are on, "Make walk-in
- * receipt". Renders its buttons side by side so they sit in the page's row of
- * actions; nothing once the quotation is converted (the page shows that).
+ * Turns the quotation into a challan, or into a walk-in receipt when `walkin`
+ * is set. Shows nothing once it is converted (the page says so).
  */
-export default function ConvertQuotationButton({ quotationId, alreadyConverted, walkinEnabled = true }) {
+export default function ConvertQuotationButton({ quotationId, alreadyConverted, walkin = false, className = '' }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
 
-  async function handleConvert(asWalkin) {
+  async function handleConvert() {
     setBusy(true)
-    const label = asWalkin ? 'walk-in receipt' : 'challan'
+    const label = walkin ? 'walk-in receipt' : 'challan'
     if (!confirm(`Convert this quotation to a ${label}? Inventory will be deducted for any linked items.`)) {
       setBusy(false)
       return
     }
-    const result = await convertQuotation(quotationId, { isWalkin: asWalkin })
+    const result = await convertQuotation(quotationId, { isWalkin: walkin })
     if (result.error) {
       alert('Error: ' + result.error)
       setBusy(false)
@@ -32,15 +31,8 @@ export default function ConvertQuotationButton({ quotationId, alreadyConverted, 
   if (alreadyConverted) return null
 
   return (
-    <>
-      <button type="button" onClick={() => handleConvert(false)} disabled={busy} className="btn btn-primary">
-        {busy ? 'Converting...' : 'Turn into challan'}
-      </button>
-      {walkinEnabled && (
-        <button type="button" onClick={() => handleConvert(true)} disabled={busy} className="btn btn-secondary">
-          Make walk-in receipt
-        </button>
-      )}
-    </>
+    <button type="button" onClick={handleConvert} disabled={busy} className={className}>
+      {busy ? 'Converting...' : walkin ? 'Make walk-in receipt' : 'Turn into challan'}
+    </button>
   )
 }

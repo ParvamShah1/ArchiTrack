@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { importPanels } from '@/app/actions/code-to-code'
-import { X, Upload, Download, RefreshCw } from 'lucide-react'
-import Modal from '@/components/modal'
+import PhoneScreen from '../sites/phone-screen'
+import { softBtn } from '../sites/ui'
 
 // Spreadsheet columns, in template order. `aliases` are the normalized header
 // spellings we accept when reading a user's file (lowercase, non-alphanumerics
@@ -98,7 +98,7 @@ export async function downloadPanelsTemplate({ categories, creditors }) {
 
 function formatPrice(value) {
   if (value === null || value === undefined || value === '') return '—'
-  return `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 }
 
 // Status is a coloured bold word, not a tinted pill.
@@ -157,17 +157,24 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
   const orderedRows = preview ? [...errorRows, ...preview.results.filter(r => r.status !== 'error')] : []
 
   return (
-    <Modal onClose={busy ? undefined : onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-5 md:p-6 w-full max-w-4xl max-h-[90dvh] flex flex-col">
-      <div className="flex justify-between items-start gap-3 mb-4">
-        <div className="min-w-0">
-          <h3 className="text-xl font-semibold">Import panels</h3>
-          <p className="page-sub">Add or update many panels from one Excel file.</p>
-        </div>
-        <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
-          <X size={22} />
+    <PhoneScreen
+      onClose={onClose}
+      disabled={busy}
+      wide
+      title="Import panels"
+      footer={done ? (
+        <button type="button" onClick={onClose} className="btn btn-primary btn-lg w-full">Done</button>
+      ) : preview && (
+        <button
+          type="button"
+          onClick={handleImport}
+          disabled={busy || validCount === 0}
+          className="btn btn-primary btn-lg w-full"
+        >
+          {busy ? 'Importing...' : `Import ${validCount} panel${validCount === 1 ? '' : 's'}`}
         </button>
-      </div>
-
+      )}
+    >
       {done ? (
         <div className="py-6 flex flex-col items-center gap-2 text-center">
           <p className="text-xl font-semibold tabular-nums">
@@ -177,35 +184,32 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
             {done.counts.new} added, {done.counts.update} updated
             {done.counts.error > 0 && `, ${done.counts.error} skipped due to errors`}
           </p>
-          <button type="button" onClick={onClose} className="btn btn-primary mt-3 w-full sm:w-auto sm:px-10">
-            Done
-          </button>
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
+          <p className="muted">Add or update many panels from one Excel file.</p>
+          <div className="flex flex-col gap-4 md:flex-row md:gap-2.5">
             {onDownloadTemplate && (
-              <button type="button" onClick={onDownloadTemplate} className="btn btn-secondary">
-                <Download size={18} />
+              <button type="button" onClick={onDownloadTemplate} className={`${softBtn} h-[50px] md:flex-1`}>
                 Download the template
               </button>
             )}
-            <label className={`btn btn-secondary min-w-0 ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand`}>
+            <label className={`${softBtn} h-[50px] md:flex-1 min-w-0 ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand`}>
               <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={busy} className="sr-only" />
-              {busy && !preview ? <RefreshCw size={18} className="animate-spin shrink-0" /> : <Upload size={18} className="shrink-0" />}
-              <span className="truncate">{fileName || 'Choose Excel file'}</span>
+              <span className="truncate">{busy && !preview ? 'Reading the file...' : fileName || 'Choose Excel file'}</span>
             </label>
           </div>
-          <p className="page-sub mt-2">
+          <p className="page-sub">
             Columns: Panel No, Design Code, Category, Creditor, Sales Price, Purchase Price. Excel or CSV.
           </p>
 
-          {error && <p role="alert" className="status-bad mt-3">{error}</p>}
+          {error && <p role="alert" className="status-bad">{error}</p>}
 
           {preview && (
             <>
-              <h4 className="section-title mt-5 mb-1">Check before importing</h4>
-              <p className="text-[15px] tabular-nums mb-2.5">
+              <div>
+              <h3 className="section-title">Check before importing</h3>
+              <p className="text-[15px] tabular-nums">
                 <span className="status-ok">{preview.counts.new} new</span>
                 <span className="muted">, </span>
                 <span className="status-warn">{preview.counts.update} to update</span>
@@ -216,9 +220,10 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
                   </>
                 )}
               </p>
+              </div>
 
               {/* Phone: rows */}
-              <div className="md:hidden flex-1 min-h-0 overflow-y-auto list-card">
+              <div className="md:hidden list-card">
                 {orderedRows.map(r => (
                   <div key={r.rowNumber} className="row items-start shrink-0">
                     <span className="flex-1 min-w-0 flex flex-col gap-px">
@@ -244,7 +249,7 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
               </div>
 
               {/* Computer: table */}
-              <div className="hidden md:block flex-1 min-h-0 overflow-auto card">
+              <div className="hidden md:block overflow-x-auto card">
                 <table className="tbl">
                   <thead className="sticky top-0 bg-white dark:bg-neutral-900">
                     <tr>
@@ -279,24 +284,10 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
                   </tbody>
                 </table>
               </div>
-
-              <div className="flex flex-col-reverse gap-2.5 pt-4 sm:flex-row sm:justify-end">
-                <button type="button" onClick={onClose} disabled={busy} className="btn btn-secondary">
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleImport}
-                  disabled={busy || validCount === 0}
-                  className="btn btn-primary btn-lg"
-                >
-                  {busy ? 'Importing...' : `Import ${validCount} panel${validCount === 1 ? '' : 's'}`}
-                </button>
-              </div>
             </>
           )}
         </>
       )}
-    </Modal>
+    </PhoneScreen>
   )
 }

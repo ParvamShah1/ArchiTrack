@@ -2,11 +2,15 @@
 
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
-import Link from 'next/link'
-import { FileDown, Share2, ListChecks, X, ChevronRight } from 'lucide-react'
+import { ListChecks } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { getChallansByIds } from '@/app/actions/challans'
 import { ChallanTemplate } from '@/app/dashboard/challans/[id]/challan-print'
+import { shortDate } from '@/app/dashboard/challans/challan-figures'
+import { softBtn } from '@/app/dashboard/challans/styles'
+import { ToggleCard } from '@/app/dashboard/challans/ui'
+import { actionBtn } from '../../action-styles'
+import ScreenDialog from './screen-dialog'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -23,14 +27,15 @@ const Y_OFFSET_MM = 5
 const PAGE_CONTENT_MM = 200
 const JPEG_QUALITY = 0.92
 
-export default function CustomerChallans({ challans, customerId, customerName, tenant }) {
-  const [selectMode, setSelectMode] = useState(false)
+/** "Combine challans": pick some of the customer's challans and get them as one PDF. */
+export default function CombineChallans({ challans, customerName, tenant }) {
+  const [isOpen, setIsOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
   const [fullChallans, setFullChallans] = useState(null)
   const [isGenerating, setIsGenerating] = useState(false)
 
-  function exitSelectMode() {
-    setSelectMode(false)
+  function close() {
+    setIsOpen(false)
     setSelectedIds([])
   }
 
@@ -188,48 +193,41 @@ export default function CustomerChallans({ challans, customerId, customerName, t
 
   return (
     <>
-      <section className="flex flex-col gap-2.5">
-      {/* Heading, with the way into (and out of) combining challans */}
-      <div className="flex items-center justify-between gap-3 min-h-[40px]">
-        <h2 className="section-title">Challans</h2>
-        {!selectMode ? (
-          <button type="button" onClick={() => setSelectMode(true)} className="btn btn-secondary btn-sm">
-            <ListChecks size={18} />
-            Combine challans
-          </button>
-        ) : (
-          <button type="button" onClick={exitSelectMode} disabled={isGenerating} className="btn btn-ghost btn-sm">
-            <X size={18} />
-            Cancel
-          </button>
-        )}
-      </div>
+      <button type="button" onClick={() => setIsOpen(true)} className={actionBtn}>
+        <ListChecks size={18} className="hidden md:block" />
+        Combine challans
+      </button>
 
-      {selectMode && (
-        <div className="card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center justify-between gap-4">
-            <label className="flex items-center gap-3 min-h-[44px] cursor-pointer text-[17px] font-semibold">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                onChange={toggleAll}
-                className="w-5 h-5 accent-brand"
+      {isOpen && (
+        <ScreenDialog title="Combine challans" sub={customerName} onClose={close} disabled={isGenerating}>
+          <div className="flex flex-col gap-4 pb-14 md:pb-0">
+            <button type="button" onClick={toggleAll} disabled={isGenerating} className={`${softBtn} h-[50px] text-[17px]`}>
+              {allSelected ? 'Clear all' : 'Select all'}
+            </button>
+            {challans.map(c => (
+              <ToggleCard
+                key={c.id}
+                title={`#${c.challan_number}, ₹${parseFloat(c.total_amount).toLocaleString('en-IN')}`}
+                hint={shortDate(c.date)}
+                checked={selectedIds.includes(c.id)}
+                onChange={() => toggle(c.id)}
+                disabled={isGenerating}
               />
-              Select all
-            </label>
-            <span className="muted tabular-nums">
-              {selectedIds.length} {selectedIds.length === 1 ? 'challan' : 'challans'}, ₹{selectedTotal.toLocaleString('en-IN')}
-            </span>
+            ))}
           </div>
-          <div className="flex gap-2.5">
+
+          <div className="action-bar md:!flex-col md:sticky md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:pt-3.5 md:pb-6 md:bg-white md:border-t dark:md:bg-neutral-900">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="muted tabular-nums">{selectedIds.length} {selectedIds.length === 1 ? 'challan' : 'challans'}</span>
+              <span className="text-2xl font-semibold leading-none tabular-nums">₹{selectedTotal.toLocaleString('en-IN')}</span>
+            </div>
             {canShareFiles && (
               <button
                 type="button"
                 onClick={() => handleCombined(true)}
                 disabled={isGenerating || selectedIds.length === 0}
-                className="btn btn-primary flex-1 md:flex-none"
+                className="btn btn-primary btn-lg md:w-full"
               >
-                <Share2 size={18} />
                 {isGenerating ? 'Preparing' : 'Share one PDF'}
               </button>
             )}
@@ -237,95 +235,13 @@ export default function CustomerChallans({ challans, customerId, customerName, t
               type="button"
               onClick={() => handleCombined(false)}
               disabled={isGenerating || selectedIds.length === 0}
-              className={`btn flex-1 md:flex-none ${canShareFiles ? 'btn-secondary' : 'btn-primary'}`}
+              className={`md:w-full ${canShareFiles ? `${softBtn} h-[50px] text-[17px]` : 'btn btn-primary btn-lg'}`}
             >
-              <FileDown size={18} />
               {isGenerating && !canShareFiles ? 'Preparing' : 'Download PDF'}
             </button>
           </div>
-        </div>
+        </ScreenDialog>
       )}
-
-      {/* Phone: rows */}
-      <div className="list-card md:hidden">
-        {challans.map((challan) => {
-          const href = `/dashboard/challans/${challan.id}?from=/dashboard/customers/${customerId}/payments`
-          const body = (
-            <>
-              <span className="flex-1 min-w-0 flex flex-col gap-px">
-                <span className="row-title">#{challan.challan_number}</span>
-                <span className="row-sub">{formatDate(challan.date)}</span>
-              </span>
-              <span className="row-value shrink-0">₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}</span>
-            </>
-          )
-          return selectMode ? (
-            <div key={challan.id} className="row">
-              <label className="flex-1 min-w-0 flex items-center gap-3 min-h-[44px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(challan.id)}
-                  onChange={() => toggle(challan.id)}
-                  className="w-5 h-5 shrink-0 accent-brand"
-                />
-                {body}
-              </label>
-              <Link href={href} className="link shrink-0 min-h-[44px] inline-flex items-center px-1">View</Link>
-            </div>
-          ) : (
-            <Link key={challan.id} href={href} className="row">
-              {body}
-              <ChevronRight size={20} className="shrink-0 muted" />
-            </Link>
-          )
-        })}
-      </div>
-
-      {/* Computer: table */}
-      <div className="card overflow-hidden hidden md:block">
-        <div className="overflow-x-auto">
-        <table className="tbl">
-          <thead>
-            <tr>
-              {selectMode && <th className="w-10"><span className="sr-only">Select</span></th>}
-              <th>Challan</th>
-              <th>Date</th>
-              <th className="num">Amount</th>
-              <th><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {challans.map((challan) => (
-              <tr key={challan.id}>
-                {selectMode && (
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(challan.id)}
-                      onChange={() => toggle(challan.id)}
-                      className="w-5 h-5 accent-brand align-middle"
-                      aria-label={`Select challan ${challan.challan_number}`}
-                    />
-                  </td>
-                )}
-                <td className="font-semibold">#{challan.challan_number}</td>
-                <td className="whitespace-nowrap">{formatDate(challan.date)}</td>
-                <td className="num font-semibold">₹{parseFloat(challan.total_amount).toLocaleString('en-IN')}</td>
-                <td className="num">
-                  <Link
-                    href={`/dashboard/challans/${challan.id}?from=/dashboard/customers/${customerId}/payments`}
-                    className="link"
-                  >
-                    View
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      </div>
-      </section>
 
       {/* Hidden render source for the combined PDF */}
       {fullChallans && (

@@ -1,18 +1,26 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createProductType, deleteProductType } from '@/app/actions/product-types'
-import { Plus, Trash2, X } from 'lucide-react'
-import { useEscapeKey } from '@/lib/hooks/use-escape-key'
 import SettingsRow from './settings-row'
+import ProductConfigEditor from './product-config-editor'
+import { useSettingsView, SubScreen, SAVE_BUTTON, SOFT_DANGER, PAIR_BUTTON } from './settings-view'
 
-export default function ProductTypesEditor({ productTypes }) {
+// Settings → Inventory: pick a product type, then its sizes, thicknesses and
+// grades. "Add" (beside the heading) opens the new product type form.
+export default function ProductTypesEditor({ productTypes, configs = [], setupOn = false }) {
   const router = useRouter()
-  const [showForm, setShowForm] = useState(false)
+  const { close } = useSettingsView()
+  // Types, plus any saved sizes whose type is no longer in the list
+  const names = [...new Set([...productTypes.map(t => t.name), ...configs.map(c => c.product_type)])]
+  const [picked, setPicked] = useState(null)
+  const [name, setName] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEscapeKey(() => setShowForm(false), showForm)
+  const active = names.includes(picked) ? picked : names[0]
+  const type = productTypes.find(t => t.name === active)
 
   async function handleAdd(e) {
     e.preventDefault()
@@ -20,14 +28,14 @@ export default function ProductTypesEditor({ productTypes }) {
 
     const formData = new FormData(e.target)
     const result = await createProductType(formData)
+    setIsSubmitting(false)
 
     if (result.error) {
       alert('Error: ' + result.error)
-      setIsSubmitting(false)
     } else {
-      e.target.reset()
-      setShowForm(false)
-      setIsSubmitting(false)
+      setPicked(name.trim())
+      setName('')
+      close()
       router.refresh()
     }
   }
@@ -44,64 +52,49 @@ export default function ProductTypesEditor({ productTypes }) {
   }
 
   return (
-    <SettingsRow
-      title="Product types"
-      hint="The kinds of stock you sell. Each gets its own inventory page and companies list."
-      action={!showForm && (
-        <button
-          onClick={() => setShowForm(true)}
-          className="btn btn-primary"
-        >
-          <Plus size={20} />
-          Add
-        </button>
-      )}
-    >
+    <>
+      <SettingsRow>
+        {names.length === 0 && <p className="muted">No product types yet.</p>}
+        {names.length > 0 && (
+          <div className="chips" role="group" aria-label="Product type">
+            {names.map(n => (
+              <button key={n} type="button" className="chip" aria-pressed={n === active} onClick={() => setPicked(n)}>{n}</button>
+            ))}
+          </div>
+        )}
 
-      {showForm && (
-        <form onSubmit={handleAdd} className="card flex items-center gap-2 mb-3 p-3">
-          <input
-            type="text"
-            name="name"
-            required
-            placeholder="e.g. Laminate"
-            aria-label="Product type name"
-            className="field flex-1 min-w-0"
-            autoFocus
-          />
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="btn btn-primary shrink-0"
-          >
-            {isSubmitting ? 'Adding…' : 'Add'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowForm(false)}
-            aria-label="Cancel"
-            className="btn-icon-plain"
-          >
-            <X size={22} />
-          </button>
-        </form>
-      )}
-
-      <div className="list-card">
-        {productTypes.map(type => (
-          <div key={type.id} className="row justify-between">
-            <span className="row-title">{type.name}</span>
-            <button
-              onClick={() => handleDelete(type)}
-              className="btn-icon-plain -mr-2 text-red-700 dark:text-red-400"
-              title={`Delete ${type.name}`}
-              aria-label={`Delete ${type.name}`}
-            >
-              <Trash2 size={20} />
-            </button>
+        {/* All stay mounted, so a value just added is still there after switching */}
+        {configs.map(config => (
+          <div key={config.id} className={config.product_type === active ? '' : 'hidden'}>
+            <ProductConfigEditor config={config} />
           </div>
         ))}
-      </div>
-    </SettingsRow>
+
+        {type && (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 md:flex">
+              <Link href={`/dashboard/inventory/${type.slug}/companies`} className={`${PAIR_BUTTON} md:px-[22px]`}>Companies</Link>
+              {setupOn && <Link href="/dashboard/inventory/setup" className={`${PAIR_BUTTON} md:px-[22px]`}>Set up items</Link>}
+            </div>
+            <button type="button" onClick={() => handleDelete(type)} className={SOFT_DANGER}>Delete {type.name}</button>
+          </>
+        )}
+      </SettingsRow>
+
+      <SubScreen name="add" title="Add product type">
+        <form onSubmit={handleAdd} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="product_type_name" className="field-label">Product type</label>
+            <input
+              id="product_type_name" type="text" name="name" required placeholder="Laminate"
+              value={name} onChange={(e) => setName(e.target.value)} className="field" autoFocus
+            />
+          </div>
+          <button type="submit" disabled={isSubmitting || !name.trim()} className={SAVE_BUTTON}>
+            {isSubmitting ? 'Adding…' : 'Add'}
+          </button>
+        </form>
+      </SubScreen>
+    </>
   )
 }

@@ -9,7 +9,6 @@ import { getPanelCategories } from '@/app/actions/panel-categories'
 import { getWarehouses } from '@/app/actions/warehouses'
 import { getTeamMembers } from '@/app/actions/team'
 import { redirect } from 'next/navigation'
-import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
@@ -62,22 +61,21 @@ export default async function SettingsPage() {
     appearance: <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />,
     // Inventory and Warehouses hidden when the super admin switched Inventory off
     inventory: !isFeatureEnabled(tenant, 'inventory') ? null : (
-      <>
-        <ProductTypesEditor productTypes={productTypes} />
-        {configs.map((config) => (
-          <ProductConfigEditor key={config.id} config={config} />
-        ))}
-      </>
+      <ProductTypesEditor
+        productTypes={productTypes}
+        configs={configs}
+        setupOn={['item_aliases', 'stock_alerts', 'purchase_orders'].some(k => isFeatureEnabled(tenant, k))}
+      />
     ),
     warehouses: isFeatureEnabled(tenant, 'inventory') ? <WarehousesEditor warehouses={warehouses} /> : null,
     team: <TeamEditor members={team.data} loadError={team.error || null} tenant={{ disabled_features: tenant?.disabled_features || [], enabled_features: tenant?.enabled_features || [] }} />,
     documents: (
       <>
-        <ReceiptHeaderToggles tenant={tenant} />
-        <SalespersonPrintToggle tenant={tenant} />
-        <ReceiptNotes tenant={tenant} />
         <LetterheadsEditor letterheads={letterheads} tenant={tenant} />
+        <ReceiptHeaderToggles tenant={tenant} />
+        <ReceiptNotes tenant={tenant} />
         <FeatureToggles tenant={tenant} />
+        <SalespersonPrintToggle tenant={tenant} />
       </>
     ),
     salespersons: salespersonsOn ? (

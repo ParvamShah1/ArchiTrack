@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, Plus, Trash2 } from 'lucide-react'
 import SearchableSelect from '@/components/searchable-select'
 import SalespersonPicker from '@/components/salesperson-picker'
 import DescriptionSuggest from '@/components/description-suggest'
+import Figure from '../customers/figure'
 import { ItemPhoto } from './item-photo'
 import { autoGrowTextarea, formatDate } from '@/lib/utils'
 import { rateUnitSuffix } from '@/lib/units'
@@ -33,7 +34,7 @@ function firstInvalid(root) {
 
 function SumRow({ label, value, strong = false }) {
   return (
-    <div className={`flex items-baseline justify-between gap-3 py-2.5 ${strong ? 'text-[19px] font-semibold' : ''}`}>
+    <div className={`${strong ? 'hidden md:flex text-[19px] font-semibold' : 'flex'} items-center justify-between gap-3 min-h-[48px] md:min-h-0 py-1.5 md:py-2.5`}>
       <span className={strong ? '' : 'muted'}>{label}</span>
       <span className="tabular-nums font-semibold text-right">{value}</span>
     </div>
@@ -106,7 +107,7 @@ export default function QuotationFormView({ f, formRef }) {
       <header className="flex items-center gap-2 min-h-[48px] mb-4 md:mb-5">
         {step > 1 && (
           <button type="button" onClick={() => goTo(step - 1)} aria-label="Back" className="btn-icon-plain -ml-3 md:hidden">
-            <ArrowLeft size={24} />
+            <ChevronLeft size={24} />
           </button>
         )}
         <Link
@@ -114,7 +115,7 @@ export default function QuotationFormView({ f, formRef }) {
           aria-label="Back"
           className={`btn-icon-plain -ml-3 ${step > 1 ? 'hidden md:inline-grid' : ''}`}
         >
-          <ArrowLeft size={24} />
+          <ChevronLeft size={24} />
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="page-title">
@@ -299,13 +300,13 @@ export default function QuotationFormView({ f, formRef }) {
                           step="0.01"
                           value={item.rate}
                           onChange={(e) => f.updateItem(item.id, 'rate', e.target.value)}
-                          className="field field-sm min-w-[64px]"
+                          className="field field-sm min-w-0"
                         />
                         {(item.area || item.wood) ? (
                           <select
                             value={item.rate_unit}
                             onChange={(e) => f.updateItem(item.id, 'rate_unit', e.target.value)}
-                            className="field field-sm w-auto shrink-0 pl-2 !pr-6"
+                            className="field field-sm w-[86px] shrink-0 pl-2 !pr-1"
                             aria-label="Rate is per"
                           >
                             <option value="piece">/pc</option>
@@ -421,16 +422,15 @@ export default function QuotationFormView({ f, formRef }) {
 
         {/* Step 3: total and details */}
         <section data-step="3" className={`${step === 3 ? 'flex' : 'hidden md:flex'} flex-col gap-5 mt-5 xl:mt-0`}>
-          <div className="hero md:hidden flex items-end justify-between gap-3">
-            <span className="hero-label min-w-0 break-words">{f.customerName || 'Total'}</span>
-            <span className="hero-value">{money(f.total)}</span>
+          <div className="md:hidden">
+            <Figure label={f.customerName || 'Total'} value={money(f.total)} />
           </div>
 
           <div className="list-card">
             <div className="md:hidden divide-y divide-neutral-100 dark:divide-neutral-800">
               {f.items.map(item => (
-                <div key={item.id} className="flex items-baseline justify-between gap-3 py-2.5">
-                  <span className="min-w-0 break-words whitespace-pre-line">{item.quantity} × {item.description}</span>
+                <div key={item.id} className="flex items-center justify-between gap-3 min-h-[48px] py-1.5">
+                  <span className="muted min-w-0 break-words whitespace-pre-line">{item.quantity} × {item.description}</span>
                   <span className="tabular-nums font-semibold shrink-0">{money(item.amount)}</span>
                 </div>
               ))}
@@ -659,7 +659,7 @@ export default function QuotationFormView({ f, formRef }) {
         {step > 1 && (
           <div className="flex items-baseline justify-between gap-3 md:hidden">
             <span className="muted">{step === 2 ? 'Items total' : 'Total'}</span>
-            <span className="text-[22px] font-semibold tabular-nums">{money(step === 2 ? f.subtotal : f.total)}</span>
+            <span className="text-2xl font-semibold leading-none tabular-nums">{money(step === 2 ? f.subtotal : f.total)}</span>
           </div>
         )}
         {step < 3 && (

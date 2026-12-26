@@ -5,6 +5,7 @@ import { getPurchaseOrder, getPOCreditors } from '@/app/actions/purchase-orders'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import { resolveLetterhead } from '@/lib/utils'
+import PhoneSearch from '@/components/purchases/phone-search'
 import PODetail from './po-detail'
 
 export default async function PurchaseOrderPage({ params }) {
@@ -40,6 +41,7 @@ export default async function PurchaseOrderPage({ params }) {
           businessName={tenant?.business_name || tenant?.name || 'Business'}
           letterhead={{ businessName, address, phone, gstin }}
           back={back}
+          search={<PhoneSearch />}
         />
       )}
     </div>

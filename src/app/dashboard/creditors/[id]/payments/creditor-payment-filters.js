@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
-export default function CreditorPaymentFilters({ creditorId }) {
+export default function CreditorPaymentFilters({ basePath }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentFilter = searchParams.get('filter') || 'all'
@@ -47,7 +47,7 @@ export default function CreditorPaymentFilters({ creditorId }) {
       params.delete('endDate')
     }
 
-    router.push(`/dashboard/creditors/${creditorId}/payments?${params.toString()}`)
+    router.push(`${basePath}?${params.toString()}`, { scroll: false })
   }
 
   const handleYearChange = (year) => {
@@ -57,7 +57,7 @@ export default function CreditorPaymentFilters({ creditorId }) {
     params.set('year', year)
     params.delete('startDate')
     params.delete('endDate')
-    router.push(`/dashboard/creditors/${creditorId}/payments?${params.toString()}`)
+    router.push(`${basePath}?${params.toString()}`, { scroll: false })
   }
 
   const handleCustomDateApply = () => {
@@ -66,7 +66,7 @@ export default function CreditorPaymentFilters({ creditorId }) {
     if (startDate) params.set('startDate', startDate)
     if (endDate) params.set('endDate', endDate)
     params.delete('year')
-    router.push(`/dashboard/creditors/${creditorId}/payments?${params.toString()}`)
+    router.push(`${basePath}?${params.toString()}`, { scroll: false })
   }
 
   const currentYearNum = new Date().getFullYear()

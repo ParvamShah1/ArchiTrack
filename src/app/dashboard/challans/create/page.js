@@ -7,7 +7,6 @@ import { getTenant, getTenantId } from '@/lib/tenant'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getPermissions } from '@/lib/permission-guard'
-import ScreenHeader from '@/components/ui/screen-header'
 import CreateChallanForm from './create-challan-form'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
@@ -70,10 +69,6 @@ export default async function CreateChallanPage({ searchParams }) {
 
   return (
     <div>
-      {/* Computer: page heading. On a phone the form shows its own, one per step. */}
-      <div className="hidden md:block">
-        <ScreenHeader back="/dashboard/challans" title="New challan" />
-      </div>
       <Suspense>
         <CreateChallanForm
           nextChallanNumber={nextChallanNumber}

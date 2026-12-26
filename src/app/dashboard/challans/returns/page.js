@@ -3,11 +3,13 @@ import Link from 'next/link'
 import { getChallansPage } from '@/app/actions/challans'
 import { can } from '@/lib/permission-guard'
 import ScreenHeader from '@/components/ui/screen-header'
+import { SearchButton } from '@/components/ui/hub'
 import Pagination from '@/app/components/pagination'
 import ChallanSearch from '../challan-search'
+import { PaidWord } from '../challan-list'
+import { money, shortDate } from '../challan-figures'
+import { getTenant } from '@/lib/tenant'
 
-const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
 // Goods return: pick the challan the goods came from, then record the return on it.
 export default async function GoodsReturnPage({ searchParams }) {
@@ -15,15 +17,17 @@ export default async function GoodsReturnPage({ searchParams }) {
   const page = parseInt(params?.page, 10) || 1
   const search = typeof params?.q === 'string' ? params.q : ''
 
-  const [allowed, result] = await Promise.all([can('challans.returns'), getChallansPage({ page, search })])
+  const [allowed, result, tenant] = await Promise.all([can('challans.returns'), getChallansPage({ page, search }), getTenant()])
   if (!allowed) redirect('/dashboard/challans')
   const { data: challans, count, pageSize } = result
 
   return (
     <div className="max-w-3xl flex flex-col">
-      <ScreenHeader back="/dashboard/challans" backLabel="Back to challans" title="Goods return" sub="Which challan are they from?" />
+      <ScreenHeader back="/dashboard/challans" backLabel="Back to challans" title="Goods return" sub="Which challan are they from?">
+        <span className="contents md:hidden"><SearchButton /></span>
+      </ScreenHeader>
 
-      <ChallanSearch placeholder="Search challan no., customer or salesperson" />
+      <ChallanSearch placeholder="Number, customer or salesperson" />
 
       {challans.length === 0 ? (
         <p className="muted py-8 text-center">{search ? 'No challans match your search.' : 'No challans yet.'}</p>
@@ -40,7 +44,10 @@ export default async function GoodsReturnPage({ searchParams }) {
                 <span className="row-title">{c.customer_name}</span>
                 <span className="row-sub">#{c.challan_number}, {shortDate(c.date)}{c.is_walkin && ', walk-in'}</span>
               </span>
-              <span className="row-value shrink-0">{money(c.total_amount)}</span>
+              <span className="shrink-0 flex flex-col items-end text-right">
+                <span className="row-value">{money(c.total_amount)}</span>
+                {tenant?.highlight_pending_receipts === true && <PaidWord challan={c} />}
+              </span>
             </Link>
           ))}
         </div>

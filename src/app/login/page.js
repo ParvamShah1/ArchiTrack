@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { Eye, EyeOff } from 'lucide-react'
-import AuthShell, { authField, authButton } from './auth-shell'
+import AuthShell, { authField, authButton, authButtonSoft } from './auth-shell'
 
 function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
@@ -67,6 +67,8 @@ function LoginForm() {
     <AuthShell
       title={forgot ? 'Reset password' : 'Log in'}
       sub={forgot ? (resetSent ? null : 'We will email you a link to set a new password.') : 'Welcome to ArchiTrack.'}
+      back={forgot ? () => { setMode('login'); setResetSent(false); setError('') } : undefined}
+      backLabel="Back to login"
     >
       {forgot ? (
         resetSent ? (
@@ -101,16 +103,11 @@ function LoginForm() {
 
             {error && <p role="alert" className="status-bad">{error}</p>}
 
-            <button type="submit" disabled={loading} className={authButton}>
-              {loading ? 'Sending…' : 'Send link'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setError('') }}
-              className="link self-center min-h-[44px]"
-            >
-              Back to login
-            </button>
+            <div className="action-bar md:mt-0">
+              <button type="submit" disabled={loading || !resetEmail.trim()} className={`${authButton} md:!w-full`}>
+                {loading ? 'Sending…' : 'Send link'}
+              </button>
+            </div>
           </form>
         )
       ) : (
@@ -153,14 +150,14 @@ function LoginForm() {
 
           {error && <p role="alert" className="status-bad">{error}</p>}
 
-          <button type="submit" disabled={loading} className={authButton}>
+          <button type="submit" disabled={loading} className={`${authButton} h-14`}>
             {loading ? 'Logging in…' : 'Log in'}
           </button>
 
           <button
             type="button"
             onClick={() => { setMode('forgot'); setError(''); setResetSent(false) }}
-            className="link self-center min-h-[44px]"
+            className={authButtonSoft}
           >
             Forgot password
           </button>

@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Printer } from 'lucide-react'
 import { resolveLetterhead } from '@/lib/utils'
+import { ToggleCard } from '../../../ui'
 
 const date = (d) => new Date(d).toLocaleDateString('en-IN')
 const qty = (n) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
@@ -15,22 +15,9 @@ export default function ReturnPrint({ challan, ret, tenant }) {
 
   return (
     <div>
-      <div className="mb-6 print-hidden flex flex-col gap-3">
-        <div className="flex gap-2.5 flex-wrap">
-          <button onClick={() => window.print()} className="btn btn-primary">
-            <Printer size={20} />
-            Print
-          </button>
-        </div>
-        <label className="self-start inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none font-semibold">
-          <input
-            type="checkbox"
-            checked={hideRates}
-            onChange={(e) => setHideRates(e.target.checked)}
-            className="w-6 h-6 accent-brand"
-          />
-          Blank rates and amounts
-        </label>
+      <div className="mb-4 print-hidden flex flex-col gap-4 lg:max-w-[420px]">
+        <button onClick={() => window.print()} className="btn btn-primary w-full h-14 text-[19px]">Print</button>
+        <ToggleCard title="Blank rates and amounts" checked={hideRates} onChange={setHideRates} />
       </div>
 
       {/* Screen-only horizontal scroll so the fixed-width (mm) note never clips on phones */}

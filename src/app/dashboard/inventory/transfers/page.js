@@ -1,5 +1,8 @@
+import Link from 'next/link'
+import { Plus } from 'lucide-react'
 import ScreenHeader from '@/components/ui/screen-header'
-import { getStockTransfers } from '@/app/actions/warehouses'
+import { getStockTransfers, getWarehouses } from '@/app/actions/warehouses'
+import { can } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 
 function productLabel(t) {
@@ -12,16 +15,22 @@ function whoLabel(t) {
 }
 
 export default async function StockTransfersPage() {
-  const transfers = await getStockTransfers()
+  const [transfers, warehouses, canTransfer] = await Promise.all([getStockTransfers(), getWarehouses(), can('inventory.transfer')])
 
   return (
     <div>
-      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title="Move stock" />
+      <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Move stock">
+        {canTransfer && warehouses.length > 1 && (
+          <Link href="/dashboard/inventory?move=1" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+            <Plus size={20} /> Move
+          </Link>
+        )}
+      </ScreenHeader>
       <p className="muted mb-4">Stock moved between your warehouses, newest first.</p>
 
       {transfers.length === 0 ? (
         <p className="muted py-6">
-          Nothing moved yet. Open a product type and use Move stock.
+          Nothing moved yet.
         </p>
       ) : (
         <>
@@ -38,7 +47,7 @@ export default async function StockTransfersPage() {
                 </div>
                 <div className="shrink-0 flex flex-col items-end text-right">
                   <span className="row-value">{t.quantity}</span>
-                  <span className="row-sub">moved</span>
+                  <span className="row-sub font-semibold">moved</span>
                 </div>
               </div>
             ))}

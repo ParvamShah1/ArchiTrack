@@ -81,8 +81,8 @@ export default async function ItemSetupPage({ searchParams }) {
 
   return (
     <div>
-      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title="Set up items" />
-      <p className="muted mb-5 max-w-2xl">
+      <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Set up items" />
+      <p className="muted mb-5 max-w-2xl hidden md:block">
         Add new items and set their stock{levelsOn ? ', low-stock level' : ''}{namesOn ? ', other names' : ''}
         {suppliersOn ? ' and supplier' : ''} in one place.
       </p>

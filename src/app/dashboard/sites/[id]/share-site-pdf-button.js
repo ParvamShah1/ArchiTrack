@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useMemo, useRef, useEffect } from 'react'
-import { Download, Share2, FileText, X, ChevronDown, ChevronUp, Search } from 'lucide-react'
-import Modal from '@/components/modal'
+import { useState, useMemo } from 'react'
+import { ChevronDown, ChevronUp, Search } from 'lucide-react'
+import PhoneScreen from '../phone-screen'
+import { ToggleCard } from '../ui'
 import { formatDate } from '@/lib/utils'
 import { laminatePhotoUrl, laminatePhotoPaths } from './laminate-photo'
 import { formatLaminateRate } from '@/lib/laminate-rate'
@@ -43,7 +44,7 @@ async function loadPhotoForPdf(path) {
   }
 }
 
-export default function ShareSitePdfButton({ site, tenant }) {
+export default function ShareSitePdfButton({ site, tenant, className = 'btn btn-secondary', children = 'Share PDF' }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState(() => new Set(COLUMNS.map(c => c.key)))
   // Off by default — embedding photos downloads each one (egress)
@@ -54,20 +55,8 @@ export default function ShareSitePdfButton({ site, tenant }) {
   // included by default (and any entry added later is included too) — the
   // untouched modal produces exactly the full PDF as before.
   const [deselected, setDeselected] = useState(() => new Set())
-  const [productsOpen, setProductsOpen] = useState(false)
+  const [productsOpen, setProductsOpen] = useState(true)
   const [search, setSearch] = useState('')
-
-  // The Products section sits at the bottom of a scrolling modal, so expanding
-  // it used to render the list below the fold. Bring the whole section into
-  // view (only as far as needed) once it has rendered.
-  const productsRef = useRef(null)
-  useEffect(() => {
-    if (!productsOpen) return
-    const frame = requestAnimationFrame(() => {
-      productsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [productsOpen])
 
   const allEntries = useMemo(() => site.laminate_entries || [], [site.laminate_entries])
   const chosenEntries = useMemo(() => allEntries.filter(l => !deselected.has(l.id)), [allEntries, deselected])
@@ -369,163 +358,103 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary">
-        Share PDF
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        {children}
       </button>
 
       {open && (
-        <Modal onClose={() => setOpen(false)} panelClassName="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-[20px] w-full max-w-md p-5 md:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto">
-            <div className="flex justify-between items-center gap-3">
-              <h3 className="text-[22px] font-semibold leading-tight">Share site PDF</h3>
-              <button type="button" onClick={() => setOpen(false)} className="btn-icon-plain -mr-2" aria-label="Close">
-                <X size={22} />
-              </button>
-            </div>
-            <p className="page-sub break-words">{site.flat_number}</p>
-            <p className="muted mt-3 mb-2.5">Choose what goes in the PDF.</p>
-
-            <div className="list-card mb-5">
-              {COLUMNS.map(col => (
-                <label
-                  key={col.key}
-                  className="flex items-center gap-3 min-h-[52px] py-2 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(col.key)}
-                    onChange={() => toggleColumn(col.key)}
-                    className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
-                  />
-                  <span className="text-[17px] font-semibold">{col.label}</span>
-                </label>
-              ))}
-
-              {hasAnyPhoto && (
-                <label className="flex items-center gap-3 min-h-[52px] py-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includePhotos}
-                    onChange={() => setIncludePhotos(v => !v)}
-                    className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
-                  />
-                  <span className="text-[17px] font-semibold">
-                    Photos
-                    <span className="block text-[15px] font-normal text-neutral-600 dark:text-neutral-400">Makes the file larger</span>
-                  </span>
-                </label>
-              )}
-            </div>
-
-            {allEntries.length > 0 && (
-              <div ref={productsRef} className={`border rounded-2xl mb-5 scroll-mb-4 ${noneChosen ? 'border-red-700 dark:border-red-400' : 'border-neutral-200 dark:border-neutral-800'}`}>
-                <button
-                  type="button"
-                  onClick={() => setProductsOpen(v => !v)}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[56px] text-left hover:bg-neutral-50 dark:hover:bg-white/5 rounded-2xl transition-colors"
-                >
-                  <span className="text-[17px] font-semibold">
-                    Laminates to include
-                    <span className="block text-[15px] font-normal text-neutral-600 dark:text-neutral-400">
-                      {noneChosen
-                        ? <span className="status-bad">Choose at least one</span>
-                        : isSubset ? 'Only the ticked ones go in the PDF' : 'All go in the PDF'}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[15px] text-neutral-600 dark:text-neutral-400 whitespace-nowrap tabular-nums">
-                    {chosenEntries.length} of {allEntries.length}
-                    {productsOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                  </span>
-                </button>
-
-                {productsOpen && (
-                  <div className="border-t border-neutral-100 dark:border-neutral-800 px-4 pb-3">
-                    <div className="flex items-center justify-between gap-3 py-1">
-                      <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                        <input
-                          type="checkbox"
-                          checked={!isSubset}
-                          onChange={() => (isSubset ? selectAllEntries() : clearEntries())}
-                          className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
-                        />
-                        <span className="text-[17px] font-semibold">Select all</span>
-                      </label>
-                      {chosenEntries.length > 0 && (
-                        <button type="button" onClick={clearEntries} className="link text-[15px] min-h-[44px] px-1">
-                          Clear
-                        </button>
-                      )}
-                    </div>
-
-                    {allEntries.length > 8 && (
-                      <label className="search h-12 mb-2">
-                        <Search size={20} />
-                        <input
-                          type="search"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                          placeholder="Model or room"
-                          aria-label="Search laminates"
-                        />
-                      </label>
-                    )}
-
-                    <div className="max-h-56 overflow-y-auto -mx-1 px-1 divide-y divide-neutral-100 dark:divide-neutral-800">
-                      {visibleEntries.length === 0 && (
-                        <p className="muted py-2">No laminates match.</p>
-                      )}
-                      {visibleEntries.map(l => {
-                        const thumb = laminatePhotoPaths(l)[0]
-                        return (
-                          <label
-                            key={l.id}
-                            className="flex items-center gap-3 py-2 min-h-[52px] cursor-pointer"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={!deselected.has(l.id)}
-                              onChange={() => toggleEntry(l.id)}
-                              className="w-5 h-5 shrink-0 accent-neutral-950 dark:accent-neutral-50"
-                            />
-                            {thumb ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={laminatePhotoUrl(thumb)} alt="" className="w-9 h-9 rounded-lg object-cover flex-shrink-0 border border-neutral-200 dark:border-neutral-800" />
-                            ) : (
-                              <span className="w-9 h-9 rounded-lg bg-neutral-100 dark:bg-white/5 flex-shrink-0" />
-                            )}
-                            <span className="min-w-0">
-                              <span className="text-[17px] font-semibold truncate block">{l.model_name || 'Untitled'}</span>
-                              {l.room && <span className="text-[15px] text-neutral-600 dark:text-neutral-400 truncate block">{l.room}</span>}
-                            </span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={!!busy || noneChosen}
-                className="btn btn-secondary flex-1"
-              >
-                <Download size={20} />
-                {busy === 'download' ? 'Generating...' : isSubset && !noneChosen ? `Download (${chosenEntries.length} of ${allEntries.length})` : 'Download PDF'}
-              </button>
+        <PhoneScreen
+          onClose={() => setOpen(false)}
+          title="Share site PDF"
+          sub={site.flat_number}
+          footer={
+            <>
               <button
                 type="button"
                 onClick={handleShare}
                 disabled={!!busy || noneChosen}
-                className="btn btn-primary flex-1"
+                className="btn btn-primary btn-lg w-full"
               >
-                <Share2 size={20} />
                 {busy === 'share' ? 'Sharing...' : 'Share PDF'}
               </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={!!busy || noneChosen}
+                className="btn btn-secondary w-full"
+              >
+                {busy === 'download' ? 'Generating...' : isSubset && !noneChosen ? `Download (${chosenEntries.length} of ${allEntries.length})` : 'Download PDF'}
+              </button>
+            </>
+          }
+        >
+          <p className="muted">Choose what goes in the PDF.</p>
+
+          {hasAnyPhoto && (
+            <ToggleCard title="Photos" hint="Makes the file larger" checked={includePhotos} onChange={() => setIncludePhotos(v => !v)} />
+          )}
+          {COLUMNS.map(col => (
+            <ToggleCard key={col.key} title={col.label} checked={selected.has(col.key)} onChange={() => toggleColumn(col.key)} />
+          ))}
+
+          {allEntries.length > 0 && (
+            <div className="flex flex-col gap-4">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setProductsOpen(v => !v)}
+                  aria-expanded={productsOpen}
+                  className="w-full flex items-center justify-between gap-3 min-h-[44px] text-left muted"
+                >
+                  <span>Laminates to include</span>
+                  <span className="flex items-center gap-1.5 text-[15px] whitespace-nowrap tabular-nums">
+                    {chosenEntries.length} of {allEntries.length}
+                    {productsOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                  </span>
+                </button>
+                {noneChosen && <p className="status-bad">Choose at least one</p>}
+              </div>
+
+              {productsOpen && (
+                <>
+                  {allEntries.length > 1 && (
+                    <div className="flex gap-5 -my-3">
+                      <button type="button" onClick={selectAllEntries} disabled={!isSubset} className="link min-h-[44px] disabled:opacity-50">
+                        Select all
+                      </button>
+                      <button type="button" onClick={clearEntries} disabled={noneChosen} className="link min-h-[44px] disabled:opacity-50">
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
+                  {allEntries.length > 8 && (
+                    <label className="search">
+                      <Search size={20} />
+                      <input
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Model or room"
+                        aria-label="Search laminates"
+                      />
+                    </label>
+                  )}
+
+                  {visibleEntries.length === 0 && <p className="muted">No laminates match.</p>}
+                  {visibleEntries.map(l => (
+                    <ToggleCard
+                      key={l.id}
+                      title={[l.model_name || 'Untitled', l.room].filter(Boolean).join(', ')}
+                      checked={!deselected.has(l.id)}
+                      onChange={() => toggleEntry(l.id)}
+                    />
+                  ))}
+                </>
+              )}
             </div>
-        </Modal>
+          )}
+        </PhoneScreen>
       )}
     </>
   )

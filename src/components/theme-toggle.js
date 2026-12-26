@@ -26,3 +26,24 @@ export default function ThemeToggle({ className = '' }) {
     </button>
   )
 }
+
+/** Dark mode as a full-width card with a switch (Account screen). */
+export function DarkModeSwitch() {
+  const { theme, toggle } = useTheme()
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={theme === 'dark'}
+      onClick={toggle}
+      className="card flex items-center justify-between gap-3.5 w-full min-h-[60px] px-4 py-2 text-left"
+    >
+      <span className="row-title">Dark mode</span>
+      {/* Position driven by the .dark class, so it is right before hydration too */}
+      <span aria-hidden="true" className="shrink-0 w-[54px] h-8 p-1 rounded-full bg-[#8B8B92] dark:bg-brand transition-colors">
+        <span className="block w-6 h-6 rounded-full bg-white dark:bg-brand-contrast dark:translate-x-[22px] transition-transform" />
+      </span>
+    </button>
+  )
+}

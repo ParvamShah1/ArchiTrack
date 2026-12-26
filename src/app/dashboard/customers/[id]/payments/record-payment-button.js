@@ -4,9 +4,12 @@ import { useState } from 'react'
 import { recordPayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
-import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
 import { todayLocal, formatDate } from '@/lib/utils'
+import { softBtn } from '@/app/dashboard/challans/styles'
+import { mainBtn } from '../../action-styles'
+import { dueText } from '../../figure'
+import ScreenDialog from './screen-dialog'
 
 const REF_MODES = [
   { key: 'account', label: 'On account' },
@@ -16,7 +19,7 @@ const REF_MODES = [
 
 const METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
 
-export default function RecordPaymentButton({ customerId, customerName, totalPending, challans = [], sites = [] }) {
+export default function RecordPaymentButton({ customerId, customerName, totalPending, inPeriod = false, challans = [], sites = [] }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -98,28 +101,20 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
 
   return (
     <>
-      <button type="button" onClick={() => setIsOpen(true)} className="btn btn-primary">
+      <button type="button" onClick={() => setIsOpen(true)} className={mainBtn}>
         Take payment
       </button>
 
       {isOpen && (
-        <Modal onClose={handleClose}>
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="min-w-0">
-                <h2 className="text-[22px] font-semibold leading-tight">Take payment</h2>
-                <p className="page-sub break-words">{customerName}</p>
+        <ScreenDialog title="Take payment" sub={customerName} onClose={handleClose}>
+            <div className="list-card mb-4">
+              <div className="flex items-center justify-between gap-4 min-h-[48px]">
+                <span className="muted">{totalPending < 0 ? 'Advance' : 'Pending'}{inPeriod ? ', this period' : ' now'}</span>
+                <span className={`font-semibold tabular-nums ${totalPending > 0 ? dueText : totalPending < 0 ? 'status-ok' : ''}`}>{money(totalPending)}</span>
               </div>
-              <button type="button" onClick={handleClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1.5">
-                <X size={24} />
-              </button>
             </div>
 
-            <div className="hero flex items-center justify-between gap-3 mb-5">
-              <span className="hero-label">{totalPending < 0 ? 'Advance now' : 'Pending now'}</span>
-              <span className="text-[22px] font-semibold tabular-nums">{money(totalPending)}</span>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
                 <label htmlFor="payment-amount" className="field-label">Amount</label>
                 <input
@@ -139,7 +134,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                   <button
                     type="button"
                     onClick={() => setAmount(String(Math.round(totalPending * 100) / 100))}
-                    className="link mt-1 min-h-[44px] inline-flex items-center tabular-nums"
+                    className={`${softBtn} h-[50px] text-[17px] w-full mt-4 tabular-nums`}
                   >
                     Full amount, {money(totalPending)}
                   </button>
@@ -154,7 +149,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
               <div>
                 <p className="field-label" id="payment-method-label">Payment method</p>
                 <input type="hidden" name="payment_method" value={method} />
-                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="payment-method-label">
+                <div className="chips max-md:-mx-5 max-md:px-5" role="group" aria-labelledby="payment-method-label">
                   {METHODS.map(m => (
                     <button
                       key={m}
@@ -171,7 +166,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
 
               <div>
                 <p className="field-label" id="payment-for-label">Payment for</p>
-                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="payment-for-label">
+                <div className="chips max-md:-mx-5 max-md:px-5" role="group" aria-labelledby="payment-for-label">
                   {REF_MODES.map(mode => (
                     <button
                       key={mode.key}
@@ -274,19 +269,19 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                   id="payment-notes"
                   name="notes"
                   rows="2"
+                  placeholder="Cheque number, transaction ID"
                   className="field resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-[17px]">
-                <span className="muted">{leftAfter < 0 ? 'Advance after this' : 'Left after this'}</span>
-                <span className="font-semibold tabular-nums">{money(leftAfter)}</span>
-              </div>
-
               {error && <p role="alert" className="status-bad">{error}</p>}
 
-              <div className="flex flex-col-reverse gap-2.5 md:flex-row md:justify-end">
-                <button type="button" onClick={handleClose} className="btn btn-secondary" disabled={loading}>
+              <div className="action-bar md:mt-0 md:flex-wrap">
+                <div className="flex items-baseline justify-between gap-3 md:w-full">
+                  <span className="muted">{leftAfter < 0 ? 'Advance after this' : 'Left after this'}</span>
+                  <span className="text-2xl font-semibold leading-none tabular-nums">{money(leftAfter)}</span>
+                </div>
+                <button type="button" onClick={handleClose} className="btn btn-secondary hidden md:inline-flex" disabled={loading}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary btn-lg md:h-12 md:text-base md:px-[22px]" disabled={loading}>
@@ -294,7 +289,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                 </button>
               </div>
             </form>
-        </Modal>
+        </ScreenDialog>
       )}
     </>
   )

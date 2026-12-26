@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import Modal from '@/components/modal'
+import SheetModal from '../sheet-modal'
+import ToggleCard from '../toggle-card'
 import { getInventoryDims } from '@/lib/inventory-dims'
 
 /**
@@ -10,7 +11,7 @@ import { getInventoryDims } from '@/lib/inventory-dims'
  * selected company, laid out with the same axes as the on-screen grid
  * (via getInventoryDims).
  */
-export default function ExportStockButton({ companies, measurements, thicknesses, grades, productType, tenant, warehouseName = null }) {
+export default function ExportStockButton({ companies, measurements, thicknesses, grades, productType, tenant, warehouseName = null, className = 'btn btn-secondary' }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState(new Set())
   const [generating, setGenerating] = useState(false)
@@ -238,52 +239,47 @@ export default function ExportStockButton({ companies, measurements, thicknesses
 
   return (
     <>
-      <button type="button" onClick={openModal} className="btn btn-secondary">
+      <button type="button" onClick={openModal} className={className}>
         Export PDF
       </button>
 
       {open && (
-        <Modal onClose={() => !generating && setOpen(false)}>
-          <h2 className="text-xl font-semibold mb-1">Export stock PDF</h2>
-          <p className="muted text-[15px] mb-4">
-            Choose the companies to include in the {productType.toLowerCase()} stock report{warehouseName ? ` for ${warehouseName}` : ''}.
-          </p>
-
-          <label className="flex items-center gap-3 min-h-[48px] cursor-pointer">
-            <input
-              type="checkbox"
+        <SheetModal
+          title="Export stock PDF"
+          sub={`${productType}${warehouseName ? `, ${warehouseName} warehouse` : ''}`}
+          onClose={() => setOpen(false)}
+          busy={generating}
+          footer={(
+            <>
+              <button type="button" onClick={() => setOpen(false)} disabled={generating} className="btn btn-secondary hidden md:inline-flex">
+                Cancel
+              </button>
+              <button type="button" onClick={handleDownload} disabled={selected.size === 0 || generating} className="btn btn-primary btn-lg md:h-12 md:text-base">
+                {generating ? 'Making PDF…' : 'Export PDF'}
+              </button>
+            </>
+          )}
+        >
+          <p className="muted">Choose the companies to include.</p>
+          {companies.length > 1 && (
+            <ToggleCard
+              title="All companies"
+              hint={`${selected.size} of ${companies.length} chosen`}
               checked={allSelected}
               onChange={toggleAll}
-              className="w-5 h-5 accent-brand"
+              className="shrink-0"
             />
-            <span className="text-[17px] font-semibold">
-              All companies ({companies.length})
-            </span>
-          </label>
-
-          <div className="max-h-[45dvh] overflow-y-auto card rounded-xl px-3 divide-y divide-neutral-100 dark:divide-neutral-800 mb-5">
-            {companies.map(company => (
-              <label key={company.id} className="flex items-center gap-3 min-h-[48px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selected.has(company.id)}
-                  onChange={() => toggleCompany(company.id)}
-                  className="w-5 h-5 accent-brand"
-                />
-                <span className="text-[17px] break-words min-w-0">{company.name}</span>
-              </label>
-            ))}
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row gap-2.5">
-            <button type="button" onClick={() => setOpen(false)} disabled={generating} className="btn btn-secondary flex-1">
-              Cancel
-            </button>
-            <button type="button" onClick={handleDownload} disabled={selected.size === 0 || generating} className="btn btn-primary flex-1">
-              {generating ? 'Making PDF…' : `Export PDF (${selected.size})`}
-            </button>
-          </div>
-        </Modal>
+          )}
+          {companies.map(company => (
+            <ToggleCard
+              key={company.id}
+              title={company.name}
+              checked={selected.has(company.id)}
+              onChange={() => toggleCompany(company.id)}
+              className="shrink-0"
+            />
+          ))}
+        </SheetModal>
       )}
     </>
   )

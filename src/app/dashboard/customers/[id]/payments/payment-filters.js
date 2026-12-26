@@ -3,7 +3,12 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
-export default function PaymentFilters({ customerId, sites = [] }) {
+/**
+ * Period and site of the ledger, kept in the URL. `labelled` puts a heading
+ * over each row of chips; `startTransition` lets a caller know when the new
+ * figures are still loading.
+ */
+export default function PaymentFilters({ customerId, sites = [], labelled = false, idPrefix = 'ledger', startTransition = (fn) => fn() }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentFilter = searchParams.get('filter') || 'all'
@@ -22,6 +27,10 @@ export default function PaymentFilters({ customerId, sites = [] }) {
     { value: 'year', label: 'Year' },
     { value: 'custom', label: 'Custom' },
   ]
+
+  const go = (params) => {
+    startTransition(() => router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`, { scroll: false }))
+  }
 
   const handleFilterChange = (filterValue) => {
     const params = new URLSearchParams(searchParams)
@@ -48,7 +57,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
       params.delete('endDate')
     }
     
-    router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
+    go(params)
   }
 
   const handleYearChange = (year) => {
@@ -58,7 +67,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
     params.set('year', year)
     params.delete('startDate')
     params.delete('endDate')
-    router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
+    go(params)
   }
 
   const handleSiteChange = (siteId) => {
@@ -68,7 +77,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
     } else {
       params.delete('site')
     }
-    router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
+    go(params)
   }
 
   const handleCustomDateApply = () => {
@@ -77,7 +86,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
     if (startDate) params.set('startDate', startDate)
     if (endDate) params.set('endDate', endDate)
     params.delete('year')
-    router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
+    go(params)
   }
 
   // Generate year options (last 5 years)
@@ -86,6 +95,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {labelled && <p className="section-title -mb-1">Period</p>}
       <div className="chips" role="group" aria-label="Period">
         {filters.map((filter) => (
           <button
@@ -102,9 +112,9 @@ export default function PaymentFilters({ customerId, sites = [] }) {
 
       {currentFilter === 'year' && (
         <div className="md:max-w-[200px]">
-          <label htmlFor="ledger-year" className="field-label">Year</label>
+          <label htmlFor={`${idPrefix}-year`} className="field-label">Year</label>
           <select
-            id="ledger-year"
+            id={`${idPrefix}-year`}
             value={selectedYear}
             onChange={(e) => handleYearChange(e.target.value)}
             className="field"
@@ -121,9 +131,9 @@ export default function PaymentFilters({ customerId, sites = [] }) {
       {currentFilter === 'custom' && (
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[150px] md:flex-none">
-            <label htmlFor="ledger-from" className="field-label">From</label>
+            <label htmlFor={`${idPrefix}-from`} className="field-label">From</label>
             <input
-              id="ledger-from"
+              id={`${idPrefix}-from`}
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
@@ -131,9 +141,9 @@ export default function PaymentFilters({ customerId, sites = [] }) {
             />
           </div>
           <div className="flex-1 min-w-[150px] md:flex-none">
-            <label htmlFor="ledger-to" className="field-label">To</label>
+            <label htmlFor={`${idPrefix}-to`} className="field-label">To</label>
             <input
-              id="ledger-to"
+              id={`${idPrefix}-to`}
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
@@ -146,6 +156,7 @@ export default function PaymentFilters({ customerId, sites = [] }) {
         </div>
       )}
 
+      {sites.length > 0 && labelled && <p className="section-title -mb-1">Site</p>}
       {sites.length > 0 && (
         <div className="chips" role="group" aria-label="Site">
           <button type="button" onClick={() => handleSiteChange('')} aria-pressed={!currentSite} className="chip">

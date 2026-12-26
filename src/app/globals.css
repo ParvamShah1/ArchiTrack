@@ -82,7 +82,7 @@ html.dark body {
     @apply bg-neutral-950 text-white hover:bg-neutral-700 dark:bg-neutral-50 dark:text-neutral-950 dark:hover:bg-neutral-200 disabled:opacity-50;
   }
   .btn-danger {
-    @apply bg-white text-red-700 border border-neutral-200 hover:bg-red-50 dark:bg-neutral-900 dark:text-red-400 dark:border-neutral-800 dark:hover:bg-red-500/10 disabled:opacity-50;
+    @apply bg-[#FBEAE7] text-[#B42318] hover:bg-[#F6D9D4] dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25 disabled:opacity-50;
   }
   .btn-ghost {
     @apply text-neutral-950 hover:bg-neutral-100 dark:text-neutral-50 dark:hover:bg-white/10 disabled:opacity-50;
@@ -103,7 +103,7 @@ html.dark body {
 
   /* --- Filter chips (a row of them scrolls sideways on a phone: .chips) --- */
   .chips {
-    @apply flex gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap;
+    @apply flex gap-2 overflow-x-auto -mx-5 px-5 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 md:flex-wrap;
     scrollbar-width: none;
   }
   .chips::-webkit-scrollbar { display: none; }
@@ -116,10 +116,10 @@ html.dark body {
 
   /* --- Form fields --- */
   .field-label {
-    @apply block mb-1.5 text-base text-neutral-600 dark:text-neutral-400;
+    @apply block mb-1.5 text-base leading-[1.35] text-neutral-600 dark:text-neutral-400;
   }
   .field {
-    @apply block w-full h-[54px] px-4 rounded-[14px] border border-neutral-300 bg-white text-[18px] font-semibold text-neutral-950 placeholder:font-normal placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 disabled:text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-500 dark:disabled:bg-neutral-800;
+    @apply block w-full h-[54px] px-4 rounded-[14px] border border-neutral-300 bg-white text-[18px] font-semibold text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent disabled:bg-neutral-100 disabled:text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-500 dark:disabled:bg-neutral-800;
   }
   textarea.field { @apply h-auto min-h-[96px] py-3 leading-snug; }
   select.field { @apply pr-10; }
@@ -142,10 +142,10 @@ html.dark body {
     @apply flex flex-col rounded-2xl bg-white border border-neutral-200 px-4 divide-y divide-neutral-100 dark:bg-neutral-900 dark:border-neutral-800 dark:divide-neutral-800;
   }
   .row {
-    @apply flex items-center gap-3 min-h-[64px] py-2.5;
+    @apply flex items-center gap-3 min-h-[64px] py-2.5 leading-[1.35];
   }
   .row-title { @apply text-[17px] font-semibold leading-tight break-words; }
-  .row-sub { @apply text-[15px] text-neutral-600 dark:text-neutral-400; }
+  .row-sub { @apply text-[15px] leading-[1.35] text-neutral-600 dark:text-neutral-400; }
   .row-value { @apply text-[17px] font-semibold tabular-nums; }
   /* Dark summary card (totals at the top of a screen) */
   .hero {
@@ -156,13 +156,13 @@ html.dark body {
 
   /* --- Headings --- */
   .page-title { @apply text-2xl md:text-[28px] font-semibold leading-tight tracking-tight break-words; }
-  .page-sub { @apply text-[15px] text-neutral-600 dark:text-neutral-400; }
-  .section-title { @apply text-base font-medium text-neutral-600 dark:text-neutral-400; }
+  .page-sub { @apply text-[15px] leading-[1.35] text-neutral-600 dark:text-neutral-400; }
+  .section-title { @apply text-base leading-[1.35] font-medium text-neutral-600 dark:text-neutral-400; }
   .muted { @apply text-neutral-600 dark:text-neutral-400; }
   /* Small status words: colour plus weight, no tinted box */
   .status-warn { @apply font-semibold text-[#8A4B00] dark:text-[#F2B366]; }
   .status-ok { @apply font-semibold text-[#1F6B2D] dark:text-[#8FD49B]; }
-  .status-bad { @apply font-semibold text-red-700 dark:text-red-400; }
+  .status-bad { @apply font-semibold text-[#B42318] dark:text-red-400; }
   .badge-count {
     @apply inline-grid place-items-center min-w-[28px] h-7 px-2 rounded-full bg-brand text-brand-contrast text-sm font-semibold tabular-nums;
   }

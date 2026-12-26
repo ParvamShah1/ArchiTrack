@@ -3,13 +3,12 @@
 import { useState } from 'react'
 import { recordCreditorPayment } from '@/app/actions/creditor-payments'
 import { useRouter } from 'next/navigation'
-import { X } from 'lucide-react'
-import Modal from '@/components/modal'
+import { BTN_SOFT, DUE, FactRow, Sheet, rupees } from '@/components/purchases/ui'
 import { todayLocal } from '@/lib/utils'
 
 const METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
 
-export default function RecordCreditorPaymentButton({ creditorId, creditorName, totalPending }) {
+export default function RecordCreditorPaymentButton({ creditorId, creditorName, totalPending, className = 'btn btn-primary' }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -62,31 +61,35 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
 
   return (
     <>
-      <button type="button" onClick={() => setIsOpen(true)} className="btn btn-primary w-full md:w-auto">
+      <button type="button" onClick={() => setIsOpen(true)} className={className}>
         Pay
       </button>
 
       {isOpen && (
-        <Modal onClose={handleClose} panelClassName="bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 rounded-[22px] max-w-md w-full p-5 md:p-6 max-h-[90dvh] overflow-y-auto">
-          <div className="flex justify-between items-center gap-3 mb-4">
-            <h2 className="text-xl font-semibold">Pay creditor</h2>
-            <button type="button" onClick={handleClose} aria-label="Close" className="btn-icon-plain -mr-2">
-              <X size={22} />
-            </button>
-          </div>
-
-          <div className="list-card mb-4">
-            <div className="row !min-h-[52px]">
-              <span className="flex-1 muted">Creditor</span>
-              <span className="font-semibold text-right break-words">{creditorName}</span>
+        <Sheet
+          title="Pay creditor"
+          onClose={handleClose}
+          onSubmit={handleSubmit}
+          footer={
+            <>
+              {error && <p className="status-bad" role="alert">{error}</p>}
+              {totalPending > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="muted">Left after this</span>
+                  <span className="text-2xl font-semibold leading-none tabular-nums">{rupees(Math.max(totalPending - numericAmount, 0))}</span>
+                </div>
+              )}
+              <button type="submit" className="btn btn-primary btn-lg" disabled={loading || numericAmount <= 0}>
+                {loading ? 'Saving…' : 'Save payment'}
+              </button>
+            </>
+          }
+        >
+            <div className="list-card shrink-0">
+              <FactRow label="Creditor" value={creditorName} />
+              <FactRow label={totalPending < 0 ? 'Advance paid now' : 'Pending now'} value={rupees(Math.abs(totalPending))} className={totalPending > 0 ? DUE : ''} />
             </div>
-            <div className="row !min-h-[52px]">
-              <span className="flex-1 muted">{totalPending < 0 ? 'Advance paid now' : 'Pending now'}</span>
-              <span className="row-value">₹{Math.abs(totalPending).toLocaleString('en-IN')}</span>
-            </div>
-          </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div>
               <label htmlFor="creditor-pay-amount" className="field-label">Amount</label>
               <input
@@ -101,20 +104,20 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
                 className="field tabular-nums"
               />
               {totalPending > 0 && (
-                <button type="button" onClick={() => setAmount(String(totalPending))} className="chip mt-2 tabular-nums">
-                  Full amount, ₹{totalPending.toLocaleString('en-IN')}
+                <button type="button" onClick={() => setAmount(String(totalPending))} className={`${BTN_SOFT} w-full mt-4 tabular-nums`}>
+                  Full amount, {rupees(totalPending)}
                 </button>
               )}
               {advanceAmount > 0 && (
                 <p className="text-[15px] muted mt-2">
-                  ₹{advanceAmount.toLocaleString('en-IN')} will be recorded as advance against future purchases.
+                  {rupees(advanceAmount)} will be recorded as advance against future purchases.
                 </p>
               )}
             </div>
 
             <div>
               <span id="creditor-pay-method" className="field-label">Payment method</span>
-              <div className="chips" role="group" aria-labelledby="creditor-pay-method">
+              <div className="chips !-mx-5 !px-5 md:!mx-0 md:!px-0" role="group" aria-labelledby="creditor-pay-method">
                 {METHODS.map(m => (
                   <button key={m} type="button" onClick={() => setMethod(m)} aria-pressed={method === m} className="chip">
                     {m}
@@ -134,31 +137,12 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
               <textarea
                 id="creditor-pay-notes"
                 name="notes"
-                rows="2"
+                rows="3"
                 className="field resize-none"
-                placeholder="Cheque number, transaction id, remarks"
+                placeholder="Cheque number, transaction ID"
               />
             </div>
-
-            {totalPending > 0 && (
-              <div className="flex justify-between gap-3">
-                <span className="muted">Left after this</span>
-                <span className="font-semibold tabular-nums">₹{Math.max(totalPending - numericAmount, 0).toLocaleString('en-IN')}</span>
-              </div>
-            )}
-
-            {error && <p className="status-bad" role="alert">{error}</p>}
-
-            <div className="flex flex-col-reverse md:flex-row md:justify-end gap-2.5 pt-1">
-              <button type="button" onClick={handleClose} className="btn btn-secondary" disabled={loading}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={loading}>
-                {loading ? 'Saving…' : 'Save payment'}
-              </button>
-            </div>
-          </form>
-        </Modal>
+        </Sheet>
       )}
     </>
   )

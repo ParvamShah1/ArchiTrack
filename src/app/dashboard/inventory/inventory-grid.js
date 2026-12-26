@@ -16,10 +16,11 @@ const STATUS_TEXT = { out: 'status-bad', low: 'status-warn' }
  * Possible axes: measurement, thickness, grade.
  * If only 1 dimension → simple card grid.
  * If 2 dimensions → table with rows × columns.
+ * On a computer the grid sits in a card headed by `title` with `titleAction`
+ * beside it; on a phone `phoneFilter` sits between the size chips and the list.
  */
-export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer, stockLevels = null, stockTotals = null }) {
+export default function InventoryGrid({ items, measurements, thicknesses, grades, productType, isViewer, stockLevels = null, stockTotals = null, otherNames = null, companyName = '', title = '', titleAction = null, phoneFilter = null }) {
   const [isEditing, setIsEditing] = useState(false)
-  const [quantities, setQuantities] = useState({})
   const [hasChanges, setHasChanges] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   // Card view search / filter / sort (shown when a company has many values,
@@ -60,14 +61,32 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
     return dims.map(d => item[d.field] || '').join('|')
   }
 
-  // Initialize quantities
-  useEffect(() => {
+  function savedQuantities() {
     const init = {}
     items.forEach(item => {
       init[itemKey(item)] = { id: item.id, quantity: item.quantity }
     })
-    setQuantities(init)
+    return init
+  }
+
+  const [quantities, setQuantities] = useState(savedQuantities)
+
+  // Fresh stock from the server replaces what is shown
+  useEffect(() => {
+    setQuantities(savedQuantities())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, dims])
+
+  // Other names of an item, shown under it on a phone
+  const namesById = useMemo(() => {
+    const m = new Map()
+    if (!otherNames) return m
+    for (const item of items) {
+      const names = otherNames[productKey(item)]
+      if (names?.length) m.set(item.id, names.join(', '))
+    }
+    return m
+  }, [items, otherNames])
 
   const handleQuantityChange = (key, newQuantity) => {
     setQuantities(prev => ({
@@ -100,17 +119,13 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
   }
 
   const handleCancel = () => {
-    const init = {}
-    items.forEach(item => {
-      init[itemKey(item)] = { id: item.id, quantity: item.quantity }
-    })
-    setQuantities(init)
+    setQuantities(savedQuantities())
     setIsEditing(false)
     setHasChanges(false)
   }
 
   const editButtons = isViewer ? null : (
-    <div className="flex justify-end gap-2 mb-3">
+    <div className="shrink-0 flex justify-end gap-2">
       {!isEditing ? (
         <button type="button" onClick={() => setIsEditing(true)} className="btn btn-secondary btn-sm">
           Edit stock
@@ -128,13 +143,37 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
     </div>
   )
 
+  // Phone: what the list below shows, and the edit button
+  const phoneHead = (text) => (
+    <div className="flex items-center justify-between gap-3 min-h-10 mb-2.5">
+      <p className="section-title min-w-0 break-words">{text}</p>
+      {editButtons}
+    </div>
+  )
+
+  // Computer: card heading
+  const cardHead = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-[56px] px-5 py-2">
+      <h2 className="text-[17px] font-semibold min-w-0 break-words">{title}</h2>
+      <div className="flex items-center gap-4 ml-auto">
+        {titleAction}
+        {editButtons}
+      </div>
+    </div>
+  )
+
+  const colourNote = stockLevels && <p className="muted px-5 py-4">Red is out of stock, brown is running low.</p>
+
   // One line of a phone list: "18mm … 68 in stock", or a number box while editing
   const phoneRow = (key, label) => {
     const data = quantities[key]
     const alert = data && alertById.get(data.id)
     return (
       <div key={key} className="row" title={alert?.title}>
-        <span className="row-title flex-1 min-w-0">{label}</span>
+        <span className="flex-1 min-w-0 flex flex-col gap-px">
+          <span className="row-title">{label}</span>
+          {data && namesById.has(data.id) && <span className="row-sub break-words">{namesById.get(data.id)}</span>}
+        </span>
         {isEditing ? (
           <input
             type="number"
@@ -146,9 +185,9 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
             className="field field-sm w-24 text-right tabular-nums"
           />
         ) : (
-          <span className="shrink-0 text-right">
-            <span className={`row-value ${alert ? STATUS_TEXT[alert.status] : ''}`}>{data?.quantity || 0}</span>
-            <span className="row-sub"> {alert ? (alert.status === 'out' ? 'out of stock' : 'running low') : 'in stock'}</span>
+          <span className="shrink-0 flex flex-col items-end text-right">
+            <span className="row-value">{data?.quantity || 0}</span>
+            <span className={`text-[15px] ${alert ? STATUS_TEXT[alert.status] : 'font-semibold muted'}`}>{alert ? (alert.status === 'out' ? 'out of stock' : 'running low') : 'in stock'}</span>
           </span>
         )}
       </div>
@@ -176,11 +215,14 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
       values = [...values].sort((a, b) => (quantities[a]?.quantity || 0) - (quantities[b]?.quantity || 0))
     }
 
+    const count = values.length === axis.values.length ? `${axis.values.length} ${axis.label.toLowerCase()}` : `Showing ${values.length} of ${axis.values.length}`
+
     return (
-      <div>
-        {editButtons}
+      <div className="flex flex-col gap-4 md:card md:gap-0 md:min-w-0">
+        {phoneFilter && <div className="md:hidden">{phoneFilter}</div>}
+        <div className="hidden md:block">{cardHead}</div>
         {many && (
-          <div className="flex flex-col gap-3 mb-3">
+          <div className="flex flex-col gap-3 md:px-5 md:pb-4">
             <label className="search">
               <Search size={20} />
               <input
@@ -215,42 +257,42 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
             </div>
           </div>
         )}
-        {many && (
-          <p className="section-title mb-2.5">
-            {values.length === axis.values.length ? `${axis.values.length} ${axis.label.toLowerCase()}` : `Showing ${values.length} of ${axis.values.length}`}
-          </p>
-        )}
-        {values.length === 0 && <p className="muted py-6">Nothing matches.</p>}
-        {values.length > 0 && (
-          <>
-            <div className="list-card md:hidden">
-              {values.map(val => phoneRow(val, val))}
-            </div>
-            <div className={`hidden md:grid gap-3 ${many ? 'md:grid-cols-6 xl:grid-cols-8' : 'md:grid-cols-5'}`}>
-              {values.map(val => {
-                const data = quantities[val]
-                const alert = data && alertById.get(data.id)
-                return (
-                  <div key={val} title={alert?.title} className={`card rounded-xl ${many ? 'p-2.5' : 'p-3.5'}`}>
-                    <div className={`${many ? 'text-sm truncate' : 'text-[15px]'} muted mb-1`}>{val}</div>
-                    {isEditing ? (
-                      <input
-                        type="number"
-                        min="0"
-                        value={data?.quantity || 0}
-                        onChange={(e) => handleQuantityChange(val, e.target.value)}
-                        aria-label={`${val} stock`}
-                        className="field field-sm tabular-nums"
-                      />
-                    ) : (
-                      <div className={`${many ? 'text-xl' : 'text-2xl'} font-semibold tabular-nums ${alert ? STATUS_TEXT[alert.status] : (data?.quantity || 0) > 0 ? '' : 'muted'}`}>{data?.quantity || 0}</div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </>
-        )}
+        <div className="md:px-5 md:pb-5">
+          <div className="md:hidden">{phoneHead(many ? `${companyName}, ${count}` : companyName)}</div>
+          {many && <p className="section-title mb-2.5 hidden md:block">{count}</p>}
+          {values.length === 0 && <p className="muted py-6">Nothing matches.</p>}
+          {values.length > 0 && (
+            <>
+              <div className="list-card md:hidden">
+                {values.map(val => phoneRow(val, val))}
+              </div>
+              <div className={`hidden md:grid gap-2.5 ${many ? 'md:grid-cols-4 lg:grid-cols-5' : 'md:grid-cols-3 lg:grid-cols-4'}`}>
+                {values.map(val => {
+                  const data = quantities[val]
+                  const alert = data && alertById.get(data.id)
+                  return (
+                    <div key={val} title={alert?.title} className="min-w-0 rounded-[14px] border border-neutral-200 dark:border-neutral-800 p-3">
+                      <div className={`text-[15px] muted mb-1 ${many ? 'truncate' : 'break-words'}`}>{val}</div>
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          min="0"
+                          value={data?.quantity || 0}
+                          onChange={(e) => handleQuantityChange(val, e.target.value)}
+                          aria-label={`${val} stock`}
+                          className="field field-sm tabular-nums"
+                        />
+                      ) : (
+                        <div className={`text-xl font-semibold tabular-nums ${alert ? STATUS_TEXT[alert.status] : (data?.quantity || 0) > 0 ? '' : 'muted'}`}>{data?.quantity || 0}</div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </div>
+        {colourNote && <div className="hidden md:block">{colourNote}</div>}
       </div>
     )
   }
@@ -266,10 +308,10 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
   const grandTotal = rowAxis.values.reduce((sum, row) => sum + rowTotal(row), 0)
 
   return (
-    <div>
+    <div className="min-w-0">
       {/* Phone */}
       <div className="md:hidden">
-        <p className="section-title mb-2">{rowAxis.label}</p>
+        <p className="section-title mb-2.5">{rowAxis.label}</p>
         <div className="chips mb-4">
           {rowAxis.values.map(row => (
             <button key={row} type="button" onClick={() => setPhoneRowValue(row)} aria-pressed={row === activeRow} className="chip tabular-nums">
@@ -277,7 +319,8 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
             </button>
           ))}
         </div>
-        {editButtons}
+        {phoneFilter && <div className="mb-4">{phoneFilter}</div>}
+        {phoneHead(`${companyName ? `${companyName}, ` : ''}${activeRow}`)}
         <div className="list-card">
           {colAxis.values.map(col => phoneRow(`${activeRow}|${col}`, col))}
         </div>
@@ -286,17 +329,17 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
 
       {/* Computer */}
       <div className="hidden md:block">
-        {editButtons}
         <div className="card overflow-hidden">
+          {cardHead}
           <div className="overflow-x-auto">
-            <table className="tbl">
+            <table className="tbl [&_th]:px-3 [&_td]:px-3 [&_tbody_tr:last-child_td]:border-b">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-10 bg-white dark:bg-neutral-900">{rowAxis.label}</th>
                   {colAxis.values.map(col => (
-                    <th key={col} className="num">{col}</th>
+                    <th key={col} className="!text-center">{col}</th>
                   ))}
-                  <th className="num">Total</th>
+                  <th className="!text-center">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -308,7 +351,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                       const data = quantities[key]
                       const alert = data && alertById.get(data.id)
                       return (
-                        <td key={col} title={alert?.title} className="num">
+                        <td key={col} title={alert?.title} className="!text-center">
                           {isEditing ? (
                             <input
                               type="number"
@@ -316,31 +359,31 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                               value={data?.quantity || 0}
                               onChange={(e) => handleQuantityChange(key, e.target.value)}
                               aria-label={`${row} ${col} stock`}
-                              className="field field-sm w-20 ml-auto text-right tabular-nums"
+                              className="field field-sm w-20 mx-auto text-center tabular-nums"
                             />
                           ) : (
-                            <span className={`font-semibold ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? '' : 'muted font-normal'}`}>
+                            <span className={`text-lg leading-tight ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'font-semibold' : 'muted'}`}>
                               {data?.quantity || 0}
                             </span>
                           )}
                         </td>
                       )
                     })}
-                    <td className="num font-semibold">{rowTotal(row)}</td>
+                    <td className="!text-center muted">{rowTotal(row)}</td>
                   </tr>
                 ))}
                 <tr>
                   <td className="font-semibold sticky left-0 z-10 bg-white dark:bg-neutral-900">Total</td>
                   {colAxis.values.map(col => (
-                    <td key={col} className="num font-semibold">{colTotal(col)}</td>
+                    <td key={col} className="!text-center muted">{colTotal(col)}</td>
                   ))}
-                  <td className="num font-semibold">{grandTotal}</td>
+                  <td className="!text-center font-semibold">{grandTotal}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          {colourNote}
         </div>
-        {stockLevels && <p className="muted text-[15px] mt-2.5">Red is out of stock, brown is running low.</p>}
       </div>
     </div>
   )

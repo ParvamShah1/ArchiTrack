@@ -59,9 +59,8 @@ export default async function EditCustomerPage({ params }) {
                 inputMode="numeric"
                 defaultValue={customer.phone}
                 className="field tabular-nums"
-                placeholder="9876543210"
+                placeholder="10-digit mobile number"
               />
-              <p className="text-[15px] muted mt-1.5">10-digit mobile number</p>
             </div>
 
             {/* Email */}
@@ -96,8 +95,8 @@ export default async function EditCustomerPage({ params }) {
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              className="field uppercase font-mono tracking-wide"
-              placeholder="27AAPFU0939F1ZV"
+              className="field uppercase placeholder:normal-case"
+              placeholder="15 characters"
             />
             <p className="text-[15px] muted mt-1.5">Shown on this customer&apos;s challans and quotations.</p>
           </div>

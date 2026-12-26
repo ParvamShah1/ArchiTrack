@@ -3,22 +3,22 @@ import { getTenant } from '@/lib/tenant'
 import { getPermissions } from '@/lib/permission-guard'
 import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import Link from 'next/link'
+import { Search } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import ScreenHeader from '@/components/ui/screen-header'
+import Figure from '../../customers/figure'
+import { actionBtn, mainBtn } from '../../customers/action-styles'
+import { challanTotals, money, shortDate } from '../../challans/challan-figures'
 import QuotationPrint from './quotation-print'
 import ConvertQuotationButton from './convert-quotation-button'
 import DeleteQuotationButton from './delete-quotation-button'
 import './print-styles.css'
 
-function money(n) {
-  return '₹' + (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-}
-
-function SumRow({ label, value, strong = false }) {
+function SumRow({ label, value }) {
   return (
-    <div className={`flex items-baseline justify-between gap-3 py-2.5 ${strong ? 'text-[19px] font-semibold' : ''}`}>
-      <span className={strong ? '' : 'muted'}>{label}</span>
-      <span className="tabular-nums font-semibold text-right">{value}</span>
+    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+      <span className="muted min-w-0 break-words whitespace-pre-line">{label}</span>
+      <span className="tabular-nums font-semibold text-right shrink-0">{value}</span>
     </div>
   )
 }
@@ -36,39 +36,28 @@ export default async function QuotationViewPage({ params }) {
   // Converting needs the Challans section, which the super admin can switch off
   const challansOn = isFeatureEnabled(tenant, 'challans')
   const converted = !!quotation.converted_to_challan_id
+  const canConvert = challansOn && perms['challans.create']
 
   const items = quotation.quotation_items || []
-  const dateText = new Date(quotation.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-
-  // Same figures as the printed copy: the stored total is rounded to the rupee
-  const transport = Number(quotation.transport_charges) || 0
-  const labour = Number(quotation.labour_charges) || 0
-  const lumpsumDiscount = Number(quotation.lumpsum_discount) || 0
-  const rawTotal = (Number(quotation.subtotal) || 0) + transport + labour
-    + (Number(quotation.cgst_amount) || 0) + (Number(quotation.sgst_amount) || 0) + (Number(quotation.igst_amount) || 0)
-    - lumpsumDiscount
-  const roundOff = (Number(quotation.total_amount) || 0) - rawTotal
-  const chargeRows = (
-    <>
-      {transport > 0 && <SumRow label="Transport" value={money(transport)} />}
-      {labour > 0 && <SumRow label="Labour" value={money(labour)} />}
-    </>
-  )
 
   return (
     <div>
       <ScreenHeader
         back="/dashboard/quotations"
         title={`Quotation ${quotation.quotation_number}`}
-        sub={`${quotation.customer_name}, ${dateText}${quotation.is_walkin ? ', walk-in' : ''}`}
-      />
+        sub={`${quotation.customer_name}, ${shortDate(quotation.date)}${quotation.is_walkin ? ', walk-in' : ''}`}
+      >
+        <Link href="/dashboard/search" prefetch={false} aria-label="Search everything" className="btn-icon md:hidden">
+          <Search size={20} />
+        </Link>
+      </ScreenHeader>
 
-      <div className="hero flex items-end justify-between gap-3 mb-4 print:hidden">
-        <div className="flex flex-col gap-1.5">
-          <span className="hero-label">Total</span>
-          <span className="text-[15px] font-semibold">{converted ? 'Converted' : 'Draft'}</span>
-        </div>
-        <span className="hero-value">{money(quotation.total_amount)}</span>
+      <div className="mb-4 print:hidden">
+        <Figure
+          label="Total"
+          value={money(quotation.total_amount)}
+          aside={converted ? <span className="muted font-semibold">Converted</span> : <span className="status-warn">Draft</span>}
+        />
       </div>
 
       {challansOn && converted && (
@@ -82,40 +71,29 @@ export default async function QuotationViewPage({ params }) {
       <QuotationPrint
         quotation={quotation}
         tenant={tenant}
-        actionsBefore={challansOn && perms['challans.create'] && (
-          <ConvertQuotationButton
-            quotationId={id}
-            alreadyConverted={converted}
-            walkinEnabled={isWalkinEnabled(tenant)}
-          />
+        actionsBefore={canConvert && (
+          <ConvertQuotationButton quotationId={id} alreadyConverted={converted} className={mainBtn} />
         )}
-        actionsAfter={perms['quotations.edit'] && (
-          <Link href={`/dashboard/quotations/${id}/edit`} className="btn btn-secondary">
-            Edit
-          </Link>
+        actionsAfter={(
+          <>
+            {perms['quotations.edit'] && (
+              <Link href={`/dashboard/quotations/${id}/edit`} className={actionBtn}>
+                Edit
+              </Link>
+            )}
+            {canConvert && isWalkinEnabled(tenant) && (
+              <ConvertQuotationButton quotationId={id} alreadyConverted={converted} walkin className={actionBtn} />
+            )}
+          </>
         )}
       >
-        <div className="list-card mb-5">
+        <div className="list-card mb-4 md:mb-5">
           {items.map(item => (
-            <div key={item.id} className="flex items-baseline justify-between gap-3 py-3">
-              <span className="min-w-0 break-words whitespace-pre-line">
-                <span className="font-semibold tabular-nums">{Number(item.quantity)} ×</span> {item.description}
-              </span>
-              <span className="tabular-nums font-semibold shrink-0">{money(item.amount)}</span>
-            </div>
+            <SumRow key={item.id} label={`${Number(item.quantity)} × ${item.description}`} value={money(item.amount)} />
           ))}
-          <SumRow label="Subtotal" value={money(quotation.subtotal)} />
-          {/* Transport and labour come before GST when the tax is charged on them too */}
-          {quotation.tax_includes_charges && chargeRows}
-          {quotation.cgst_percentage > 0 && <SumRow label={`CGST ${quotation.cgst_percentage}%`} value={money(quotation.cgst_amount)} />}
-          {quotation.sgst_percentage > 0 && <SumRow label={`SGST ${quotation.sgst_percentage}%`} value={money(quotation.sgst_amount)} />}
-          {quotation.igst_percentage > 0 && <SumRow label={`IGST ${quotation.igst_percentage}%`} value={money(quotation.igst_amount)} />}
-          {!quotation.tax_includes_charges && chargeRows}
-          {lumpsumDiscount > 0 && <SumRow label="Lumpsum discount" value={`− ${money(lumpsumDiscount)}`} />}
-          {Math.abs(roundOff) >= 0.01 && (
-            <SumRow label="Round off" value={`${roundOff >= 0 ? '+' : '−'} ₹${Math.abs(roundOff).toFixed(2)}`} />
-          )}
-          <SumRow label="Total" value={money(quotation.total_amount)} strong />
+          {/* Same figures as the printed copy */}
+          {challanTotals(quotation).map(t => <SumRow key={t.label} label={t.label} value={t.value} />)}
+          <SumRow label="Total" value={money(quotation.total_amount)} />
         </div>
         {quotation.notes && (
           <p className="mb-5"><span className="muted">Notes: </span>{quotation.notes}</p>

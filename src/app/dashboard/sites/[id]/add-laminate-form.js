@@ -2,37 +2,23 @@
 
 import { createLaminate } from '@/app/actions/laminates'
 import { getPanels } from '@/app/actions/code-to-code'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
 import { todayLocal } from '@/lib/utils'
 import SearchableSelect from '@/components/searchable-select'
 import { PhotoInput } from './laminate-photo'
+import PhoneScreen from '../phone-screen'
 
-const NEW_ROOM = '__new__'
-
-export default function AddLaminateForm({ siteId, existingRooms = [], openWithRoom = null, actions = null }) {
-  const [isOpen, setIsOpen] = useState(false)
+// "Add laminate": opened for a new room, or with one of the site's rooms
+// already chosen (`room`). Mounted only while open, so it always starts empty.
+export default function AddLaminateForm({ siteId, siteName, existingRooms = [], room = '', onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
-  const formRef = useRef(null)
 
-  // Room: pick an existing room of this site, or add a new one
-  const [roomChoice, setRoomChoice] = useState(existingRooms.length === 0 ? NEW_ROOM : '')
-  const [customRoom, setCustomRoom] = useState('')
-  const resolvedRoom = roomChoice === NEW_ROOM ? customRoom.trim() : roomChoice
-
-  // "Add laminate to <room>" from the room list: open the form pre-filled
-  useEffect(() => {
-    if (openWithRoom?.room) {
-      setIsOpen(true)
-      setRoomChoice(openWithRoom.room)
-      setCustomRoom('')
-      requestAnimationFrame(() => {
-        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-    }
-  }, [openWithRoom])
+  // Room: pick an existing room of this site, or type a new one
+  const [roomChoice, setRoomChoice] = useState(existingRooms.includes(room) ? room : '')
+  const [customRoom, setCustomRoom] = useState(existingRooms.includes(room) ? '' : room)
+  const resolvedRoom = roomChoice || customRoom.trim()
 
   // Code-to-Code panels: each pick APPENDS panel no → Model and design code →
   // Description (comma-separated), so one entry can hold multiple panels.
@@ -42,10 +28,8 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
   const [photoFiles, setPhotoFiles] = useState([])
 
   useEffect(() => {
-    if (isOpen && panels === null) {
-      getPanels().then(data => setPanels(Array.isArray(data) ? data : []))
-    }
-  }, [isOpen, panels])
+    getPanels().then(data => setPanels(Array.isArray(data) ? data : []))
+  }, [])
 
   // Append `part` to a comma-separated field, skipping duplicates
   function appendCsv(current, part) {
@@ -62,14 +46,6 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
       setModelName(prev => appendCsv(prev, panel.panel_no))
       setDescription(prev => appendCsv(prev, panel.design_code))
     }
-  }
-
-  function resetFields() {
-    setModelName('')
-    setDescription('')
-    setPhotoFiles([])
-    setRoomChoice(existingRooms.length === 0 ? NEW_ROOM : '')
-    setCustomRoom('')
   }
 
   async function handleSubmit(e) {
@@ -89,49 +65,24 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
       alert('Error adding laminate: ' + result.error)
       setIsSubmitting(false)
     } else {
-      e.target.reset()
-      resetFields()
-      setIsSubmitting(false)
-      setIsOpen(false)
       router.refresh()
+      onClose()
     }
   }
 
-  // The site's button row: Add (hidden while the form is open), then the
-  // buttons handed in by the page (Share PDF, Edit site)
-  const buttonRow = (
-    <div className="flex flex-wrap gap-2.5 mb-5">
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => {
-            // Main button starts a NEW room (existing rooms have their own
-            // "Add laminate" button in the list below)
-            setRoomChoice(NEW_ROOM)
-            setCustomRoom('')
-            setIsOpen(true)
-          }}
-          className="btn btn-primary"
-        >
-          <Plus size={20} />
-          Add
-        </button>
-      )}
-      {actions}
-    </div>
-  )
-
-  if (!isOpen) return buttonRow
-
   return (
-    <>
-    {buttonRow}
-    <div ref={formRef} className="card p-4 md:p-6 mb-6 scroll-mt-20">
-      <h3 className="text-[19px] font-semibold leading-tight mb-4 break-words">
-        {roomChoice !== NEW_ROOM && roomChoice ? `Add laminate to ${roomChoice}` : 'Add laminate'}
-      </h3>
-
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <PhoneScreen
+      onClose={onClose}
+      keepOpen
+      title="Add laminate"
+      sub={siteName}
+      footer={
+        <button type="submit" form="add-laminate" disabled={isSubmitting} className="btn btn-primary btn-lg w-full">
+          {isSubmitting ? 'Adding...' : 'Add laminate'}
+        </button>
+      }
+    >
+      <form id="add-laminate" onSubmit={handleSubmit} className="flex flex-col gap-4">
         {/* Optional Code-to-Code panel picker: fills Model + Description below */}
         {(panels === null || panels.length > 0) && (
           <div>
@@ -151,10 +102,9 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
           </div>
         )}
 
-        {/* Room: pick one of this site's rooms or name a new one */}
-        <div>
-          <label htmlFor="room" className="field-label">Room</label>
-          {existingRooms.length > 0 && (
+        {existingRooms.length > 0 && (
+          <div>
+            <p className="field-label">Room</p>
             <div className="chips" role="group" aria-label="Room">
               {existingRooms.map(r => (
                 <button
@@ -162,37 +112,28 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
                   type="button"
                   className="chip"
                   aria-pressed={roomChoice === r}
-                  onClick={() => { setRoomChoice(r); setCustomRoom('') }}
+                  onClick={() => { setRoomChoice(roomChoice === r ? '' : r); setCustomRoom('') }}
                 >
                   {r}
                 </button>
               ))}
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={roomChoice === NEW_ROOM}
-                onClick={() => setRoomChoice(NEW_ROOM)}
-              >
-                <Plus size={18} />
-                New room
-              </button>
             </div>
-          )}
-          {roomChoice === NEW_ROOM && (
-            <input
-              type="text"
-              id="room"
-              required
-              value={customRoom}
-              onChange={(e) => setCustomRoom(e.target.value)}
-              className={`field ${existingRooms.length > 0 ? 'mt-2.5' : ''}`}
-              placeholder="Living room, Bedroom 1"
-            />
-          )}
+          </div>
+        )}
+        <div>
+          <label htmlFor="room" className="field-label">{existingRooms.length > 0 ? 'Or a new room' : 'Room'}</label>
+          <input
+            type="text"
+            id="room"
+            required={!roomChoice}
+            value={customRoom}
+            onChange={(e) => { setCustomRoom(e.target.value); setRoomChoice('') }}
+            className="field"
+          />
         </div>
 
-        <div className="flex flex-col gap-4 md:grid md:grid-cols-3">
-          <div>
+        <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
+          <div className="md:col-span-2">
             <label htmlFor="model_name" className="field-label">Model number</label>
             <input
               type="text"
@@ -258,21 +199,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
             className="field resize-none"
           />
         </div>
-
-        <div className="flex flex-wrap gap-2.5 pt-1">
-          <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1 md:flex-none">
-            {isSubmitting ? 'Adding...' : 'Add laminate'}
-          </button>
-          <button
-            type="button"
-            onClick={() => { resetFields(); setIsOpen(false) }}
-            className="btn btn-secondary"
-          >
-            Cancel
-          </button>
-        </div>
       </form>
-    </div>
-    </>
+    </PhoneScreen>
   )
 }

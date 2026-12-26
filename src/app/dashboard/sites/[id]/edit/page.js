@@ -46,7 +46,7 @@ export default async function EditSitePage({ params }) {
               required
               defaultValue={site.flat_number}
               className="field"
-              placeholder="A-101, Flat 5B, Villa 3"
+              placeholder="Flat 5B or Villa 3"
             />
           </div>
 
@@ -59,7 +59,6 @@ export default async function EditSitePage({ params }) {
                 name="owner_name"
               defaultValue={site.owner_name || ''}
                 className="field"
-                placeholder="Mr. Sharma"
               />
             </div>
             <div>
@@ -70,7 +69,6 @@ export default async function EditSitePage({ params }) {
                 name="owner_phone"
               defaultValue={site.owner_phone || ''}
                 className="field"
-                placeholder="Phone number"
               />
             </div>
           </div>
@@ -84,7 +82,6 @@ export default async function EditSitePage({ params }) {
               rows={3}
               defaultValue={site.address}
               className="field resize-none"
-              placeholder="Complete address"
             />
           </div>
 
@@ -109,7 +106,6 @@ export default async function EditSitePage({ params }) {
                 name="salesperson"
               defaultValue={site.salesperson || ''}
                 className="field"
-                placeholder="Salesperson for this site"
               />
               <p className="page-sub mt-1.5">Fills into challans for this site.</p>
             </div>

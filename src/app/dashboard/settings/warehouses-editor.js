@@ -1,20 +1,21 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createWarehouse, updateWarehouse, deleteWarehouse, setDefaultWarehouse } from '@/app/actions/warehouses'
-import { Plus, Trash2, Pencil, X } from 'lucide-react'
 import SettingsRow from './settings-row'
+import { useSettingsView, SubScreen, ItemRow, SAVE_BUTTON, SOFT_BUTTON, SOFT_DANGER, PAIR_BUTTON } from './settings-view'
 
 export default function WarehousesEditor({ warehouses = [] }) {
   const router = useRouter()
-  const [isOpen, setIsOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
+  const { view, open, close } = useSettingsView()
+  const editing = warehouses.find(w => view === `edit-${w.id}`) || null
+  const shown = warehouses.find(w => view === `warehouse-${w.id}`) || null
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [notice, setNotice] = useState('')
-
-  const showForm = isOpen || !!editing
+  const [filled, setFilled] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -31,9 +32,8 @@ export default function WarehousesEditor({ warehouses = [] }) {
     else if (!editing && result?.added > 0) {
       setNotice(`Warehouse added. ${result.added} inventory rows created at zero stock.`)
     }
-    e.target.reset()
-    setIsOpen(false)
-    setEditing(null)
+    setFilled(false)
+    close()
     router.refresh()
   }
 
@@ -44,7 +44,7 @@ export default function WarehousesEditor({ warehouses = [] }) {
     const result = await deleteWarehouse(w.id)
     setBusyId(null)
     if (result?.error) alert('Error: ' + result.error)
-    else router.refresh()
+    else { close(); router.refresh() }
   }
 
   async function handleSetDefault(w) {
@@ -56,86 +56,64 @@ export default function WarehousesEditor({ warehouses = [] }) {
     else router.refresh()
   }
 
-  function closeForm() { setIsOpen(false); setEditing(null) }
-
   return (
-    <SettingsRow
-      title="Warehouses"
-      hint="Places you keep stock. Sizes, thicknesses, grades and companies are shared; only quantities differ. With more than one, a warehouse picker and Transfer Stock button appear on the inventory pages."
-      action={!showForm && (
-        <button onClick={() => setIsOpen(true)} className="btn btn-primary">
-          <Plus size={20} /> Add
-        </button>
-      )}
-    >
-      {warehouses.length > 0 && (
-        <div className="list-card">
-          {warehouses.map(w => (
-            <div key={w.id} className="row flex-wrap">
-              <div className="flex-1 min-w-[55%] flex flex-col gap-px">
-                <span className="row-title">{w.name}</span>
-                <span className="row-sub break-words">
-                  {w.address || 'No address'}
-                  {w.is_default && ' · Default'}
-                </span>
-              </div>
-              <div className="flex items-center shrink-0 -mr-2">
-                {!w.is_default && (
-                  <button onClick={() => handleSetDefault(w)} disabled={busyId === w.id} className="btn btn-ghost btn-sm h-11">
-                    Make default
-                  </button>
-                )}
-                <button onClick={() => { setEditing(w); setIsOpen(false) }} disabled={busyId === w.id} title="Edit warehouse" aria-label={`Edit warehouse ${w.name}`}
-                  className="btn-icon-plain">
-                  <Pencil size={20} />
-                </button>
-                {warehouses.length > 1 && !w.is_default && (
-                  <button onClick={() => handleDelete(w)} disabled={busyId === w.id} title="Delete warehouse" aria-label={`Delete warehouse ${w.name}`}
-                    className="btn-icon-plain text-red-700 dark:text-red-400">
-                    <Trash2 size={20} />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {notice && (
-        <p role="status" className="status-ok mt-3">{notice}</p>
-      )}
-
-      {showForm && (
-        <form key={editing?.id || 'new'} onSubmit={handleSubmit} className="card mt-3 p-4 md:p-6 flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[19px] font-semibold">{editing ? 'Edit warehouse' : 'Add warehouse'}</h3>
-            <button type="button" onClick={closeForm} aria-label="Cancel" className="btn-icon-plain -mr-2">
-              <X size={22} />
-            </button>
+    <>
+      <SettingsRow>
+        {warehouses.length > 0 && (
+          <div className="list-card">
+            {warehouses.map(w => (
+              <ItemRow
+                key={w.id} title={w.name} sub={w.address || 'No address'} value={w.is_default ? 'Default' : null}
+                onClick={() => { setNotice(''); open(`warehouse-${w.id}`) }} disabled={busyId === w.id}
+              />
+            ))}
           </div>
+        )}
+        {warehouses.length > 1 && (
+          <Link href="/dashboard/inventory/transfers" className={SOFT_BUTTON}>Move stock between them</Link>
+        )}
+        {notice && <p role="status" className="status-ok">{notice}</p>}
+      </SettingsRow>
+
+      {shown && (
+        <SubScreen name={`warehouse-${shown.id}`} title={shown.name} sub={shown.address || 'No address'} search>
+          {shown.is_default && <p className="muted">Default warehouse</p>}
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link href="/dashboard/inventory" className={PAIR_BUTTON}>See stock</Link>
+            <button type="button" onClick={() => open(`edit-${shown.id}`)} disabled={busyId === shown.id} className={PAIR_BUTTON}>Edit</button>
+            {!shown.is_default && (
+              <button type="button" onClick={() => handleSetDefault(shown)} disabled={busyId === shown.id} className={PAIR_BUTTON}>Make default</button>
+            )}
+          </div>
+          {warehouses.length > 1 && !shown.is_default && (
+            <button type="button" onClick={() => handleDelete(shown)} disabled={busyId === shown.id} className={SOFT_DANGER}>Delete warehouse</button>
+          )}
+        </SubScreen>
+      )}
+
+      <SubScreen name={editing ? `edit-${editing.id}` : 'add'} title={editing ? 'Edit warehouse' : 'Add warehouse'}>
+        <form
+          key={editing?.id || 'new'} onSubmit={handleSubmit} className="flex flex-col gap-4"
+          onChange={(e) => setFilled(e.currentTarget.checkValidity())}
+        >
           <div>
             <label htmlFor="warehouse_name" className="field-label">Name</label>
-            <input id="warehouse_name" name="name" required defaultValue={editing?.name || ''} placeholder="e.g. Godown 2" className="field" />
+            <input id="warehouse_name" name="name" required defaultValue={editing?.name || ''} placeholder="Godown 2" className="field" />
           </div>
           <div>
             <label htmlFor="warehouse_address" className="field-label">Address (optional)</label>
-            <input id="warehouse_address" name="address" defaultValue={editing?.address || ''} placeholder="Area / landmark" className="field" />
+            <input id="warehouse_address" name="address" defaultValue={editing?.address || ''} placeholder="Area or landmark" className="field" />
           </div>
           {!editing && (
-            <p className="page-sub">
-              Every company gets a zero-stock grid in the new warehouse right away.
+            <p className="muted">
+              Every company starts here with zero stock. Sizes and companies are shared; only the quantities differ.
             </p>
           )}
-          <div className="flex flex-col-reverse md:flex-row md:justify-end gap-3">
-            <button type="button" onClick={closeForm} disabled={saving} className="btn btn-secondary">
-              Cancel
-            </button>
-            <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add warehouse'}
-            </button>
-          </div>
+          <button type="submit" disabled={saving || (!editing && !filled)} className={SAVE_BUTTON}>
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add warehouse'}
+          </button>
         </form>
-      )}
-    </SettingsRow>
+      </SubScreen>
+    </>
   )
 }

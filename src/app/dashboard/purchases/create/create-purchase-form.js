@@ -171,7 +171,7 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
 
   const productOptions = products.map(p => ({
     value: p.id,
-    label: `${p.name} — ₹${Number(p.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    label: `${p.name}, ₹${Number(p.rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
   }))
 
   return (
@@ -196,9 +196,10 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
       onItemChange={updateItem}
       onItemRemove={removeItem}
       creditorLocked={!!prefill?.po}
+      receiving={!!prefill?.po}
       isSkipped={isSkipped}
       quantityMin={() => 0}
-      emptyHint={selectedCreditorId ? 'Pick a product above or add a custom item.' : 'Select a creditor to see their products.'}
+      emptyHint={selectedCreditorId ? 'Pick a product or add a custom item.' : 'Choose a creditor to see their products.'}
       cgstPercentage={cgstPercentage}
       onCgstChange={setCgstPercentage}
       sgstPercentage={sgstPercentage}

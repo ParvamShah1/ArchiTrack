@@ -2,13 +2,12 @@
 
 import { useState } from 'react'
 import { addConfigValue, removeConfigValue } from '@/app/actions/product-config'
-import { Plus, X } from 'lucide-react'
-import SettingsRow from './settings-row'
+import { X } from 'lucide-react'
 
 const FIELD_LABELS = {
-  measurements: { label: 'Sizes', placeholder: 'e.g. 8×4' },
-  thicknesses: { label: 'Thicknesses', placeholder: 'e.g. 12mm' },
-  grades: { label: 'Grades, colours or types', placeholder: 'e.g. Pink, H.W' },
+  measurements: { label: 'Sizes in feet', add: 'Add size', placeholder: '8×4' },
+  thicknesses: { label: 'Thicknesses', add: 'Add thickness', placeholder: '12mm' },
+  grades: { label: 'Grades, colours or types', add: 'Add grade, colour or type', placeholder: 'Pink, H.W' },
 }
 
 const ALL_FIELDS = ['measurements', 'thicknesses', 'grades']
@@ -44,36 +43,31 @@ export default function ProductConfigEditor({ config }) {
   }
 
   return (
-    <SettingsRow
-      title={config.product_type}
-      hint={`Sizes, thicknesses and grades for ${config.product_type}. Up to 2 of the 3 can be used; changes apply to every company's grid in every warehouse. ${activeFields.length} of 2 in use.`}
-    >
+    <div className="flex flex-col gap-4">
+      {ALL_FIELDS.map((field) => (
+        <ConfigField
+          key={field}
+          productType={config.product_type}
+          field={field}
+          values={localConfig[field]}
+          locked={isFieldLocked(field)}
+          onValueAdded={(value, ordered) => onValueAdded(field, value, ordered)}
+          onValueRemoved={(value) => onValueRemoved(field, value)}
+          {...FIELD_LABELS[field]}
+        />
+      ))}
       {activeFields.length >= 2 && (
-        <p className="text-[15px] status-warn font-normal mb-3">
-          Only 2 can be used per product type. Remove every value from one to free it up.
+        <p className="muted">
+          A product type can use 2 of these 3. To use {FIELD_LABELS[ALL_FIELDS.find(f => !activeFields.includes(f))]?.label.toLowerCase() || 'another'}, remove every value from one of the others first.
         </p>
       )}
-
-      <div className="card p-4 md:p-5 flex flex-col gap-5">
-        {ALL_FIELDS.map((field) => (
-          <ConfigField
-            key={field}
-            productType={config.product_type}
-            field={field}
-            values={localConfig[field]}
-            locked={isFieldLocked(field)}
-            onValueAdded={(value, ordered) => onValueAdded(field, value, ordered)}
-            onValueRemoved={(value) => onValueRemoved(field, value)}
-            {...FIELD_LABELS[field]}
-          />
-        ))}
-      </div>
-    </SettingsRow>
+    </div>
   )
 }
 
-function ConfigField({ productType, field, values, locked, onValueAdded, onValueRemoved, label, placeholder }) {
+function ConfigField({ productType, field, values, locked, onValueAdded, onValueRemoved, label, add, placeholder }) {
   const [newValue, setNewValue] = useState('')
+  const [adding, setAdding] = useState(false)
   const [loading, setLoading] = useState(false)
   const [removing, setRemoving] = useState(null)
   const [error, setError] = useState('')
@@ -94,6 +88,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
     } else {
       onValueAdded(newValue.trim(), result.values)
       setNewValue('')
+      setAdding(false)
       if (result.warning) {
         setError(result.warning)
       } else if (result.added > 0) {
@@ -125,65 +120,57 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
     setRemoving(null)
   }
 
-  return (
-    <div className={locked ? 'opacity-50' : ''}>
-      <h3 className="section-title mb-2">
-        {label} <span className="tabular-nums">({values.length})</span>
-        {locked && ' · locked, 2 already in use'}
-      </h3>
+  // Not in use because the other two are (the line below the lists says so)
+  if (locked) return null
 
-      {/* Current values as chips */}
-      <div className="flex flex-wrap gap-2 mb-2">
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h3 className="section-title">{label}</h3>
+      <div className="list-card">
         {values.map((value) => (
-          <span
-            key={value}
-            className="inline-flex items-center h-11 pl-4 pr-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 font-semibold"
-          >
-            {value}
+          <div key={value} className="row">
+            <span className="flex-1 min-w-0 row-title">{value}</span>
             <button
+              type="button"
               onClick={() => handleRemove(value)}
               disabled={removing === value}
-              className="grid place-items-center w-10 h-10 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-red-700 dark:hover:text-red-400 transition-colors disabled:opacity-50"
+              className="btn-icon-plain -mr-2.5 text-neutral-600 dark:text-neutral-400"
               title={`Remove ${value}`}
               aria-label={`Remove ${value}`}
             >
-              <X size={18} />
+              <X size={20} />
             </button>
-          </span>
+          </div>
         ))}
-        {values.length === 0 && !locked && (
-          <span className="text-[15px] muted">None yet</span>
+        {adding ? (
+          <form onSubmit={handleAdd} className="row gap-2">
+            <input
+              type="text"
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              placeholder={placeholder}
+              aria-label={add}
+              autoFocus
+              className="field field-sm flex-1 min-w-0"
+            />
+            <button type="submit" disabled={loading || !newValue.trim()} className="btn btn-primary btn-sm h-11 shrink-0">
+              {loading ? 'Adding…' : 'Add'}
+            </button>
+            <button type="button" onClick={() => { setAdding(false); setNewValue('') }} aria-label="Cancel" className="btn-icon-plain -mr-2.5">
+              <X size={20} />
+            </button>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setAdding(true)} className="row w-full text-left row-title">{add}</button>
         )}
       </div>
 
-      {/* Add new value — hidden when locked */}
-      {!locked && (
-        <form onSubmit={handleAdd} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-            placeholder={placeholder}
-            aria-label={`Add to ${label.toLowerCase()}`}
-            className="field field-sm flex-1 min-w-0 md:max-w-xs"
-          />
-          <button
-            type="submit"
-            disabled={loading || !newValue.trim()}
-            className="btn btn-primary btn-sm h-11 shrink-0"
-          >
-            <Plus size={18} />
-            Add
-          </button>
-        </form>
-      )}
-
       {error && (
-        <p role="alert" className="text-[15px] status-bad mt-1.5">{error}</p>
+        <p role="alert" className="text-[15px] status-bad">{error}</p>
       )}
       {notice && (
-        <p role="status" className="text-[15px] status-ok mt-1.5">{notice}</p>
+        <p role="status" className="text-[15px] status-ok">{notice}</p>
       )}
-    </div>
+    </section>
   )
 }

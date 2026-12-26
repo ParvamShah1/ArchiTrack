@@ -2,32 +2,34 @@
 
 import { deleteLaminate } from '@/app/actions/laminates'
 import { formatDate } from '@/lib/utils'
-import { Trash2, Edit, ChevronDown, Plus, Camera } from 'lucide-react'
+import { ChevronDown, Camera } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import EditLaminateModal from './edit-laminate-modal'
-import { PhotoViewer, laminatePhotoPaths } from './laminate-photo'
+import LaminateDetail from './laminate-detail'
+import { laminatePhotoPaths, laminatePhotoUrl } from './laminate-photo'
 import { formatLaminateRate } from '@/lib/laminate-rate'
 import { groupLaminatesByRoom } from '@/lib/laminate-rooms'
 import { useCan } from '@/components/permissions-context'
 
-export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
+// "Merino 123, Century 456" → one line per model
+const modelLines = (name) => String(name || '').split(',').map(s => s.trim()).filter(Boolean)
+
+export default function LaminateTable({ siteId, siteName, laminates, onAddToRoom }) {
   const router = useRouter()
   const can = useCan()
+  const [openLaminate, setOpenLaminate] = useState(null)
   const [editingLaminate, setEditingLaminate] = useState(null)
-  // Photo being viewed — image bytes download only when this opens
-  const [viewingPhoto, setViewingPhoto] = useState(null)
+  // Off until asked for: every photo shown is a full download from storage
+  const [showPhotos, setShowPhotos] = useState(false)
+  const anyPhoto = laminates.some(l => laminatePhotoPaths(l).length > 0)
 
   // Rooms in the order they were added, entries in the order added (same as the PDF)
   const roomGroups = groupLaminatesByRoom(laminates)
-
-  // Rooms are collapsible; a single-room site starts expanded
-  const [openRooms, setOpenRooms] = useState(() =>
-    new Set(roomGroups.length === 1 ? [roomGroups[0].room] : [])
-  )
+  const [closedRooms, setClosedRooms] = useState(() => new Set())
 
   function toggleRoom(room) {
-    setOpenRooms(prev => {
+    setClosedRooms(prev => {
       const next = new Set(prev)
       if (next.has(room)) next.delete(room)
       else next.add(room)
@@ -45,6 +47,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
     if (result.error) {
       alert('Error deleting laminate: ' + result.error)
     } else {
+      setOpenLaminate(null)
       router.refresh()
     }
   }
@@ -53,168 +56,96 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
     return <p className="muted py-6">No laminates yet.</p>
   }
 
-  // "Merino 123, Century 456" → one line per model
-  const modelLines = (name) => String(name || '').split(',').map(s => s.trim()).filter(Boolean)
-  const photoCount = (laminate) => laminatePhotoPaths(laminate).length
-
   return (
     <>
-      <div className="flex flex-col gap-4">
-        {roomGroups.map((group) => {
-          const isOpen = openRooms.has(group.room)
-          return (
-            <section key={group.room} className="flex flex-col gap-2">
-              {/* Room heading: tap to show or hide its laminates */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleRoom(group.room)}
-                  aria-expanded={isOpen}
-                  className="flex-1 min-w-0 flex items-center gap-2 min-h-[44px] text-left rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5 transition-colors"
-                >
-                  <ChevronDown
-                    size={20}
-                    className={`shrink-0 text-neutral-600 dark:text-neutral-400 transition-transform ${isOpen ? '' : '-rotate-90'}`}
-                  />
-                  <span className="section-title truncate">{group.room}</span>
-                  <span className="section-title shrink-0 tabular-nums">{group.entries.length}</span>
+      {anyPhoto && (
+        <button type="button" onClick={() => setShowPhotos(v => !v)} aria-pressed={showPhotos} className="link self-start min-h-[44px] -my-2.5">
+          {showPhotos ? 'Hide photos' : 'Show photos'}
+        </button>
+      )}
+
+      {roomGroups.map((group) => {
+        const isOpen = !closedRooms.has(group.room)
+        return (
+          <section key={group.room} className="flex flex-col gap-2.5 md:gap-0 md:rounded-2xl md:bg-white md:border md:border-neutral-200 dark:md:bg-neutral-900 dark:md:border-neutral-800">
+            {/* Room heading: tap to show or hide its laminates */}
+            <div className="flex items-center justify-between gap-3 -my-2.5 md:my-0 md:min-h-[56px] md:px-5">
+              <button
+                type="button"
+                onClick={() => toggleRoom(group.room)}
+                aria-expanded={isOpen}
+                className="min-w-0 flex items-center gap-1.5 min-h-[44px] text-left"
+              >
+                <span className="section-title truncate md:text-[17px] md:font-semibold md:text-neutral-950 dark:md:text-neutral-50">{group.room}</span>
+                {!isOpen && <span className="section-title tabular-nums">{group.entries.length}</span>}
+                <ChevronDown size={18} className={`shrink-0 text-neutral-600 dark:text-neutral-400 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+              </button>
+              {onAddToRoom && (
+                <button type="button" onClick={() => onAddToRoom(group.room)} aria-label={`Add laminate to ${group.room}`} className="link shrink-0 min-h-[44px]">
+                  Add laminate
                 </button>
-                {onAddToRoom && (
-                  <button
-                    type="button"
-                    onClick={() => onAddToRoom(group.room)}
-                    aria-label={`Add laminate to ${group.room}`}
-                    className="btn btn-secondary h-11 px-4 text-[15px]"
-                  >
-                    <Plus size={18} />
-                    Add laminate
-                  </button>
-                )}
-              </div>
-
-              {isOpen && (
-                <>
-                  {/* Phone: one row per laminate */}
-                  <div className="list-card md:hidden">
-                    {group.entries.map((laminate) => (
-                      <div key={laminate.id} className="py-3">
-                        <div className="flex items-start gap-3">
-                          <div className="flex-1 min-w-0 flex flex-col gap-px">
-                            {modelLines(laminate.model_name).map((line, i) => (
-                              <p key={i} className="row-title">{line}</p>
-                            ))}
-                            {laminate.description && <p className="row-sub break-words">{laminate.description}</p>}
-                            {laminate.notes && <p className="row-sub break-words">{laminate.notes}</p>}
-                          </div>
-                          <div className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
-                            {formatLaminateRate(laminate) && <p className="row-value break-words">{formatLaminateRate(laminate)}</p>}
-                            <p className="row-sub tabular-nums">{formatDate(laminate.date)}</p>
-                          </div>
-                        </div>
-                        {(photoCount(laminate) > 0 || can('sites.edit') || can('sites.delete')) && (
-                          <div className="flex items-center gap-1 mt-1 -ml-2.5">
-                            {photoCount(laminate) > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setViewingPhoto(laminate)}
-                                className="btn btn-ghost h-11 px-2.5 text-[15px]"
-                              >
-                                <Camera size={18} />
-                                {photoCount(laminate) > 1 ? `Photos (${photoCount(laminate)})` : 'Photo'}
-                              </button>
-                            )}
-                            <span className="flex-1" />
-                            {can('sites.edit') && (
-                              <button type="button" onClick={() => setEditingLaminate(laminate)} className="btn-icon-plain" aria-label="Edit laminate">
-                                <Edit size={20} />
-                              </button>
-                            )}
-                            {can('sites.delete') && (
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(laminate.id)}
-                                className="btn-icon-plain text-red-700 dark:text-red-400 -mr-2.5"
-                                aria-label="Delete laminate"
-                              >
-                                <Trash2 size={20} />
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Computer: table (no Room column, the heading is the room) */}
-                  <div className="hidden md:block card overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="tbl">
-                        <thead>
-                          <tr>
-                            <th>Model</th>
-                            <th>Description</th>
-                            <th>Date</th>
-                            <th className="num">Rate</th>
-                            <th>Notes</th>
-                            <th><span className="sr-only">Actions</span></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {group.entries.map((laminate) => (
-                            <tr key={laminate.id}>
-                              <td className="font-semibold">
-                                {modelLines(laminate.model_name).map((line, i) => (
-                                  <p key={i}>{line}</p>
-                                ))}
-                              </td>
-                              <td>{laminate.description}</td>
-                              <td className="muted whitespace-nowrap">{formatDate(laminate.date)}</td>
-                              <td className="num font-semibold">{formatLaminateRate(laminate) || ''}</td>
-                              <td className="muted">{laminate.notes || ''}</td>
-                              <td>
-                                <div className="flex justify-end gap-1">
-                                  {photoCount(laminate) > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setViewingPhoto(laminate)}
-                                      title={photoCount(laminate) > 1 ? `View ${photoCount(laminate)} photos` : 'View photo'}
-                                      aria-label={photoCount(laminate) > 1 ? `View ${photoCount(laminate)} photos` : 'View photo'}
-                                      className="btn-icon-plain"
-                                    >
-                                      <Camera size={18} />
-                                    </button>
-                                  )}
-                                  {can('sites.edit') && (
-                                    <button type="button" onClick={() => setEditingLaminate(laminate)} className="btn-icon-plain" aria-label="Edit laminate">
-                                      <Edit size={18} />
-                                    </button>
-                                  )}
-                                  {can('sites.delete') && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDelete(laminate.id)}
-                                      className="btn-icon-plain text-red-700 dark:text-red-400"
-                                      aria-label="Delete laminate"
-                                    >
-                                      <Trash2 size={18} />
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </>
               )}
-            </section>
-          )
-        })}
-      </div>
+            </div>
 
-      {/* Edit Modal */}
+            {isOpen && (
+              <>
+                {/* Phone: one row per laminate */}
+                <div className="list-card md:hidden">
+                  {group.entries.map((laminate) => (
+                    <button key={laminate.id} type="button" onClick={() => setOpenLaminate(laminate)} className="row w-full text-left">
+                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-12 h-12 rounded-xl" />}
+                      <span className="flex-1 min-w-0 flex flex-col gap-px">
+                        {modelLines(laminate.model_name).map((line, i) => (
+                          <span key={i} className="row-title">{line}</span>
+                        ))}
+                        <span className="row-sub break-words">
+                          {[laminate.description, laminate.notes].filter(Boolean).join(', ')}
+                        </span>
+                      </span>
+                      <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                        <span className="row-value break-words">{formatLaminateRate(laminate)}</span>
+                        <span className="row-sub font-semibold tabular-nums">{formatDate(laminate.date)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Computer: tiles */}
+                <div className="hidden md:grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px] px-5 pt-1 pb-5">
+                  {group.entries.map((laminate) => (
+                    <button key={laminate.id} type="button" onClick={() => setOpenLaminate(laminate)} className="group flex flex-col gap-2.5 text-left">
+                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-full h-[124px] rounded-2xl" />}
+                      <span className="w-full flex justify-between gap-2">
+                        <span className="min-w-0 flex flex-col">
+                          {modelLines(laminate.model_name).map((line, i) => (
+                            <span key={i} className="font-semibold break-words group-hover:underline underline-offset-[3px]">{line}</span>
+                          ))}
+                          <span className="row-sub break-words">
+                            {[laminate.description, laminate.notes].filter(Boolean).join(', ')}
+                          </span>
+                          <span className="row-sub tabular-nums">{formatDate(laminate.date)}</span>
+                        </span>
+                        <span className="max-w-[46%] text-right font-semibold tabular-nums break-words">{formatLaminateRate(laminate)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )
+      })}
+
+      {openLaminate && (
+        <LaminateDetail
+          laminate={openLaminate}
+          siteName={siteName}
+          onEdit={can('sites.edit') ? () => { setEditingLaminate(openLaminate); setOpenLaminate(null) } : null}
+          onDelete={can('sites.delete') ? () => handleDelete(openLaminate.id) : null}
+          onClose={() => setOpenLaminate(null)}
+        />
+      )}
+
       {editingLaminate && (
         <EditLaminateModal
           laminate={editingLaminate}
@@ -222,15 +153,19 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
           onClose={() => setEditingLaminate(null)}
         />
       )}
-
-      {/* Photo Viewer — lazy: downloads the image only on open */}
-      {viewingPhoto && (
-        <PhotoViewer
-          paths={laminatePhotoPaths(viewingPhoto)}
-          title={`${viewingPhoto.room} — ${viewingPhoto.model_name}`}
-          onClose={() => setViewingPhoto(null)}
-        />
-      )}
     </>
+  )
+}
+
+// First photo once photos are shown; until then a camera marks entries that have one
+function Thumb({ laminate, show, className }) {
+  const photos = laminatePhotoPaths(laminate)
+  return (
+    <span className={`shrink-0 grid place-items-center overflow-hidden border border-neutral-950/15 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-800 muted ${className}`}>
+      {photos.length > 0 && (show
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={laminatePhotoUrl(photos[0])} alt="" loading="lazy" className="w-full h-full object-cover" />
+        : <Camera size={20} aria-label="Has a photo" />)}
+    </span>
   )
 }

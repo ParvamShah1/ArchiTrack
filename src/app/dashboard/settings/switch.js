@@ -1,37 +1,50 @@
 'use client'
 
-/** On/off switch (a real role="switch" button). Give it `label` when no visible label names it. */
-export function Switch({ checked, onChange, disabled, label }) {
+const TRACK = 'shrink-0 w-[54px] h-8 p-1 rounded-full transition-colors'
+const KNOB = 'block w-6 h-6 rounded-full transition-transform'
+const CARD = 'card flex items-center justify-between gap-3.5 w-full min-h-[60px] px-4 py-2 text-left'
+
+function Words({ title, hint, more }) {
+  return (
+    <span className="min-w-0 flex flex-col">
+      <span className="row-title">{title}</span>
+      {hint && <span className="row-sub leading-[1.35]">{hint}</span>}
+      {more && <span className="row-sub leading-[1.35] hidden md:block">{more}</span>}
+    </span>
+  )
+}
+
+/**
+ * A card that is one on/off switch: what it does, a line under it, the
+ * switch at the end. `more` is a longer explanation shown on a computer.
+ */
+export function SwitchRow({ title, hint, more, checked, onChange, disabled }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={label}
       onClick={() => onChange(!checked)}
       disabled={disabled}
-      className={`relative inline-flex h-8 w-[52px] shrink-0 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed after:absolute after:-inset-2 after:content-[''] ${
-        checked ? 'bg-neutral-950 dark:bg-neutral-50' : 'bg-neutral-300 dark:bg-neutral-700'
-      }`}
+      className={`${CARD} disabled:opacity-60 disabled:cursor-not-allowed`}
     >
-      <span
-        className={`inline-block h-6 w-6 transform rounded-full transition-transform ${
-          checked ? 'translate-x-6 bg-white dark:bg-neutral-950' : 'translate-x-1 bg-white'
-        }`}
-      />
+      <Words title={title} hint={hint} more={more} />
+      <span aria-hidden="true" className={`${TRACK} ${checked ? 'bg-neutral-950 dark:bg-brand' : 'bg-[#8B8B92]'}`}>
+        <span className={`${KNOB} ${checked ? 'translate-x-[22px] bg-brand dark:bg-brand-contrast' : 'bg-white'}`} />
+      </span>
     </button>
   )
 }
 
-/** A row in a list-card: what the switch does, a line under it, the switch at the end. */
-export function SwitchRow({ title, hint, checked, onChange, disabled }) {
+/** The same card for a plain form: a checkbox that is sent with the form. */
+export function SwitchField({ name, title, hint, defaultChecked }) {
   return (
-    <div className="row">
-      <div className="flex-1 min-w-0 flex flex-col gap-px">
-        <span className="row-title">{title}</span>
-        {hint && <span className="row-sub">{hint}</span>}
-      </div>
-      <Switch checked={checked} onChange={onChange} disabled={disabled} label={title} />
-    </div>
+    <label className={`${CARD} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>
+      <Words title={title} hint={hint} />
+      <input type="checkbox" name={name} value="true" defaultChecked={defaultChecked} className="peer sr-only" />
+      <span aria-hidden="true" className={`${TRACK} bg-[#8B8B92] peer-checked:bg-neutral-950 dark:peer-checked:bg-brand [&>span]:bg-white peer-checked:[&>span]:translate-x-[22px] peer-checked:[&>span]:bg-brand dark:peer-checked:[&>span]:bg-brand-contrast`}>
+        <span className={KNOB} />
+      </span>
+    </label>
   )
 }

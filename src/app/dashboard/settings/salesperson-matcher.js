@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { applySalespersonMatch } from '@/app/actions/salespersons'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import SettingsRow from './settings-row'
+import { SubScreen, SOFT_BUTTON } from './settings-view'
 
 // Settings → Salespersons → "Match old entries".
 // Before the salesperson list existed, names were typed by hand ("RAJ",
@@ -15,8 +15,6 @@ import SettingsRow from './settings-row'
 const PAGE = 30
 const NONE = ''
 const IGNORE = '__ignore__'
-
-const selectClass = 'field field-sm'
 
 const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 const HONORIFICS = new Set(['bhai', 'bhau', 'sir', 'ji', 'seth', 'sheth', 'mr', 'mrs', 'ms'])
@@ -71,37 +69,50 @@ function MatchRow({ row, salespersons, onSaved }) {
   const active = salespersons.filter(s => s.is_active || s.id === a || s.id === b)
   const total = row.site_count + row.challan_count
 
+  const names = row.variants.slice(0, 3).map(v => `“${v}”`).join(', ') + (row.variants.length > 3 ? ` +${row.variants.length - 3} more spellings` : '')
+  const counts = [
+    row.challan_count > 0 && `${row.challan_count} challan${row.challan_count === 1 ? '' : 's'}`,
+    row.site_count > 0 && `${row.site_count} site${row.site_count === 1 ? '' : 's'}`,
+    saved && row.unlinked_count > 0 && row.unlinked_count < total && `${row.unlinked_count} new since last match`,
+  ].filter(Boolean).join(', ')
+  // What is already saved needs no button until it is changed (or has new records)
+  const changed = a !== initial[0] || b !== initial[1]
+  const canSave = !!a && (!saved || changed || (row.unlinked_count > 0 && !row.ignored))
+
   return (
-    <li className="py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="row-title">{row.variants.slice(0, 3).map(v => `“${v}”`).join(', ')}</span>
-        {row.variants.length > 3 && <span className="row-sub">+{row.variants.length - 3} more spellings</span>}
-        <span className="row-sub tabular-nums">
-          {row.challan_count > 0 && `${row.challan_count} challan${row.challan_count === 1 ? '' : 's'}`}
-          {row.challan_count > 0 && row.site_count > 0 && ' · '}
-          {row.site_count > 0 && `${row.site_count} site${row.site_count === 1 ? '' : 's'}`}
-          {saved && row.unlinked_count > 0 && row.unlinked_count < total && ` · ${row.unlinked_count} new since last match`}
-        </span>
-        {row.suggestion && !saved && (
-          <span className="text-[15px] status-ok">Suggested</span>
-        )}
-      </div>
-      <div className="mt-2.5 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
-        <select value={a} onChange={(e) => { setA(e.target.value); if (e.target.value === IGNORE) setB(NONE) }} className={selectClass} aria-label="Salesperson">
-          <option value={NONE}>Who is this?</option>
-          {active.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          <option value={IGNORE}>Not a salesperson</option>
-        </select>
-        <select value={b} onChange={(e) => setB(e.target.value)} disabled={!a || a === IGNORE} className={selectClass} aria-label="Second salesperson">
-          <option value={NONE}>Second person (optional)</option>
-          {active.filter(s => s.id !== a).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <button type="button" onClick={save} disabled={busy || !a}
-          className="btn btn-primary btn-sm h-11">
-          {busy ? 'Saving…' : saved ? 'Update' : 'Save'}
+    <li className="flex flex-col gap-2.5">
+      <h3 className="section-title [overflow-wrap:anywhere]">
+        {names}{counts && `, ${counts}`}
+        {row.suggestion && !saved && <span className="status-ok"> Suggested</span>}
+      </h3>
+      <div className="chips" role="radiogroup" aria-label={`Who is ${names}?`}>
+        {active.map(s => (
+          <button key={s.id} type="button" role="radio" aria-checked={a === s.id} className={`chip ${a === s.id ? 'chip-on' : ''}`}
+            onClick={() => { setA(s.id); if (b === s.id) setB(NONE) }}>
+            {s.name}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={a === IGNORE} className={`chip ${a === IGNORE ? 'chip-on' : ''}`}
+          onClick={() => { setA(IGNORE); setB(NONE) }}>
+          Not a salesperson
         </button>
       </div>
-      {error && <p role="alert" className="text-[15px] status-bad mt-1.5">{error}</p>}
+      {((a && a !== IGNORE) || canSave) && (
+        <div className="flex gap-2">
+          {a && a !== IGNORE && (
+            <select value={b} onChange={(e) => setB(e.target.value)} className="field field-sm flex-1 min-w-0 md:max-w-xs" aria-label="Second salesperson">
+              <option value={NONE}>Second person (optional)</option>
+              {active.filter(s => s.id !== a).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          {canSave && (
+            <button type="button" onClick={save} disabled={busy} className="btn btn-primary btn-sm h-11 shrink-0">
+              {busy ? 'Saving…' : saved ? 'Update' : 'Save'}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <p role="alert" className="text-[15px] status-bad">{error}</p>}
     </li>
   )
 }
@@ -152,67 +163,63 @@ export default function SalespersonMatcher({ spellings = [], salespersons = [], 
     router.refresh()
   }
 
-  if (salespersons.length === 0) {
-    return (
-      <SettingsRow title="Match old names" hint="Link names typed before you had a salesperson list.">
-        <p className="muted">Add your salespersons above first, then match the old typed names to them here.</p>
-      </SettingsRow>
-    )
-  }
-
   return (
-    <SettingsRow
-      title="Match old names"
-      hint="Names typed by hand before this list existed. Say who each one is and their old sites and challans count in the statistics. The typed text on them is never changed, and you can change a match any time."
-    >
-      {loadError && <p role="alert" className="status-bad mb-2">Couldn&apos;t load old entries: {loadError}</p>}
+    <SubScreen name="match" title="Match old names" search>
+      <p className="muted">
+        Link names typed before you had a salesperson list. The typed text never changes, and you can change a match any time.
+      </p>
+      {loadError && <p role="alert" className="status-bad">Couldn&apos;t load old entries: {loadError}</p>}
 
-      {toReview.length === 0 ? (
-        <p className="status-ok">All old names are matched.</p>
+      {salespersons.length === 0 ? (
+        <p className="muted">Add your salespersons first, then match the old names to them here.</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <p className="muted tabular-nums flex-1 min-w-[200px]">
-            <span className="font-semibold text-neutral-950 dark:text-neutral-50">{toReview.length}</span> spellings to review, covering {recordsLeft.toLocaleString('en-IN')} records.
-          </p>
-          {suggestedNow.length > 0 && (
-            <button type="button" onClick={applyAllSuggestions} disabled={!!bulk}
-              className="btn btn-secondary w-full md:w-auto">
-              {bulk ? `Saving ${bulk.done}/${bulk.total}…` : `Save all ${suggestedNow.length} suggestions`}
-            </button>
+        <>
+          {toReview.length === 0 ? (
+            <p className="status-ok">All old names are matched.</p>
+          ) : (
+            <p className="muted tabular-nums">
+              {toReview.length} {toReview.length === 1 ? 'name' : 'names'} to match, on {recordsLeft.toLocaleString('en-IN')} {recordsLeft === 1 ? 'record' : 'records'}.
+            </p>
           )}
-        </div>
-      )}
-      {notice && <p role="status" className="status-ok mb-2">{notice}</p>}
+          {notice && <p role="status" className="status-ok">{notice}</p>}
 
-      {toReview.length > 0 && <ul className="list-card">
-        {toReview.slice(0, shown).map(r => (
-          <MatchRow key={r.spelling + (r.matched_ids || []).join() + (r.suggestion || []).join()} row={r} salespersons={salespersons} onSaved={markSaved} />
-        ))}
-      </ul>}
-      {toReview.length > shown && (
-        <button type="button" onClick={() => setShown(n => n + PAGE)}
-          className="btn btn-secondary w-full mt-3 tabular-nums">
-          Show more ({toReview.length - shown} left)
-        </button>
-      )}
-
-      {matched.length > 0 && (
-        <div className="mt-5">
-          <button type="button" onClick={() => setShowMatched(v => !v)}
-            aria-expanded={showMatched}
-            className="btn btn-ghost btn-sm h-11 -ml-3 tabular-nums">
-            {showMatched ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            Already matched ({matched.length})
-          </button>
-          {showMatched && (
-            <ul className="list-card mt-1">
-              {matched.map(r => (
-                <MatchRow key={r.spelling + (r.matched_ids || []).join() + r.ignored} row={r} salespersons={salespersons} onSaved={markSaved} />
+          {toReview.length > 0 && (
+            <ul className="flex flex-col gap-5">
+              {toReview.slice(0, shown).map(r => (
+                <MatchRow key={r.spelling + (r.matched_ids || []).join() + (r.suggestion || []).join()} row={r} salespersons={salespersons} onSaved={markSaved} />
               ))}
             </ul>
           )}
-        </div>
+          {toReview.length > shown && (
+            <button type="button" onClick={() => setShown(n => n + PAGE)} className={`${SOFT_BUTTON} tabular-nums`}>
+              Show more ({toReview.length - shown} left)
+            </button>
+          )}
+          {suggestedNow.length > 0 && (
+            <button type="button" onClick={applyAllSuggestions} disabled={!!bulk} className="btn btn-primary w-full md:w-auto md:self-start h-14 text-[19px]">
+              {bulk ? `Saving ${bulk.done}/${bulk.total}…` : `Save all ${suggestedNow.length} suggestions`}
+            </button>
+          )}
+
+          {matched.length > 0 && (
+            <>
+              <button type="button" onClick={() => setShowMatched(v => !v)}
+                aria-expanded={showMatched}
+                className="btn btn-secondary self-start tabular-nums">
+                {showMatched ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                Already matched ({matched.length})
+              </button>
+              {showMatched && (
+                <ul className="flex flex-col gap-5">
+                  {matched.map(r => (
+                    <MatchRow key={r.spelling + (r.matched_ids || []).join() + r.ignored} row={r} salespersons={salespersons} onSaved={markSaved} />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </>
       )}
-    </SettingsRow>
+    </SubScreen>
   )
 }

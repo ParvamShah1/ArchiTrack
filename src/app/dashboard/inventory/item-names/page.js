@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation'
-import ScreenHeader from '@/components/ui/screen-header'
 import { can } from '@/lib/permission-guard'
 import { getItemNameCompanies } from '@/app/actions/item-names'
 import { getTenant } from '@/lib/tenant'
@@ -15,15 +14,5 @@ export default async function ItemNamesPage() {
 
   const companies = await getItemNameCompanies()
 
-  return (
-    <div>
-      <ScreenHeader back="/dashboard/inventory" backLabel="Back to stock" title="Item names" />
-      <p className="muted mb-4 max-w-2xl">
-        Bill one stock item under other names. Stock stays on the real item. Names typed while billing
-        are added here.
-      </p>
-
-      <ItemNamesManager companies={companies} />
-    </div>
-  )
+  return <ItemNamesManager companies={companies} />
 }

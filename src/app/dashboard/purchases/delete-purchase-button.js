@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deletePurchase } from '@/app/actions/purchases'
 import { Trash2 } from 'lucide-react'
+import { BTN_DANGER_SOFT } from '@/components/purchases/ui'
 
 /**
  * Deletes a purchase bill after a confirm. In a list it is a round icon
  * button; with `label` it is a full red button (the bill's own screen), and
  * `redirectTo` is where to go once the bill is gone.
  */
-export default function DeletePurchaseButton({ purchaseId, purchaseNumber, creditorName, date, label, redirectTo }) {
+export default function DeletePurchaseButton({ purchaseId, purchaseNumber, creditorName, date, label, redirectTo, wide = false }) {
   const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -34,7 +35,7 @@ export default function DeletePurchaseButton({ purchaseId, purchaseNumber, credi
 
   if (label) {
     return (
-      <button type="button" onClick={handleClick} disabled={isDeleting} className="btn btn-danger w-full md:w-auto print:hidden">
+      <button type="button" onClick={handleClick} disabled={isDeleting} className={`${BTN_DANGER_SOFT} w-full print:hidden ${wide ? '' : 'md:w-auto'}`}>
         {isDeleting ? 'Deleting…' : label}
       </button>
     )

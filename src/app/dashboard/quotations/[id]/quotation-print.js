@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Download, Printer, Share2 } from 'lucide-react'
+import { Download, Printer } from 'lucide-react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
 import { quotationPhotoUrl } from '../item-photo'
+import { actionBtn } from '../../customers/action-styles'
 
 // Fetch a stored photo as a data URL so html2canvas embeds it in the PDF
 // regardless of CORS. Null on failure — the print just shows no image.
@@ -237,23 +238,24 @@ export default function QuotationPrint({ quotation, tenant, actionsBefore = null
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2.5 mb-5 print-hidden">
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:gap-2.5 mb-4 md:mb-5 print-hidden">
         {actionsBefore}
-        {isMobile && (
-          <button onClick={handleShareWhatsApp} disabled={isSharing} className="btn btn-secondary">
-            <Share2 size={20} />
-            {isSharing ? 'Sharing...' : 'Share PDF'}
+        <div className="grid grid-cols-2 gap-2.5 md:contents">
+          {isMobile && (
+            <button onClick={handleShareWhatsApp} disabled={isSharing} className={actionBtn}>
+              {isSharing ? 'Sharing...' : 'Share PDF'}
+            </button>
+          )}
+          <button onClick={generatePDF} className={actionBtn}>
+            <Download size={20} className="hidden md:block" />
+            Download PDF
           </button>
-        )}
-        <button onClick={generatePDF} className="btn btn-secondary">
-          <Download size={20} />
-          Download PDF
-        </button>
-        <button onClick={handlePrint} className="btn btn-secondary">
-          <Printer size={20} />
-          Print
-        </button>
-        {actionsAfter}
+          <button onClick={handlePrint} className={actionBtn}>
+            <Printer size={20} className="hidden md:block" />
+            Print
+          </button>
+          {actionsAfter}
+        </div>
       </div>
 
       {children && <div className="print-hidden">{children}</div>}

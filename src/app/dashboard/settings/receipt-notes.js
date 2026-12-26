@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateReceiptNotes } from '@/app/actions/tenant'
 import SettingsRow from './settings-row'
+import { SAVE_BUTTON } from './settings-view'
 import { SwitchRow } from './switch'
 
 export default function ReceiptNotes({ tenant }) {
@@ -61,33 +62,28 @@ export default function ReceiptNotes({ tenant }) {
   ]
 
   return (
-    <SettingsRow
-      title="Notes at the bottom"
-      hint="Printed at the bottom of your documents, e.g. terms, bank details or a thank-you line. Leave blank to print nothing."
-    >
-      <label htmlFor="receipt_notes" className="field-label">Your note</label>
-      <textarea
-        id="receipt_notes"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        disabled={saving}
-        rows={4}
-        placeholder="e.g. Goods once sold will not be taken back."
-        className="field"
-      />
-
-      <div className="list-card mt-3">
-        {rows.map(row => (
-          <SwitchRow key={row.key} title={row.label} checked={row.checked} onChange={row.onChange} disabled={saving} />
-        ))}
+    <SettingsRow title="Notes at the bottom">
+      <div>
+        <label htmlFor="receipt_notes" className="field-label">Your note</label>
+        <textarea
+          id="receipt_notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          disabled={saving}
+          rows={3}
+          placeholder="e.g. Goods once sold will not be taken back."
+          className="field"
+        />
       </div>
 
+      {rows.map(row => (
+        <SwitchRow key={row.key} title={row.label} checked={row.checked} onChange={row.onChange} disabled={saving} />
+      ))}
+
       {dirty && (
-        <div className="mt-3 flex justify-end">
-          <button onClick={handleSave} disabled={saving} className="btn btn-primary w-full md:w-auto">
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
+        <button type="button" onClick={handleSave} disabled={saving} className={SAVE_BUTTON}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
       )}
     </SettingsRow>
   )

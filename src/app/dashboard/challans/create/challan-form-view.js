@@ -6,17 +6,23 @@
 //
 // Phone (below md): three steps. 1 who it is for, 2 items, 3 total. Tapping an
 // item opens it on its own; "More details" opens on its own too.
-// Computer (md and up): everything on one page, no steps.
+// Computer (md and up): everything on one page, no steps. From 1440px the stock
+// list stays open on the left; below that it is a search box above the items.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, Minus, Plus, Trash2, User } from 'lucide-react'
 import SearchableSelect from '@/components/searchable-select'
 import DescriptionSuggest from '@/components/description-suggest'
 import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import { autoGrowTextarea, formatDate } from '@/lib/utils'
-import { rateUnitSuffix } from '@/lib/units'
+import { parseArea, parseWood, rateUnitSuffix, resolveRateUnit } from '@/lib/units'
+import { realItemName, sameName } from '@/lib/item-name-key'
+import ScreenHeader from '@/components/ui/screen-header'
+import { useCan } from '@/components/permissions-context'
+import { ToggleCard } from '../ui'
+import PickList from './pick-list'
 import WalkinCustomerFields from '../walkin-customer-fields'
 
 const PAY_METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
@@ -27,11 +33,16 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-w
 
 // A white card on a computer, plain on a phone (the design's phone forms sit on the page)
 const deskCard = 'md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:p-5 dark:md:bg-neutral-900 dark:md:border-neutral-800'
-const sumRow = 'flex items-center justify-between gap-4 min-h-[48px] py-1.5'
-const checkRow = 'flex items-center gap-3 min-h-[44px] cursor-pointer'
-const checkBox = 'h-5 w-5 shrink-0 accent-brand'
-const th = 'px-2 py-2.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 border-b border-neutral-100 dark:border-neutral-800 whitespace-nowrap'
-const td = 'px-2 py-3 align-top border-b border-neutral-100 dark:border-neutral-800'
+const cardTitle = 'hidden md:block text-[17px] font-semibold'
+const groupTitle = 'section-title mb-2.5'
+const sumRow = 'flex items-center justify-between gap-4 min-h-[48px] md:min-h-[44px] py-1.5 md:py-0'
+const stepButton = 'grid place-items-center shrink-0 w-11 h-11 rounded-full bg-[#F5F5F5] text-neutral-950 dark:bg-white/10 dark:text-neutral-50'
+const addButton = 'btn-secondary min-h-[50px] px-2.5 py-1 rounded-full font-semibold leading-[1.15]'
+const unitSelect = 'h-11 shrink-0 bg-transparent text-base text-neutral-600 dark:text-neutral-400 cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-brand'
+// A box still holding its starting 0 reads like an empty one
+const faint = (v) => (parseFloat(v) ? '' : 'text-neutral-500 dark:text-neutral-500')
+const th = 'px-2 first:pl-5 last:pr-3 py-2.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 border-b border-neutral-100 dark:border-neutral-800 whitespace-nowrap'
+const td = 'px-2 first:pl-5 last:pr-3 py-3 align-top border-b border-neutral-100 dark:border-neutral-800'
 const hint = 'mt-1 text-sm text-neutral-600 dark:text-neutral-400 tabular-nums'
 const cellArea = 'field field-sm !min-h-[44px] !py-2.5 resize-none overflow-hidden'
 const phoneArea = 'field !min-h-[54px] resize-none overflow-hidden'
@@ -65,6 +76,36 @@ function rateHints(item) {
   return lines
 }
 
+function SumRow({ label, value }) {
+  return (
+    <div className={sumRow}>
+      <span className="min-w-0 text-neutral-600 dark:text-neutral-400 break-words">{label}</span>
+      <span className="shrink-0 font-semibold text-right md:text-[17px]">{value}</span>
+    </div>
+  )
+}
+
+// One GST or charge box: label above it on a phone, one line on a computer
+// (with what it comes to, for a percentage)
+function ChargeField({ label, value, onChange, amount }) {
+  return (
+    <label className="block md:flex md:items-center md:gap-3 md:min-h-[45px]">
+      <span className="field-label md:mb-0 md:flex-1">{label}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+        placeholder="0"
+        className={`field md:h-9 md:px-3 md:rounded-xl md:text-base md:text-right ${amount ? 'md:w-[72px]' : 'md:w-[108px]'} ${faint(value)}`}
+      />
+      {amount && <span className="hidden md:block min-w-[76px] text-right text-[17px] font-semibold">{amount}</span>}
+    </label>
+  )
+}
+
 // Fields the browser refuses (empty required box, quantity over the stock)
 function invalidControls(form, stepNo) {
   if (!form) return []
@@ -76,11 +117,18 @@ const isShown = (el) => el.offsetParent !== null
 
 export default function ChallanFormView({ f }) {
   const { formRef, items } = f
+  const can = useCan()
 
   // Phone only: which step is on screen, the item opened for changes, More details
   const [step, setStep] = useState(1)
   const [editingId, setEditingId] = useState(null)
   const [more, setMore] = useState(false)
+  // Phone only: the list to pick an item from ('stock' | 'site')
+  const [pickFrom, setPickFrom] = useState(null)
+  // Phone only: the opened item is a custom one that was just added
+  const [newCustom, setNewCustom] = useState(false)
+  // Computer only: the customer's fields are open (closed: one line and Change)
+  const [custOpen, setCustOpen] = useState(!(f.isWalkin ? f.customerName : f.selectedCustomerId))
   // Phone only: open the next added item ('always' = custom item, 'unnamed' = stock item with no name yet)
   const [openNew, setOpenNew] = useState(null)
   const [seenCount, setSeenCount] = useState(items.length)
@@ -94,16 +142,25 @@ export default function ChallanFormView({ f }) {
   }
 
   const editing = step === 2 && editingId ? items.find(it => String(it.id) === editingId) || null : null
+  const picking = step === 2 && !editing ? pickFrom : null
   const moreOpen = step === 3 && more
   const show = (n) => (step === n ? '' : 'hidden md:block')
 
   const kind = f.isWalkin ? 'receipt' : 'challan'
   const flow = f.mode === 'edit' ? `Edit ${kind} ${f.challanNumber}` : `New ${kind}`
+  const hasCustomer = f.isWalkin ? !!f.customerName.trim() : !!f.selectedCustomerId
+  const custClosed = hasCustomer && !custOpen
   const due = Math.max(0, f.total - f.advancePaid)
+
+  function closeItem() {
+    setEditingId(null)
+    setNewCustom(false)
+  }
 
   function go(n) {
     setStep(n)
-    setEditingId(null)
+    closeItem()
+    setPickFrom(null)
     setMore(false)
     window.scrollTo(0, 0)
   }
@@ -180,7 +237,8 @@ export default function ChallanFormView({ f }) {
   }
 
   function goBack() {
-    if (editing) setEditingId(null)
+    if (editing) closeItem()
+    else if (picking) setPickFrom(null)
     else if (moreOpen) setMore(false)
     else if (step > 1) go(step - 1)
   }
@@ -203,7 +261,8 @@ export default function ChallanFormView({ f }) {
     // Phone: Enter on the keyboard before the last step moves on, it does not save
     if (isPhone() && (step !== 3 || moreOpen)) {
       e.preventDefault()
-      if (editing) setEditingId(null)
+      if (editing) closeItem()
+      else if (picking) setPickFrom(null)
       else if (moreOpen) setMore(false)
       else goNext()
       return
@@ -220,12 +279,26 @@ export default function ChallanFormView({ f }) {
   function addStock(value) {
     if (!value) return
     if (isPhone()) setOpenNew('unnamed')
+    setNewCustom(false)
+    if (hasCustomer) setCustOpen(false)
     f.addInventoryItem(value)
   }
 
   function addCustom() {
-    if (isPhone()) setOpenNew('always')
+    if (isPhone()) { setOpenNew('always'); setNewCustom(true) }
+    if (hasCustomer) setCustOpen(false)
     f.addCustomItem()
+  }
+
+  // Phone: picking a customer moves straight on to the items
+  function pickCustomer(id) {
+    if (id !== f.selectedCustomerId) f.handleCustomerChange(id)
+    go(2)
+  }
+
+  function openPicker(from) {
+    setPickFrom(from)
+    window.scrollTo(0, 0)
   }
 
   // Phone: the − and + beside an item
@@ -241,7 +314,40 @@ export default function ChallanFormView({ f }) {
     f.updateItem(item.id, 'quantity', next)
   }
 
-  const stockLine = (item) => `${f.multiWarehouse && item.warehouseName ? `${item.warehouseName} · ` : ''}${item.maxQuantity} available`
+  // (editing counts what this challan already holds, so it is not the stock figure)
+  const stockLine = (item) => `${f.multiWarehouse && item.warehouseName ? `${item.warehouseName} · ` : ''}${item.maxQuantity} ${f.mode === 'edit' ? 'available' : 'in stock'}`
+
+  // A stock option as a row: name, then stock and the rate it would start at
+  const stockById = useMemo(() => new Map(f.inventory.map(i => [i.id, i])), [f.inventory])
+  function describeStock(option) {
+    const { inventoryId, pickedName } = f.itemNames.parsePick(option.value)
+    const inv = stockById.get(inventoryId)
+    const real = realItemName(inv)
+    const last = f.recallRate(inventoryId, f.itemNames.startName(inv, pickedName).description)
+    const unit = last && resolveRateUnit(last.rate_unit, { area: parseArea(inv.measurement), wood: parseWood(pickedName) || parseWood(real) })
+    return {
+      title: pickedName || real,
+      sub: [
+        pickedName && real,
+        f.multiWarehouse && inv.warehouse?.name,
+        `${inv.quantity} in stock`,
+        last && `₹${last.rate}${rateUnitSuffix(unit) || '/pc'}`,
+      ].filter(Boolean).join(', '),
+      added: items.some(it => it.inventory_id === inventoryId),
+    }
+  }
+
+  function describeCustomer({ customer: c }) {
+    const due = can('customers.ledger')
+      ? (Number(c.total_billed) || 0) - (Number(c.total_returned) || 0) - (Number(c.total_paid) || 0)
+      : 0
+    return {
+      title: c.name,
+      sub: c.area || c.city || c.phone,
+      value: due >= 1 ? '₹' + Math.round(due).toLocaleString('en-IN') : null,
+      valueHint: 'due',
+    }
+  }
 
   // --- Pieces used in more than one place ---
 
@@ -313,7 +419,7 @@ export default function ChallanFormView({ f }) {
         step="0.01"
         value={item.rate}
         onChange={(e) => f.updateItem(item.id, 'rate', parseFloat(e.target.value) || 0)}
-        className={className}
+        className={`${className} ${faint(item.rate)}`}
       />
     )
   }
@@ -327,7 +433,7 @@ export default function ChallanFormView({ f }) {
         value={item.discount_value}
         onChange={(e) => f.updateItem(item.id, 'discount_value', e.target.value)}
         placeholder="0"
-        className={className}
+        className={`${className} ${faint(item.discount_value)}`}
       />
     )
   }
@@ -378,20 +484,55 @@ export default function ChallanFormView({ f }) {
           className="field"
         />
       </label>
-      <label className={checkRow}>
-        <input
-          type="checkbox"
+      <div className="md:self-end">
+        <ToggleCard
+          title={f.isWalkin || !f.sitesEnabled ? 'Address in Hindi' : 'Site address in Hindi'}
+          hint="On the printed copy"
           checked={f.siteAddressInHindi}
-          onChange={(e) => f.setSiteAddressInHindi(e.target.checked)}
-          className={checkBox}
+          onChange={f.setSiteAddressInHindi}
         />
-        <span className="flex flex-col">
-          <span className="font-semibold">{f.isWalkin || !f.sitesEnabled ? 'Address in Hindi' : 'Site address in Hindi'}</span>
-          <span className="text-[15px] text-neutral-600 dark:text-neutral-400">On the printed copy</span>
-        </span>
-      </label>
+      </div>
     </>
   )
+
+  function notesField(className) {
+    return (
+      <label className={className}>
+        <span className="field-label">Notes (optional)</span>
+        <textarea
+          value={f.internalNotes}
+          onChange={(e) => f.setInternalNotes(e.target.value)}
+          rows={3}
+          placeholder="Delivery instructions, special pricing"
+          className="field"
+        />
+        <span className="block mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400">For your team only. Never printed.</span>
+      </label>
+    )
+  }
+
+  const site = f.selectedSiteId ? f.sites.find(x => x.id === f.selectedSiteId) : null
+  const siteName = (x) => `${x.address}${x.flat_number ? ` (${x.flat_number})` : ''}`
+  const custLine = site ? `Site: ${siteName(site)}` : [f.phone, f.siteAddress].filter(Boolean).join(', ')
+
+  const savedWalkins = f.isWalkin && f.saveWalkinCustomers && !hasCustomer
+    ? (f.customers || []).filter(c => c.is_walkin).slice(0, 6)
+    : []
+
+  // Phone: a few sites as chips, more in a search box
+  function siteChoice() {
+    if (!f.selectedCustomerId || f.sites.length > 8) return siteSelect()
+    return (
+      <div className="chips">
+        <button type="button" className="chip" aria-pressed={!f.selectedSiteId} onClick={() => f.handleSiteChange('')}>None</button>
+        {f.sites.map(x => (
+          <button key={x.id} type="button" className="chip" aria-pressed={f.selectedSiteId === x.id} onClick={() => f.handleSiteChange(x.id)}>
+            {siteName(x)}
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   // What the More details row holds, e.g. "Site, salesperson, date, number, print header"
   const moreList = [showSites && 'site', 'salesperson', 'date', 'number', f.letterheads.length > 0 && 'print header'].filter(Boolean).join(', ')
@@ -404,54 +545,114 @@ export default function ChallanFormView({ f }) {
     title = f.customerName || (f.isWalkin ? 'Walk-in receipt' : 'Items')
     sub = `${flow}, step 2 of 3`
     if (editing) {
-      title = editing.description || (editing.inventory_id ? 'Stock item' : 'Custom item')
-      sub = editing.inventory_id ? stockLine(editing) : flow
+      const inv = editing.inventory_id ? stockById.get(editing.inventory_id) : null
+      title = newCustom ? 'Custom item' : editing.description || (inv ? realItemName(inv) : editing.inventory_id ? 'Stock item' : 'Custom item')
+      sub = editing.inventory_id ? stockLine(editing) : newCustom ? null : flow
+    } else if (picking) {
+      title = picking === 'stock' ? 'Pick from stock' : 'Site laminates'
+      sub = f.customerName || flow
     }
   } else if (step === 3) {
     title = moreOpen ? 'More details' : 'Total'
     sub = moreOpen ? (f.customerName || flow) : `${flow}, step 3 of 3`
   }
-  const atStart = step === 1 && !editing && !moreOpen
+  const atStart = step === 1
+
+  // Computer from 1440px: the stock list is open at the side, so the search box
+  // above the items goes
+  const wide = f.inventoryEnabled
+  const notWide = wide ? 'min-[1440px]:hidden' : ''
+
+
+  const customerOptions = (f.customers || []).map(c => ({ value: c.id, label: c.name || '', customer: c }))
+  // Names this stock item can be billed under
+  const names = editing ? f.itemNames.lineSuggestions(editing) : []
+
+  const gstOnChargesToggle = (
+    <ToggleCard
+      title="Apply GST after transport and labour"
+      checked={f.taxIncludesCharges}
+      onChange={f.setTaxIncludesCharges}
+    />
+  )
+  const roundOffRow = Math.abs(f.roundOff) >= 0.01
+    ? <SumRow label="Round off" value={`${f.roundOff >= 0 ? '+' : '−'} ₹${Math.abs(f.roundOff).toFixed(2)}`} />
+    : null
 
   return (
     <form ref={formRef} onSubmit={onSubmit} onKeyDown={f.handleEnterNav}>
+      <div className="hidden md:block">
+        <ScreenHeader title={f.mode === 'edit' ? flow : `${flow} ${f.challanNumber}`}>
+          <button type="button" onClick={f.cancel} className="btn btn-secondary">Cancel</button>
+        </ScreenHeader>
+      </div>
       <header className="md:hidden flex items-center gap-2 min-h-[48px] mb-4">
         {atStart ? (
           <Link href={f.backHref} aria-label="Back" className="btn-icon-plain -ml-3">
-            <ArrowLeft size={24} />
+            <ChevronLeft size={26} />
           </Link>
         ) : (
           <button type="button" onClick={goBack} aria-label="Back" className="btn-icon-plain -ml-3">
-            <ArrowLeft size={24} />
+            <ChevronLeft size={26} />
           </button>
         )}
         <div className="flex-1 min-w-0">
           <h1 className="page-title">{title}</h1>
-          <p className="page-sub">{sub}</p>
+          {sub && <p className="page-sub">{sub}</p>}
         </div>
       </header>
 
       {f.notice}
 
-      <div className="md:space-y-6 xl:space-y-0 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-6 xl:items-start">
-        <div className="md:space-y-6 min-w-0">
+      <div
+        className={`md:grid md:gap-[18px] md:items-start xl:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_323px] ${wide ? 'min-[1440px]:grid-cols-[316px_minmax(0,1fr)_323px]' : ''}`}
+      >
+        {/* Wide computer: the stock list, always open */}
+        {wide && (
+          <section className="hidden min-[1440px]:flex flex-col col-start-1 row-start-1 row-span-2 sticky top-[142px] h-[calc(100dvh-166px)] min-h-[420px] card px-5 pt-4 pb-3">
+            <h2 className={`${cardTitle} mb-4`}>Pick from stock</h2>
+            <PickList
+              options={f.inventoryOptions}
+              onPick={addStock}
+              describe={describeStock}
+              placeholder="Company, size or thickness"
+              withAdd
+              plain
+              scroll
+            />
+          </section>
+        )}
+
+        <div className={`md:flex md:flex-col md:gap-[18px] min-w-0 xl:col-start-1 xl:row-start-1 ${wide ? 'min-[1440px]:col-start-2' : ''}`}>
           {/* ---------- Step 1: who it is for ---------- */}
-          <section data-step="1" className={`${show(1)} ${deskCard}`}>
-            <h2 className="section-title hidden md:block mb-3">Customer</h2>
-            {f.showWalkinToggle && (
-              <div className="chips mb-4">
-                <button type="button" className="chip" aria-pressed={!f.isWalkin} onClick={f.pickExisting}>
-                  My customers
-                </button>
-                <button type="button" className="chip" aria-pressed={f.isWalkin} onClick={f.pickWalkin}>
-                  Walk-in receipt
-                </button>
+          <section data-step="1" className={`${show(1)} ${deskCard} ${custClosed ? 'md:py-0' : ''}`}>
+            {/* Computer: the chosen customer on one line */}
+            {custClosed && (
+              <div className="hidden md:flex items-center gap-3.5 min-h-[70px] py-2">
+                <User size={22} className="shrink-0" />
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className="row-title">{f.customerName}</span>
+                  {custLine && <span className="row-sub">{custLine}</span>}
+                </span>
+                <button type="button" onClick={() => setCustOpen(true)} className="link min-h-[44px]">Change</button>
               </div>
             )}
 
-            <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
+            <div className={custClosed ? 'md:hidden' : ''}>
+              <h2 className={`${cardTitle} mb-3`}>Customer</h2>
+              {f.showWalkinToggle && (
+                <div className="chips mb-4">
+                  <button type="button" className="chip" aria-pressed={!f.isWalkin} onClick={() => { setCustOpen(true); f.pickExisting() }}>
+                    My customers
+                  </button>
+                  <button type="button" className="chip" aria-pressed={f.isWalkin} onClick={() => { setCustOpen(true); f.pickWalkin() }}>
+                    Walk-in receipt
+                  </button>
+                </div>
+              )}
+
               {f.isWalkin ? (
-                <>
+                <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
                   <WalkinCustomerFields
                     enabled={f.saveWalkinCustomers}
                     customers={f.customers || []}
@@ -462,44 +663,122 @@ export default function ChallanFormView({ f }) {
                     selectedCustomerId={f.walkinCustomerId}
                     onSelectCustomer={f.selectWalkinCustomer}
                   />
-                  <div className="flex flex-col gap-2 md:col-span-2">{addressFields}</div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <span className="field-label">Customer</span>
-                    <SearchableSelect
-                      value={f.selectedCustomerId}
-                      onChange={f.handleCustomerChange}
-                      required
-                      placeholder="Search customer"
-                      options={(f.customers || []).map(c => ({ value: c.id, label: c.name }))}
-                    />
-                    {f.selectedCustomerId && f.phone && (
-                      <p className="md:hidden mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400 tabular-nums">{f.phone}</p>
-                    )}
-                  </div>
-                  {/* Computer: the site sits beside the customer. Phone: under More details. */}
-                  {showSites && (
-                    <div className="hidden md:block">
-                      <span className="field-label">Site (optional)</span>
-                      {siteSelect()}
+                  {addressFields}
+                  {savedWalkins.length > 0 && (
+                    <div className="md:hidden">
+                      <h2 className={groupTitle}>Saved walk-in customers</h2>
+                      <div className="list-card">
+                        {savedWalkins.map(c => (
+                          <button key={c.id} type="button" onClick={() => f.selectWalkinCustomer(c)} className="row flex-col !items-start justify-center !gap-px text-left">
+                            <span className="row-title">{c.name}</span>
+                            <span className="row-sub">{c.phone || 'Tap to use'}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
+                </div>
+              ) : (
+                <>
+                  {/* Phone: the customers as a list */}
+                  <div className="md:hidden flex flex-col gap-4">
+                    {f.selectedCustomerId && (
+                      <div className="list-card">
+                        <div className="row">
+                          <span className="flex-1 min-w-0 flex flex-col gap-px">
+                            <span className="row-title">{f.customerName}</span>
+                            {f.phone && <span className="row-sub tabular-nums">{f.phone}</span>}
+                          </span>
+                          <span className="shrink-0 text-[15px] status-ok">Selected</span>
+                        </div>
+                      </div>
+                    )}
+                    <PickList
+                      options={customerOptions}
+                      onPick={pickCustomer}
+                      describe={describeCustomer}
+                      placeholder="Search customer"
+                      emptyText="No customer found"
+                      lead={f.mode === 'create' && items.length === 0 && can('customers.create') && (
+                        <Link href="/dashboard/customers/new" className="flex flex-col justify-center gap-px min-h-[64px] py-[9px]">
+                          <span className="row-title">Add new customer</span>
+                          <span className="row-sub">Save their details</span>
+                        </Link>
+                      )}
+                    />
+                  </div>
+                  <div className="hidden md:grid md:grid-cols-2 gap-4">
+                    <div>
+                      <span className="field-label">Customer</span>
+                      <SearchableSelect
+                        value={f.selectedCustomerId}
+                        onChange={(v) => { setCustOpen(true); f.handleCustomerChange(v) }}
+                        required
+                        placeholder="Search customer"
+                        options={customerOptions}
+                      />
+                    </div>
+                    {showSites && (
+                      <div>
+                        <span className="field-label">Site (optional)</span>
+                        {siteSelect()}
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
             </div>
           </section>
 
           {/* ---------- Step 2: items ---------- */}
-          <section data-step="2" className={`${show(2)} ${deskCard}`}>
-            <h2 className="section-title hidden md:block mb-3">Items</h2>
+          <section data-step="2" className={`${show(2)} ${deskCard} md:!px-0`}>
+            <h2 className={`${cardTitle} mb-3 px-5`}>Items</h2>
+
+            {/* Phone: pick from a list */}
+            {picking && (
+              <div className="md:hidden">
+                {picking === 'stock' ? (
+                  <PickList
+                    key="stock"
+                    options={f.inventoryOptions}
+                    onPick={addStock}
+                    describe={describeStock}
+                    placeholder="Search any item"
+                    withAdd
+                  />
+                ) : (
+                  <PickList
+                    key="site"
+                    options={f.siteProductOptions}
+                    onPick={f.addSiteProduct}
+                    describe={(o) => ({ title: o.model, sub: o.room, added: items.some(it => it.description === `${o.model} (${o.room})`) })}
+                    placeholder="Search site laminates"
+                    withAdd
+                  />
+                )}
+              </div>
+            )}
 
             {/* Phone: one item opened for changes */}
             {editing && (
               <div data-item={String(editing.id)} className="md:hidden flex flex-col gap-4">
                 <div>
                   <span className="field-label">{editing.inventory_id ? 'Name on the bill' : 'Description'}</span>
+                  {editing.inventory_id && names.length > 0 && (
+                    <div className="chips mt-1 mb-2.5">
+                      {names.map(n => (
+                        <button
+                          key={n.description}
+                          type="button"
+                          className="chip"
+                          aria-pressed={sameName(n.description, editing.description)}
+                          onClick={() => f.updateItem(editing.id, 'description', n.description)}
+                        >
+                          {n.description}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {descriptionBox(editing, phoneArea)}
                 </div>
                 <label className="block">
@@ -524,7 +803,7 @@ export default function ChallanFormView({ f }) {
                 </div>
                 {(editing.area || editing.wood) ? (
                   <div>
-                    <span className="field-label">Rate is per</span>
+                    <h2 className={groupTitle}>Rate is per</h2>
                     <div className="chips">
                       {unitOptions(editing).map(([value, label]) => (
                         <button
@@ -545,7 +824,7 @@ export default function ChallanFormView({ f }) {
                   {discountInput(editing, 'field')}
                 </label>
                 <div>
-                  <span className="field-label">Discount in</span>
+                  <h2 className={groupTitle}>Discount in</h2>
                   <div className="chips">
                     <button type="button" className="chip" aria-pressed={editing.discount_type !== 'percentage'} onClick={() => f.updateItem(editing.id, 'discount_type', 'amount')}>₹</button>
                     <button type="button" className="chip" aria-pressed={editing.discount_type === 'percentage'} onClick={() => f.updateItem(editing.id, 'discount_type', 'percentage')}>%</button>
@@ -553,26 +832,44 @@ export default function ChallanFormView({ f }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => { f.removeItem(editing.id); setEditingId(null) }}
-                  className="btn btn-danger self-start mt-2"
+                  onClick={() => { f.removeItem(editing.id); closeItem() }}
+                  className="h-[50px] w-full rounded-full text-[17px] font-semibold bg-[#FBEAE7] text-[#B42318] dark:bg-red-500/15 dark:text-red-400"
                 >
-                  <Trash2 size={18} />
                   Remove item
                 </button>
               </div>
             )}
 
-            <div className={`${editing ? 'hidden md:flex' : 'flex'} flex-col gap-4`}>
-              {/* Add an item. Phone: under the list. Computer: above the table. */}
-              <div className="order-2 md:order-1 flex flex-col gap-3 md:flex-row md:items-end">
+            <div className={`${editing || picking ? 'hidden md:flex' : 'flex'} flex-col gap-4`}>
+              {/* Phone: the ways to add an item, under the list */}
+              <div className="order-2 md:hidden grid grid-cols-2 gap-2.5">
                 {f.inventoryEnabled && (
-                  <div className="md:flex-1 min-w-0">
+                  <button type="button" onClick={() => openPicker('stock')} className={addButton}>From stock</button>
+                )}
+                <button type="button" onClick={addCustom} className={addButton}>Custom item</button>
+                {showSiteItems && (
+                  <button type="button" onClick={() => openPicker('site')} className={addButton}>From site laminates</button>
+                )}
+              </div>
+
+              {/* Phone: the site here too, so its laminates can be the first items */}
+              {showSites && f.sites.length > 0 && (
+                <div className="order-3 md:hidden">
+                  <h2 className={groupTitle}>Site (optional)</h2>
+                  {siteChoice()}
+                </div>
+              )}
+
+              {/* Computer: above the table */}
+              <div className={`hidden md:flex gap-3 items-end px-5 ${showSiteItems ? '' : notWide}`}>
+                {f.inventoryEnabled && (
+                  <div className={`flex-1 min-w-0 ${notWide}`}>
                     <span className="field-label">From stock</span>
                     {stockSelect('Search stock item')}
                   </div>
                 )}
                 {showSiteItems && (
-                  <div className="md:flex-1 min-w-0">
+                  <div className="flex-1 min-w-0">
                     <span className="field-label">From site laminates</span>
                     <SearchableSelect
                       value=""
@@ -582,15 +879,15 @@ export default function ChallanFormView({ f }) {
                     />
                   </div>
                 )}
-                <button type="button" onClick={addCustom} className="btn btn-secondary md:h-[54px] shrink-0">
+                <button type="button" onClick={addCustom} className={`btn btn-secondary h-[54px] shrink-0 ${notWide}`}>
                   <Plus size={20} />
                   Custom item
                 </button>
               </div>
 
-              <div className="order-1 md:order-2">
+              <div className="order-1 md:order-none">
                 {items.length === 0 ? (
-                  <p className="text-neutral-600 dark:text-neutral-400 py-2">
+                  <p className="text-neutral-600 dark:text-neutral-400 py-2 md:px-5">
                     {f.inventoryEnabled ? 'No items yet. Add one from stock, or a custom item.' : 'No items yet. Add a custom item.'}
                   </p>
                 ) : (
@@ -602,10 +899,10 @@ export default function ChallanFormView({ f }) {
                         {items.map((item) => {
                           const name = String(item.description || '').trim()
                           const discount = parseFloat(item.discount_value) > 0
-                            ? ` · ${item.discount_type === 'percentage' ? `${item.discount_value}%` : `₹${item.discount_value}`} off`
+                            ? `, ${item.discount_type === 'percentage' ? `${item.discount_value}%` : `₹${item.discount_value}`} off`
                             : ''
                           return (
-                            <div key={item.id} className="flex items-center gap-1.5 min-h-[72px] py-1.5">
+                            <div key={item.id} className="flex items-center gap-1.5 min-h-[72px] py-1">
                               <button
                                 type="button"
                                 onClick={() => setEditingId(String(item.id))}
@@ -615,7 +912,7 @@ export default function ChallanFormView({ f }) {
                                   ? <span className="row-title">{name}</span>
                                   : <span className="row-title status-warn">{item.inventory_id ? 'Pick the name to print' : 'Add a description'}</span>}
                                 <span className="row-sub tabular-nums">
-                                  ₹{item.rate || 0}{rateUnitSuffix(item.rate_unit) || '/pc'}{discount} · {money(item.amount)}
+                                  ₹{item.rate || 0}{rateUnitSuffix(item.rate_unit) || '/pc'}{discount}
                                 </span>
                                 {f.pendingEnabled && item.pending > 0 && (
                                   <span className="text-[15px] status-warn tabular-nums">{item.pending} kept pending</span>
@@ -625,11 +922,11 @@ export default function ChallanFormView({ f }) {
                                 )}
                               </button>
                               <div className="shrink-0 flex items-center">
-                                <button type="button" onClick={() => bump(item, -1)} aria-label={`One less ${name || 'item'}`} className="btn-icon">
+                                <button type="button" onClick={() => bump(item, -1)} aria-label={`One less ${name || 'item'}`} className={stepButton}>
                                   <Minus size={20} />
                                 </button>
-                                <span className="min-w-[40px] px-1 text-center text-xl font-semibold tabular-nums">{item.quantity}</span>
-                                <button type="button" onClick={() => bump(item, 1)} aria-label={`One more ${name || 'item'}`} className="btn-icon">
+                                <span className="min-w-[36px] px-1 text-center text-xl font-semibold tabular-nums">{item.quantity}</span>
+                                <button type="button" onClick={() => bump(item, 1)} aria-label={`One more ${name || 'item'}`} className={stepButton}>
                                   <Plus size={20} />
                                 </button>
                               </div>
@@ -641,15 +938,15 @@ export default function ChallanFormView({ f }) {
 
                     {/* Computer: table of items */}
                     <div className="hidden md:block">
-                      <table className="w-full tabular-nums">
+                      <table className="w-full table-fixed tabular-nums">
                         <thead>
                           <tr>
                             <th className={`${th} text-left`}>Item</th>
-                            <th className={`${th} text-left w-28`}>Qty</th>
-                            <th className={`${th} text-left w-48`}>Rate</th>
-                            <th className={`${th} text-left w-40`}>Discount</th>
-                            <th className={`${th} text-right w-28`}>Amount</th>
-                            <th className={`${th} w-12`}><span className="sr-only">Remove</span></th>
+                            <th className={`${th} text-center w-[76px]`}>Qty</th>
+                            <th className={`${th} text-center w-[156px]`}>Rate</th>
+                            <th className={`${th} text-center w-[124px]`}>Discount</th>
+                            <th className={`${th} text-right w-[104px]`}>Amount</th>
+                            <th className={`${th} w-14`}><span className="sr-only">Remove</span></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -660,7 +957,7 @@ export default function ChallanFormView({ f }) {
                                 {item.inventory_id ? <p className={hint}>{stockLine(item)}</p> : null}
                               </td>
                               <td className={td}>
-                                {quantityInput(item, 'field field-sm')}
+                                {quantityInput(item, 'field field-sm !px-1.5 text-center')}
                                 {f.pendingEnabled && item.inventory_id && !item.pending_item_id && (
                                   <label className="mt-1.5 block">
                                     <span className="block text-sm status-warn font-normal mb-1">Keep pending</span>
@@ -673,19 +970,19 @@ export default function ChallanFormView({ f }) {
                               </td>
                               <td className={td}>
                                 <div className="flex gap-1 items-center">
-                                  {rateInput(item, 'field field-sm min-w-[72px]')}
+                                  {rateInput(item, 'field field-sm !px-1.5 text-center min-w-0 flex-1')}
                                   {(item.area || item.wood) ? (
                                     <select
                                       value={item.rate_unit}
                                       onChange={(e) => f.updateItem(item.id, 'rate_unit', e.target.value)}
-                                      className="field field-sm w-auto shrink-0"
+                                      className={`${unitSelect} w-[70px]`}
                                       title="Rate unit"
                                     >
                                       {unitOptions(item).map(([value, label]) => (
                                         <option key={value} value={value}>/{label}</option>
                                       ))}
                                     </select>
-                                  ) : null}
+                                  ) : <span className="shrink-0 text-neutral-600 dark:text-neutral-400">/pc</span>}
                                 </div>
                                 {rateHints(item).map(line => <p key={line} className={hint}>{line}</p>)}
                               </td>
@@ -694,13 +991,13 @@ export default function ChallanFormView({ f }) {
                                   <select
                                     value={item.discount_type}
                                     onChange={(e) => f.updateItem(item.id, 'discount_type', e.target.value)}
-                                    className="field field-sm w-auto shrink-0"
+                                    className={`${unitSelect} w-10`}
                                     title="Discount type"
                                   >
                                     <option value="amount">₹</option>
                                     <option value="percentage">%</option>
                                   </select>
-                                  {discountInput(item, 'field field-sm')}
+                                  {discountInput(item, 'field field-sm !px-1.5 text-center min-w-0 flex-1')}
                                 </div>
                               </td>
                               <td className={`${td} pt-[22px] text-right font-semibold`}>
@@ -726,268 +1023,141 @@ export default function ChallanFormView({ f }) {
               </div>
 
               {/* Computer: add the next item right under the last row */}
-              {items.length > 0 && (
-                <div className="order-3 hidden md:flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    {f.inventoryEnabled && stockSelect('Add from stock')}
-                  </div>
-                  <button type="button" onClick={addCustom} className="btn btn-secondary md:h-[54px] shrink-0">
-                    <Plus size={20} />
-                    Custom item
-                  </button>
-                </div>
-              )}
+              <div className={`hidden ${items.length > 0 ? 'md:flex' : wide ? 'min-[1440px]:flex' : ''} items-center gap-3 px-5`}>
+                {f.inventoryEnabled && <div className={`flex-1 min-w-0 ${notWide}`}>{stockSelect('Add from stock')}</div>}
+                <button type="button" onClick={addCustom} className="btn btn-secondary shrink-0">
+                  <Plus size={20} />
+                  Custom item
+                </button>
+              </div>
             </div>
           </section>
         </div>
 
         {/* ---------- Step 3: total ---------- */}
-        <div data-step="3" className={`${show(3)} md:space-y-6 min-w-0`}>
-          <section className={`${moreOpen ? 'hidden md:flex' : 'flex'} flex-col gap-4 ${deskCard}`}>
-            <h2 className="section-title hidden md:block">Total</h2>
+        <div data-step="3" className={`${step === 3 ? 'block' : 'hidden'} md:contents`}>
+          <section className={`${moreOpen ? 'hidden md:flex' : 'flex'} flex-col gap-4 min-w-0 tabular-nums ${deskCard} md:order-3 xl:order-none xl:col-start-2 xl:row-start-1 xl:row-span-2 ${wide ? 'min-[1440px]:col-start-3' : ''}`}>
             <div className="md:hidden flex flex-col gap-1.5">
               <span className="text-neutral-600 dark:text-neutral-400">{f.customerName || (f.isWalkin ? 'Walk-in receipt' : 'Challan')}</span>
-              <span className="text-[42px] font-semibold leading-none tracking-tight tabular-nums">{money(f.total)}</span>
+              <span className="text-[42px] font-semibold leading-none tracking-[-0.03em]">{money(f.total)}</span>
             </div>
+            <h2 className={cardTitle}>Total</h2>
 
-            <div className="list-card md:border-0 md:px-0 md:rounded-none md:bg-transparent dark:md:bg-transparent tabular-nums">
+            {/* Phone: what the total is made of */}
+            <div className="md:hidden list-card">
               {items.map(item => (
-                <div key={item.id} className={`${sumRow} md:hidden`}>
-                  <span className="min-w-0 text-neutral-600 dark:text-neutral-400 break-words">{item.quantity} × {item.description || 'Item'}</span>
-                  <span className="shrink-0 font-semibold">{money(item.amount)}</span>
-                </div>
+                <SumRow key={item.id} label={`${item.quantity} × ${item.description || 'Item'}`} value={money(item.amount)} />
               ))}
-              <div className={sumRow}>
-                <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
-                <span className="font-semibold">{money(f.subtotal)}</span>
-              </div>
+              <SumRow label="Subtotal" value={money(f.subtotal)} />
               {f.isIgst ? (
-                <div className={sumRow}>
-                  <span className="text-neutral-600 dark:text-neutral-400">IGST {f.igstPercentage}%</span>
-                  <span className="font-semibold">{money(f.igstAmount)}</span>
-                </div>
+                <SumRow label={`IGST ${f.igstPercentage}%`} value={money(f.igstAmount)} />
               ) : (
                 <>
-                  <div className={sumRow}>
-                    <span className="text-neutral-600 dark:text-neutral-400">CGST {f.cgstPercentage}%</span>
-                    <span className="font-semibold">{money(f.cgstAmount)}</span>
-                  </div>
-                  <div className={sumRow}>
-                    <span className="text-neutral-600 dark:text-neutral-400">SGST {f.sgstPercentage}%</span>
-                    <span className="font-semibold">{money(f.sgstAmount)}</span>
-                  </div>
+                  <SumRow label={`CGST ${f.cgstPercentage}%`} value={money(f.cgstAmount)} />
+                  <SumRow label={`SGST ${f.sgstPercentage}%`} value={money(f.sgstAmount)} />
                 </>
               )}
-              {f.transportCharges > 0 && (
-                <div className={sumRow}>
-                  <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
-                  <span className="font-semibold">{money(f.transportCharges)}</span>
-                </div>
-              )}
-              {f.labourCharges > 0 && (
-                <div className={sumRow}>
-                  <span className="text-neutral-600 dark:text-neutral-400">Labour</span>
-                  <span className="font-semibold">{money(f.labourCharges)}</span>
-                </div>
-              )}
-              {f.lumpsumDiscount > 0 && (
-                <div className={sumRow}>
-                  <span className="text-neutral-600 dark:text-neutral-400">Lumpsum discount</span>
-                  <span className="font-semibold">− {money(f.lumpsumDiscount)}</span>
-                </div>
-              )}
-              {Math.abs(f.roundOff) >= 0.01 && (
-                <div className={sumRow}>
-                  <span className="text-neutral-600 dark:text-neutral-400">Round off</span>
-                  <span className="font-semibold">{f.roundOff >= 0 ? '+' : '−'} ₹{Math.abs(f.roundOff).toFixed(2)}</span>
-                </div>
-              )}
-              <div className={`${sumRow} hidden md:flex`}>
-                <span className="font-semibold">Total</span>
-                <span className="text-[28px] font-semibold leading-none tracking-tight">{money(f.total)}</span>
-              </div>
+              {f.transportCharges > 0 && <SumRow label="Transport" value={money(f.transportCharges)} />}
+              {f.labourCharges > 0 && <SumRow label="Labour" value={money(f.labourCharges)} />}
+              {f.lumpsumDiscount > 0 && <SumRow label="Lumpsum discount" value={`− ${money(f.lumpsumDiscount)}`} />}
+              {roundOffRow}
             </div>
 
-            <label className="block">
-              <span className="field-label">Paid now</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                max={f.total}
-                value={f.advancePaid}
-                onChange={(e) => f.setAdvancePaid(parseFloat(e.target.value) || 0)}
-                placeholder="0"
-                className="field"
-              />
-            </label>
-            <div>
-              <span className="field-label">Paid by</span>
-              <div className="chips">
-                {PAY_METHODS.map(method => (
-                  <button
-                    key={method}
-                    type="button"
-                    className="chip"
-                    aria-pressed={f.advancePaymentMethod === method}
-                    onClick={() => f.setAdvancePaymentMethod(method)}
-                  >
-                    {method}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="hidden md:flex items-baseline justify-between gap-4">
-              <span className="text-neutral-600 dark:text-neutral-400">Still to pay</span>
-              <span className={`text-xl tabular-nums ${due > 0.001 ? 'status-warn' : 'status-ok'}`}>{money(due)}</span>
-            </div>
-
-            <div>
-              <span className="field-label">GST</span>
+            {/* GST and charges. Phone: after the payment. Computer: the lines of the total. */}
+            <div className="order-2 md:order-none flex flex-col gap-4 md:gap-0 md:divide-y md:divide-neutral-100 dark:md:divide-neutral-800">
+              <div className="hidden md:block"><SumRow label="Items" value={money(f.subtotal)} /></div>
               {f.showTaxMode && (
-                <div className="mb-3">
+                <div className="md:py-2">
+                  <h2 className={`${groupTitle} md:hidden`}>GST</h2>
                   <TaxModeSwitch value={f.taxMode} onChange={f.changeTaxMode} />
                 </div>
               )}
               {f.isIgst ? (
-                <label className="block">
-                  <span className="field-label">IGST %</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="0.01"
-                    value={f.igstPercentage}
-                    onChange={(e) => f.setIgstPercentage(parseFloat(e.target.value) || 0)}
-                    placeholder="0"
-                    className="field"
-                  />
-                </label>
+                <ChargeField label="IGST %" value={f.igstPercentage} onChange={f.setIgstPercentage} amount={money(f.igstAmount)} />
               ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="field-label">CGST %</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.01"
-                      value={f.cgstPercentage}
-                      onChange={(e) => f.setCgstPercentage(parseFloat(e.target.value) || 0)}
-                      placeholder="0"
-                      className="field"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="field-label">SGST %</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.01"
-                      value={f.sgstPercentage}
-                      onChange={(e) => f.setSgstPercentage(parseFloat(e.target.value) || 0)}
-                      placeholder="0"
-                      className="field"
-                    />
-                  </label>
+                <div className="grid grid-cols-2 gap-3 md:block md:divide-y md:divide-neutral-100 dark:md:divide-neutral-800">
+                  <ChargeField label="CGST %" value={f.cgstPercentage} onChange={f.setCgstPercentage} amount={money(f.cgstAmount)} />
+                  <ChargeField label="SGST %" value={f.sgstPercentage} onChange={f.setSgstPercentage} amount={money(f.sgstAmount)} />
                 </div>
               )}
-              <label className={`${checkRow} mt-2`}>
-                <input
-                  type="checkbox"
-                  checked={f.taxIncludesCharges}
-                  onChange={(e) => f.setTaxIncludesCharges(e.target.checked)}
-                  className={checkBox}
-                />
-                <span>Apply GST after transport and labour</span>
-              </label>
+              <div className="order-last md:hidden">{gstOnChargesToggle}</div>
+              <ChargeField label="Transport" value={f.transportCharges} onChange={f.setTransportCharges} />
+              <ChargeField label="Labour" value={f.labourCharges} onChange={f.setLabourCharges} />
+              <ChargeField label="Lumpsum discount" value={f.lumpsumDiscount} onChange={f.setLumpsumDiscount} />
+              <div className="hidden md:block">{roundOffRow}</div>
             </div>
+            <span className="hidden md:block text-[42px] font-semibold leading-none tracking-[-0.03em]">{money(f.total)}</span>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="order-1 md:order-none flex flex-col gap-4 md:gap-3.5">
               <label className="block">
-                <span className="field-label">Transport</span>
+                <span className="field-label"><span className="md:hidden">Paid now</span><span className="hidden md:inline">Advance paid</span></span>
                 <input
                   type="number"
                   inputMode="decimal"
                   min="0"
                   step="0.01"
-                  value={f.transportCharges}
-                  onChange={(e) => f.setTransportCharges(parseFloat(e.target.value) || 0)}
+                  max={f.total}
+                  value={f.advancePaid}
+                  onChange={(e) => f.setAdvancePaid(parseFloat(e.target.value) || 0)}
                   placeholder="0"
-                  className="field"
+                  className={`field ${faint(f.advancePaid)}`}
                 />
               </label>
-              <label className="block">
-                <span className="field-label">Labour</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={f.labourCharges}
-                  onChange={(e) => f.setLabourCharges(parseFloat(e.target.value) || 0)}
-                  placeholder="0"
-                  className="field"
-                />
-              </label>
+              <div>
+                <h2 className={`${groupTitle} md:sr-only`}>Paid by</h2>
+                <div className="chips md:gap-1.5">
+                  {PAY_METHODS.map(method => (
+                    <button
+                      key={method}
+                      type="button"
+                      className={`chip md:text-sm md:px-3.5 ${f.advancePaymentMethod === method ? '' : 'md:bg-[#F5F5F5] md:border-transparent dark:md:bg-white/10'}`}
+                      aria-pressed={f.advancePaymentMethod === method}
+                      onClick={() => f.setAdvancePaymentMethod(method)}
+                    >
+                      {method}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="hidden md:flex items-center justify-between gap-4 min-h-[32px]">
+                <span className="text-neutral-600 dark:text-neutral-400">Still to pay</span>
+                <span className={`text-[17px] ${due > 0.001 ? 'status-bad' : 'status-ok'}`}>{money(due)}</span>
+              </div>
+              <button
+                type="submit"
+                title="Alt+S"
+                disabled={f.isSubmitting || items.length === 0}
+                className="btn btn-primary btn-lg w-full hidden md:inline-flex"
+              >
+                {f.isSubmitting ? f.savingLabel : <><Check size={20} />{f.saveLabel}</>}
+              </button>
             </div>
-            <label className="block">
-              <span className="field-label">Lumpsum discount</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={f.lumpsumDiscount}
-                onChange={(e) => f.setLumpsumDiscount(parseFloat(e.target.value) || 0)}
-                placeholder="0"
-                className="field"
-              />
-            </label>
 
             {/* Phone: opens the details below on their own */}
             <button
               type="button"
               onClick={() => { setMore(true); window.scrollTo(0, 0) }}
-              className="md:hidden card flex items-center gap-3 min-h-[64px] px-4 py-2.5 text-left"
+              className="order-3 md:hidden card flex flex-col justify-center gap-px min-h-[64px] px-4 py-2.5 text-left"
             >
-              <span className="flex-1 min-w-0 flex flex-col gap-px">
-                <span className="row-title">More details</span>
-                <span className="row-sub">
-                  {moreSummary}
-                </span>
-              </span>
-              <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
+              <span className="row-title">More details</span>
+              <span className="row-sub">{moreSummary}</span>
             </button>
-
-            <label className="block">
-              <span className="field-label">Notes (optional)</span>
-              <textarea
-                value={f.internalNotes}
-                onChange={(e) => f.setInternalNotes(e.target.value)}
-                rows={3}
-                className="field"
-              />
-              <span className="block mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400">For your team only. Never printed.</span>
-            </label>
+            {notesField('order-3 block md:hidden')}
           </section>
 
           {/* More details (phone: opened from the row above; computer: always shown) */}
-          <section data-more className={`${moreOpen ? 'flex' : 'hidden md:flex'} flex-col gap-4 ${deskCard}`}>
-            <h2 className="section-title hidden md:block">Details</h2>
+          <section data-more className={`${moreOpen ? 'flex' : 'hidden'} flex-col gap-4 md:grid md:grid-cols-2 min-w-0 ${deskCard} xl:col-start-1 xl:row-start-2 ${wide ? 'min-[1440px]:col-start-2' : ''}`}>
+            <h2 className={`${cardTitle} md:col-span-2`}>Details</h2>
 
             {showSites && (
               <div className="md:hidden">
-                <span className="field-label">Site (optional)</span>
-                {siteSelect()}
+                <h2 className={groupTitle}>Site</h2>
+                {siteChoice()}
               </div>
             )}
-            {!f.isWalkin && addressFields}
 
             <div>
-              <span className="field-label">Salesperson (optional)</span>
+              <span className="field-label">Salesperson</span>
               {f.salespersonsEnabled ? (
                 <SalespersonPicker
                   salespersons={f.salespersons}
@@ -1010,20 +1180,18 @@ export default function ChallanFormView({ f }) {
             </div>
 
             {f.letterheads.length > 0 && (
-              <label className="block">
-                <span className="field-label">Print header</span>
-                <select
-                  value={f.letterheadId}
-                  onChange={(e) => f.setLetterheadId(e.target.value)}
-                  className="field"
-                >
-                  <option value="">Main (default)</option>
+              <div className="min-w-0">
+                <h2 className={groupTitle}>Print header</h2>
+                <div className="chips">
+                  <button type="button" className="chip" aria-pressed={!f.letterheadId} onClick={() => f.setLetterheadId('')}>Main</button>
                   {f.letterheads.map(lh => (
-                    <option key={lh.id} value={lh.id}>{lh.business_name} ({lh.label})</option>
+                    <button key={lh.id} type="button" className="chip" aria-pressed={f.letterheadId === lh.id} onClick={() => f.setLetterheadId(lh.id)}>
+                      {lh.business_name} ({lh.label})
+                    </button>
                   ))}
-                </select>
+                </div>
                 <span className="block mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400">Shop name printed on this {kind}</span>
-              </label>
+              </div>
             )}
 
             <label className="block">
@@ -1070,68 +1238,60 @@ export default function ChallanFormView({ f }) {
                     className="field"
                   />
                 </label>
+                {addressFields}
               </>
             )}
 
             {f.hasItemDiscount && (
-              <label className={checkRow}>
-                <input
-                  type="checkbox"
-                  checked={f.showDiscountedRate}
-                  onChange={(e) => f.setShowDiscountedRate(e.target.checked)}
-                  className={checkBox}
-                />
-                <span className="flex flex-col">
-                  <span className="font-semibold">Show discounted rate column</span>
-                  <span className="text-[15px] text-neutral-600 dark:text-neutral-400">On the printed copy</span>
-                </span>
-              </label>
+              <ToggleCard
+                title="Show discounted rate column"
+                hint="On the printed copy"
+                checked={f.showDiscountedRate}
+                onChange={f.setShowDiscountedRate}
+              />
             )}
+            <div className="hidden md:block">{gstOnChargesToggle}</div>
+            {notesField('hidden md:block col-span-2')}
           </section>
         </div>
       </div>
 
-      <div className="action-bar">
-        {/* Phone: running figure and the way on */}
-        {step === 2 && (
-          <div className="md:hidden flex items-baseline justify-between gap-4">
-            <span className="text-neutral-600 dark:text-neutral-400">{editing ? 'Amount' : 'Items total'}</span>
-            <span className="text-[22px] font-semibold tabular-nums">{money(editing ? editing.amount : f.subtotal)}</span>
-          </div>
-        )}
-        {step === 3 && !moreOpen && (
-          <div className="md:hidden flex items-baseline justify-between gap-4">
-            <span className="text-neutral-600 dark:text-neutral-400">Still to pay</span>
-            <span className={`text-[22px] tabular-nums ${due > 0.001 ? '' : 'status-ok'} font-semibold`}>{money(due)}</span>
-          </div>
-        )}
-        {editing ? (
-          <button type="button" onClick={() => setEditingId(null)} className="btn btn-primary btn-lg md:hidden">Save item</button>
-        ) : moreOpen ? (
-          <button type="button" onClick={() => setMore(false)} className="btn btn-primary btn-lg md:hidden">Done</button>
-        ) : step < 3 ? (
-          <button type="button" onClick={goNext} className="btn btn-primary btn-lg md:hidden">
-            {step === 1 ? 'Next: items' : 'Next: total'}
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={f.cancel}
-          className="btn btn-secondary hidden md:inline-flex"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          title="Alt+S"
-          disabled={f.isSubmitting || items.length === 0}
-          className={`btn btn-primary btn-lg ${step === 3 && !moreOpen ? '' : 'hidden md:inline-flex'}`}
-        >
-          {f.isSubmitting ? f.savingLabel : f.saveLabel}
-          {!f.isSubmitting && <span className="hidden md:inline text-sm font-normal opacity-70">Alt+S</span>}
-        </button>
-      </div>
+      {/* Phone: running figure and the way on. Until a customer is picked, the list itself is the way on. */}
+      {!(step === 1 && !f.isWalkin && !hasCustomer) && (
+        <div className="action-bar md:hidden">
+          {(step === 2 || (step === 3 && !moreOpen)) && !newCustom && (
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-neutral-600 dark:text-neutral-400">
+                {step === 3 ? 'Still to pay' : editing ? 'Amount' : picking ? `${items.length} ${items.length === 1 ? 'item' : 'items'} picked` : 'Items total'}
+              </span>
+              <span className="text-2xl leading-none font-semibold tabular-nums">{money(step === 3 ? due : editing ? editing.amount : f.subtotal)}</span>
+            </div>
+          )}
+          {editing ? (
+            <button
+              type="button"
+              onClick={closeItem}
+              disabled={newCustom && !String(editing.description || '').trim()}
+              className="btn btn-primary btn-lg"
+            >
+              {newCustom ? 'Add item' : 'Save item'}
+            </button>
+          ) : picking ? (
+            <button type="button" onClick={() => { setPickFrom(null); window.scrollTo(0, 0) }} className="btn btn-primary btn-lg">Done</button>
+          ) : moreOpen ? (
+            <button type="button" onClick={() => setMore(false)} className="btn btn-primary btn-lg">Done</button>
+          ) : step < 3 ? (
+            <button type="button" onClick={goNext} disabled={step === 1 && !hasCustomer} className="btn btn-primary btn-lg">
+              {step === 1 ? 'Next: items' : 'Next: total'}
+            </button>
+          ) : (
+            // Own key: reusing the "Next" button's element here would turn the same tap into a submit
+            <button key="save" type="submit" disabled={f.isSubmitting || items.length === 0} className="btn btn-primary btn-lg">
+              {f.isSubmitting ? f.savingLabel : f.saveLabel}
+            </button>
+          )}
+        </div>
+      )}
     </form>
   )
 }

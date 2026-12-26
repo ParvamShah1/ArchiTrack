@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import ScreenHeader from '@/components/ui/screen-header'
+import PhoneSearch from '../reports/overview/phone-search'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonStats } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
+import { Figure, FactRow, Tile, BarList } from '../reports/overview/bits'
 import PeriodBar from './period-bar'
 import PendingNote from './pending-note'
 import { resolvePeriod, periodQuery, inr } from './periods'
@@ -77,26 +79,30 @@ export default async function SalespersonsPage({ searchParams }) {
     ...(months.some(mo => monthCell.get(`null|${mo}`)) ? [{ id: null, name: 'Unassigned' }] : []),
   ]
 
+  // All salespersons together, per month (phone bars)
+  const monthTotals = months.map(mo => monthly.filter(m => m.month === mo).reduce((n, m) => n + (Number(m.sales) || 0), 0))
+  const plural = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`
+
   const share = (v) => (totalSales > 0 ? `${((Number(v) / totalSales) * 100).toFixed(1)}%` : '—')
   const withSales = rows.filter(r => r.sales > 0).length
   const SETTINGS = '/dashboard/settings?tab=salespersons'
+  const MATCH = '/dashboard/settings?tab=salespersons&view=match'
 
   return (
     <div>
       <ScreenHeader back="/dashboard/reports" title="Salespersons" sub={`${formatDate(period.from)} to ${formatDate(period.to)}`}>
+        <Link href={MATCH} className="btn btn-secondary hidden md:inline-flex">Match old names</Link>
         <Link href={SETTINGS} className="btn btn-secondary hidden md:inline-flex">Salesperson list</Link>
+        <PhoneSearch />
       </ScreenHeader>
 
-      <div className="flex flex-col gap-5">
-        <div className="hero flex flex-col gap-1.5">
-          <span className="hero-label">Total sales</span>
-          <span className="hero-value">{inr(totalSales)}</span>
-        </div>
+      <div className="flex flex-col gap-4 md:gap-5">
+        <Figure label="Total sales" value={inr(totalSales)} className="md:hidden" />
 
         <PeriodBar basePath="/dashboard/salespersons" period={period} />
 
         {unmatched > 0 && (
-          <Link href={SETTINGS} className="card flex items-center gap-3 px-4 py-3 min-h-[64px] hover:bg-neutral-50 dark:hover:bg-white/5">
+          <Link href={MATCH} className="card flex items-center gap-3 px-4 py-3 min-h-[64px] hover:bg-neutral-50 dark:hover:bg-white/5">
             <span className="flex-1 min-w-0 flex flex-col gap-px">
               <span className="row-title">Match old names</span>
               <span className="row-sub">
@@ -113,11 +119,12 @@ export default async function SalespersonsPage({ searchParams }) {
           </p>
         )}
 
-        {/* Summary */}
-        <div className="list-card md:max-w-xl">
-          <Fact label="Top salesperson" value={rows[0]?.sales > 0 ? rows[0].name : '—'} hint={rows[0]?.sales > 0 ? inr(rows[0].sales) : ''} />
-          <Fact label="Salespersons with sales" value={withSales} />
-          <Fact label="Unassigned sales" value={inr(unassigned?.sales || 0)} hint={`${unassigned?.challans || 0} challans without a salesperson`} />
+        {/* Totals (the phone shows the same in the leaderboard and "Not assigned") */}
+        <div className="hidden md:flex flex-wrap gap-3.5">
+          <Tile label="Total sales" value={inr(totalSales)} />
+          <Tile label="Top salesperson" value={rows[0]?.sales > 0 ? rows[0].name : '—'} hint={rows[0]?.sales > 0 ? inr(rows[0].sales) : ''} />
+          <Tile label="Salespersons with sales" value={withSales} />
+          <Tile label="Unassigned sales" value={inr(unassigned?.sales || 0)} hint={`${plural(unassigned?.challans || 0, 'challan')} without a salesperson`} />
         </div>
 
         {/* Leaderboard */}
@@ -128,34 +135,29 @@ export default async function SalespersonsPage({ searchParams }) {
             <p className="muted">No sales in this period.</p>
           ) : (
             <>
-              {/* Phone: rows */}
-              <div className="list-card md:hidden">
-                {rows.map((r, i) => (
-                  <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
-                    <span className="w-6 shrink-0 muted tabular-nums">{i + 1}</span>
-                    <span className="flex-1 min-w-0 flex flex-col gap-px">
-                      <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
-                      <span className="row-sub tabular-nums">{r.challans} challans, {r.customers} customers, {r.sites} sites</span>
-                    </span>
-                    <span className="shrink-0 flex flex-col items-end text-right">
-                      <span className="row-value">{inr(r.sales)}</span>
-                      <span className="row-sub tabular-nums">{share(r.sales)}</span>
-                    </span>
-                    <ChevronRight size={20} className="shrink-0 muted" />
-                  </Link>
-                ))}
-                {unassigned && (
-                  <div className="row">
-                    <span className="w-6 shrink-0" />
-                    <span className="flex-1 min-w-0 flex flex-col gap-px">
-                      <span className="row-title muted">Unassigned</span>
-                      <span className="row-sub tabular-nums">{unassigned.challans} challans</span>
-                    </span>
-                    <span className="row-value shrink-0 muted">{inr(unassigned.sales)}</span>
-                    <span className="w-5 shrink-0" />
+              {/* Phone: bars, then rows */}
+              {rows.length > 0 && (
+                <div className="flex flex-col gap-4 md:hidden">
+                  <BarList rows={rows.map((r, i) => ({ key: r.id, label: r.name, note: share(r.sales), value: r.sales, text: inr(r.sales), on: i === 0 }))} />
+                  <div className="list-card">
+                    {rows.map(r => {
+                      const due = pendingBy.get(r.id)?.amount || 0
+                      return (
+                        <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
+                          <span className="flex-1 min-w-0 flex flex-col gap-px">
+                            <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
+                            <span className="row-sub tabular-nums">{plural(r.challans, 'challan')}, {plural(r.customers, 'customer')}, {plural(r.sites, 'site')}</span>
+                          </span>
+                          <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
+                            <span className="row-value">{inr(r.sales)}</span>
+                            {due > 0 && <span className="text-[15px] status-bad tabular-nums">{inr(due)} due</span>}
+                          </span>
+                        </Link>
+                      )
+                    })}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Computer: table */}
               <div className="card overflow-hidden hidden md:block">
@@ -216,54 +218,17 @@ export default async function SalespersonsPage({ searchParams }) {
               </div>
             </>
           )}
-          <p className="muted text-[15px]">If two people share a challan, each gets half of its amount.</p>
+          <p className="muted hidden md:block">If two people share a challan, each gets half of its amount.</p>
         </section>
-
-        {/* Pending payments, as of today */}
-        {pending && (
-          <section className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <h2 className="section-title">Pending payments, as of today</h2>
-              <span className="font-semibold tabular-nums">{inr(pendingTotal)}</span>
-            </div>
-            {pendingTotal <= 0 ? (
-              <p className="muted">No payments pending.</p>
-            ) : (
-              <div className="list-card">
-                {pendingRows.map(r => (
-                  <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
-                    <span className="flex-1 min-w-0 flex flex-col gap-px">
-                      <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
-                      <span className="row-sub">
-                        {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? `, oldest unpaid bill ${formatDate(r.oldest)}` : ''}
-                      </span>
-                    </span>
-                    <span className="shrink-0 status-warn tabular-nums text-[17px]">{inr(r.amount)} due</span>
-                    <ChevronRight size={20} className="shrink-0 muted" />
-                  </Link>
-                ))}
-                {pendingUnassigned && pendingUnassigned.amount > 0 && (
-                  <div className="row">
-                    <span className="flex-1 min-w-0 flex flex-col gap-px">
-                      <span className="row-title muted">Not assigned</span>
-                      <span className="row-sub">
-                        {pendingUnassigned.customers} {pendingUnassigned.customers === 1 ? 'customer' : 'customers'}. Challans with no salesperson, and customers with none set.
-                      </span>
-                    </span>
-                    <span className="row-value shrink-0 muted">{inr(pendingUnassigned.amount)}</span>
-                    <span className="w-5 shrink-0" />
-                  </div>
-                )}
-              </div>
-            )}
-            <PendingNote />
-          </section>
-        )}
 
         {/* Monthly trend */}
         {trendRows.length > 0 && (
           <section className="flex flex-col gap-2.5">
             <h2 className="section-title">Month by month</h2>
+            <BarList
+              className="md:hidden"
+              rows={months.map((mo, i) => ({ key: mo, label: MONTH(mo), value: monthTotals[i], text: inr(monthTotals[i]), on: i === months.length - 1 }))}
+            />
             <div className="card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="tbl">
@@ -299,21 +264,62 @@ export default async function SalespersonsPage({ searchParams }) {
           </section>
         )}
 
-        <Link href={SETTINGS} className="btn btn-secondary w-full md:hidden">Salesperson list</Link>
-      </div>
-    </div>
-  )
-}
+        {/* Sales with no salesperson (phone; the computer has it in the totals and the table) */}
+        {unassigned && (
+          <section className="flex flex-col gap-2.5 md:hidden">
+            <h2 className="section-title">Not assigned</h2>
+            <div className="list-card">
+              <FactRow label="Challans without a salesperson" value={unassigned.challans} />
+              <FactRow label="Amount" value={inr(unassigned.sales)} hint={`${share(unassigned.sales)} of sales`} />
+            </div>
+          </section>
+        )}
+        <p className="muted md:hidden">If two people share a challan, each gets half of its amount.</p>
 
-// One fact in a list-card: label on the left, figure (and a muted line) on the right
-function Fact({ label, value, hint = '' }) {
-  return (
-    <div className="row">
-      <span className="flex-1 min-w-0 row-title">{label}</span>
-      <span className="shrink-0 max-w-[55%] flex flex-col items-end text-right">
-        <span className="row-value break-words">{value}</span>
-        {hint && <span className="row-sub tabular-nums">{hint}</span>}
-      </span>
+        {/* Pending payments, as of today */}
+        {pending && (
+          <section className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 className="section-title">Pending payments, as of today</h2>
+              <span className="font-semibold tabular-nums">{inr(pendingTotal)}</span>
+            </div>
+            {pendingTotal <= 0 ? (
+              <p className="muted">No payments pending.</p>
+            ) : (
+              <div className="list-card">
+                {pendingRows.map(r => (
+                  <Link key={r.id} href={`/dashboard/salespersons/${r.id}?${q}`} className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title">{r.name}{r.inactive && <span className="muted font-normal"> (inactive)</span>}</span>
+                      <span className="row-sub">
+                        {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? `, oldest unpaid bill ${formatDate(r.oldest)}` : ''}
+                      </span>
+                    </span>
+                    <span className="shrink-0 status-bad tabular-nums text-[17px]">{inr(r.amount)} due</span>
+                  </Link>
+                ))}
+                {pendingUnassigned && pendingUnassigned.amount > 0 && (
+                  <div className="row">
+                    <span className="flex-1 min-w-0 flex flex-col gap-px">
+                      <span className="row-title muted">Not assigned</span>
+                      <span className="row-sub">
+                        {pendingUnassigned.customers} {pendingUnassigned.customers === 1 ? 'customer' : 'customers'}. Challans with no salesperson, and customers with none set.
+                      </span>
+                    </span>
+                    <span className="row-value shrink-0 muted">{inr(pendingUnassigned.amount)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <PendingNote />
+          </section>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5 md:hidden">
+          <Link href={SETTINGS} className="btn btn-secondary h-[50px] px-2">Salesperson list</Link>
+          <Link href={MATCH} className="btn btn-secondary h-[50px] px-2">Match old names</Link>
+        </div>
+      </div>
     </div>
   )
 }

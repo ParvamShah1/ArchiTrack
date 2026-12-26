@@ -550,7 +550,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
     salesperson, setSalesperson, salespersonIds, setSalespersonIds,
     additionalPhone, setAdditionalPhone, date, setDate,
     challanNumber, setChallanNumber, letterheads, letterheadId, setLetterheadId,
-    inventoryEnabled, inventoryOptions, multiWarehouse,
+    inventoryEnabled, inventory, inventoryOptions, multiWarehouse, recallRate,
     addInventoryItem, siteProductOptions, addSiteProduct, addCustomItem,
     items, updateItem, removeItem, applySuggestion, focusNewItem, itemNames, rateHistory,
     subtotal, hasItemDiscount, total, roundOff,

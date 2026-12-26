@@ -1,6 +1,7 @@
 'use client'
 
-import { Printer, FileDown } from 'lucide-react'
+import { useState } from 'react'
+import { BTN_CELL, BTN_GRID } from '@/components/purchases/ui'
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -10,9 +11,12 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
-// `actions`: extra on-screen buttons (Pay, Edit) shown beside Download PDF and Print.
+// `actions`: extra on-screen buttons (Edit, Creditor) shown beside Download PDF and Print.
+// `children`: the bill as it reads on screen; the paper itself stays out of sight until asked for.
 // `downloadPrimary` is off when one of those is the screen's main action.
-export default function PurchasePrint({ purchase, tenant, actions = null, downloadPrimary = true }) {
+export default function PurchasePrint({ purchase, tenant, actions = null, downloadPrimary = true, children = null }) {
+  const [showPaper, setShowPaper] = useState(false)
+
   async function generatePDF() {
     const original = document.querySelector('.print-purchase')
     if (!original) return
@@ -141,19 +145,20 @@ export default function PurchasePrint({ purchase, tenant, actions = null, downlo
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap gap-2.5 print-hidden">
-        <button type="button" onClick={generatePDF} className={`btn flex-1 md:flex-none ${downloadPrimary ? 'btn-primary' : 'btn-secondary'}`}>
-          <FileDown size={20} />
-          Download PDF
+      <div className="flex flex-col gap-4 print-hidden">
+        <div className={BTN_GRID}>
+          <button type="button" onClick={generatePDF} className={downloadPrimary ? 'btn btn-primary min-h-[50px]' : BTN_CELL}>Download PDF</button>
+          <button type="button" onClick={handlePrint} className={BTN_CELL}>Print</button>
+          {actions}
+        </div>
+        {children}
+        <button type="button" onClick={() => setShowPaper(v => !v)} aria-expanded={showPaper} className={`${BTN_CELL} w-full md:w-auto md:self-start`}>
+          {showPaper ? 'Hide the printed bill' : 'See the printed bill'}
         </button>
-        <button type="button" onClick={handlePrint} className="btn btn-secondary flex-1 md:flex-none">
-          <Printer size={20} />
-          Print
-        </button>
-        {actions}
       </div>
 
-      <div className="overflow-x-auto print:overflow-visible">
+      {/* Always in the page: Print and Download PDF both read it */}
+      <div className={`overflow-x-auto mt-4 print:mt-0 print:block print:overflow-visible ${showPaper ? '' : 'hidden'}`}>
         <PurchaseTemplate purchase={purchase} tenant={tenant} />
       </div>
     </div>

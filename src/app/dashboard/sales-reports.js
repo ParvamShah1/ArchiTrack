@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { Download } from 'lucide-react'
+import { Figure, FactRow } from './reports/overview/bits'
 import {
   getProductsByCompany,
   getProductsByGrade,
@@ -24,7 +25,11 @@ const GRADE_TYPES = ['MDF', 'Flexi']
 const ITEM_LIMIT = 300
 const LINE_LIMIT = 500
 const qtyFmt = (n) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-const moneyFmt = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+// Paise only when there are any
+const moneyFmt = (n) => {
+  const v = Math.round(Number(n || 0) * 100) / 100
+  return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`
+}
 
 const PERIODS = [
   { key: 'this_month', label: 'This month' },
@@ -185,22 +190,17 @@ export default function SalesReports({ productTypes, companies }) {
   const lines = view === 'challans' && hasRows
     ? (showAllLines ? salesData.data : salesData.data.slice(0, LINE_LIMIT))
     : []
-  const lineDate = (sale) => (sale.challan?.date ? new Date(sale.challan.date).toLocaleDateString('en-IN') : '-')
+  const lineDate = (sale) => (sale.challan?.date ? new Date(sale.challan.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }) : '-')
   const excelButton = (extra) => (
-    <button type="button" onClick={downloadExcel} disabled={loading || !hasRows} className={`btn btn-secondary ${extra}`}>
-      <Download size={18} /> Download Excel
+    <button type="button" onClick={downloadExcel} disabled={loading || !hasRows} className={`btn ${extra}`}>
+      <Download size={18} className="hidden md:block" /> Download Excel
     </button>
   )
 
   return (
     <div className="flex flex-col gap-4">
       {/* The figure */}
-      <div className="flex flex-col gap-1.5">
-        <span className="muted">Total before GST</span>
-        <span className="text-[34px] md:text-[42px] font-semibold leading-none tracking-tight tabular-nums break-words">
-          {ready ? moneyFmt(totalRevenue) : '—'}
-        </span>
-      </div>
+      <Figure label="Total before GST" value={ready ? moneyFmt(totalRevenue) : '—'} />
 
       {/* Dates */}
       <div className="chips" role="group" aria-label="Dates">
@@ -260,16 +260,8 @@ export default function SalesReports({ productTypes, companies }) {
 
       {ready && (
         <div className="list-card md:max-w-md">
-          <div className="row">
-            <span className="flex-1 row-title">Total quantity</span>
-            <span className="row-value">{qtyFmt(totalQuantity)}</span>
-          </div>
-          {view === 'items' && (
-            <div className="row">
-              <span className="flex-1 row-title">Items sold</span>
-              <span className="row-value">{qtyFmt(itemData?.items?.length || 0)}</span>
-            </div>
-          )}
+          <FactRow label="Total quantity" value={qtyFmt(totalQuantity)} />
+          {view === 'items' && <FactRow label="Items sold" value={qtyFmt(itemCount)} />}
         </div>
       )}
 
@@ -282,7 +274,7 @@ export default function SalesReports({ productTypes, companies }) {
             </button>
           ))}
         </div>
-        {view === 'items' && excelButton('hidden md:inline-flex shrink-0')}
+        {view === 'items' && excelButton('btn-secondary hidden md:inline-flex shrink-0')}
       </div>
 
       {loading && <p className="muted py-6" role="status">Loading</p>}
@@ -431,7 +423,7 @@ export default function SalesReports({ productTypes, companies }) {
         </div>
       )}
 
-      {view === 'items' && excelButton('w-full md:hidden')}
+      {view === 'items' && excelButton('w-full h-[50px] text-[17px] bg-[#EFF9CB] text-neutral-950 dark:bg-white/10 dark:text-neutral-50 disabled:opacity-50 md:hidden')}
     </div>
   )
 }

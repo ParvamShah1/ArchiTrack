@@ -17,7 +17,7 @@ const DATE_FILTERS = [
   { value: 'custom', label: 'Custom' },
 ]
 
-export default function SitesList({ customerId }) {
+export default function SitesList({ customerId, customer }) {
   const can = useCan()
   const [sites, setSites] = useState([])
   const [loading, setLoading] = useState(true)
@@ -104,14 +104,24 @@ export default function SitesList({ customerId }) {
     return true
   })
 
+  const heading = (
+    <div>
+      <h2 className="section-title break-words md:text-2xl md:font-semibold md:leading-tight md:text-neutral-950 dark:md:text-neutral-50">{customer.name}</h2>
+      <p className="page-sub break-words tabular-nums">
+        {[customer.phone, customer.email, !loading && `${filteredSites.length} ${filteredSites.length === 1 ? 'site' : 'sites'}`].filter(Boolean).join(', ')}
+      </p>
+    </div>
+  )
+
   if (loading) {
-    return <p className="muted py-6">Loading sites...</p>
+    return <div>{heading}<p className="muted py-6">Loading sites...</p></div>
   }
 
   if (sites.length === 0) {
     return (
-      <div className="py-6">
-        <p className="muted mb-4">No sites for this customer yet.</p>
+      <div>
+        {heading}
+        <p className="muted mt-6 mb-4">No sites for this customer yet.</p>
         {can('sites.create') && (
           <Link href={`/dashboard/sites/new?customer=${customerId}`} className="btn btn-primary">
             <Plus size={20} />
@@ -123,12 +133,13 @@ export default function SitesList({ customerId }) {
   }
 
   const laminateCount = (site) => site.laminate_entries?.[0]?.count || 0
-  const laminateLabel = (site) => `${laminateCount(site)} ${laminateCount(site) === 1 ? 'laminate' : 'laminates'}`
 
   return (
-    <div>
+    <div className="flex flex-col gap-4 min-w-0">
+      <div className="hidden md:block">{heading}</div>
+
       {/* Filters */}
-      <div className="flex flex-col gap-2.5 mb-4">
+      <div className="flex flex-col gap-4 md:gap-2.5">
         <div className="chips" role="group" aria-label="Date added">
           {DATE_FILTERS.map(f => (
             <button
@@ -211,9 +222,7 @@ export default function SitesList({ customerId }) {
         )}
       </div>
 
-      <p className="section-title mb-2.5 tabular-nums">
-        {filteredSites.length} {filteredSites.length === 1 ? 'site' : 'sites'}
-      </p>
+      <div className="md:hidden -mb-1.5">{heading}</div>
 
       {filteredSites.length === 0 ? (
         <p className="muted py-6">No sites in these dates.</p>
@@ -230,11 +239,13 @@ export default function SitesList({ customerId }) {
                 <span className="flex-1 min-w-0 flex flex-col gap-px">
                   <span className="row-title">{site.flat_number}</span>
                   <span className="row-sub break-words">
-                    {[site.address, formatDate(site.created_at)].filter(Boolean).join(', ')}
+                    {[site.address, formatDate(site.created_at), site.salesperson].filter(Boolean).join(', ')}
                   </span>
-                  {site.salesperson && <span className="row-sub break-words">{site.salesperson}</span>}
                 </span>
-                <span className="row-sub shrink-0 font-semibold tabular-nums">{laminateLabel(site)}</span>
+                <span className="shrink-0 flex flex-col items-end text-right tabular-nums">
+                  <span className="row-value">{laminateCount(site)}</span>
+                  <span className="row-sub font-semibold">{laminateCount(site) === 1 ? 'laminate' : 'laminates'}</span>
+                </span>
               </Link>
             ))}
           </div>

@@ -2,12 +2,17 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {Check} from 'lucide-react'
 import { updateBrandColor } from '@/app/actions/tenant'
 import SettingsRow from './settings-row'
+import { SOFT_BUTTON } from './settings-view'
 
 const PRESETS = [
   '#DFFC7F', // lime (default)
+  '#FFD84D', // yellow
+  '#8FD3FF', // light blue
+  '#FFB08A', // peach
+  '#C9B6FF', // lilac
+  '#8BE0B4', // mint
   '#B01C1E', // brand red
   '#0F766E', // teal
   '#1D4ED8', // indigo
@@ -49,133 +54,92 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
     }
   }
 
+  function handleReset() {
+    setColor(initialColor || '#DFFC7F')
+    setTextColor(initialTextNorm)
+    setError('')
+    setSaved(false)
+  }
+
   return (
-    <SettingsRow
-      title="Brand colour"
-      hint="Used on your buttons and printed documents."
-    >
-      <div className="card p-4 md:p-6 flex flex-col gap-5">
-        {/* Preview */}
-        <div className="flex items-center gap-4">
-          <div
-            className="w-16 h-16 shrink-0 rounded-2xl border border-neutral-200 dark:border-neutral-800"
-            style={{ backgroundColor: isValid ? color : '#999' }}
+    <SettingsRow>
+      {/* Preview, as a button looks */}
+      <div
+        aria-hidden="true"
+        className="grid place-items-center h-14 rounded-full text-[19px] font-semibold ring-1 ring-inset ring-black/5"
+        style={{ backgroundColor: isValid ? color : '#999', color: textColor === 'black' ? '#131315' : '#FAFAFA' }}
+      >
+        Sample button
+      </div>
+
+      <div className="flex flex-wrap gap-2.5" role="group" aria-label="Ready colours">
+        {PRESETS.map(preset => {
+          const isSelected = preset.toLowerCase() === color.toLowerCase()
+          return (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setColor(preset)}
+              aria-pressed={isSelected}
+              className={`w-12 h-12 rounded-full ${isSelected ? 'border-[3px] border-neutral-950 dark:border-neutral-50' : 'border border-[#CFCFD2] dark:border-neutral-700'}`}
+              style={{ backgroundColor: preset }}
+              aria-label={`Use ${preset}`}
+              title={preset}
+            />
+          )
+        })}
+      </div>
+
+      <div>
+        <label htmlFor="brand_hex" className="field-label">Colour code</label>
+        <div className="flex items-center gap-2.5">
+          <input
+            type="color"
+            value={isValid ? color : '#B01C1E'}
+            onChange={(e) => setColor(e.target.value)}
+            className="w-[54px] h-[54px] p-1.5 shrink-0 rounded-[14px] border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cursor-pointer"
+            aria-label="Pick a colour"
           />
-          <div className="flex-1 min-w-0">
-            <button
-              type="button"
-              className="btn"
-              style={{ backgroundColor: isValid ? color : '#999', color: textColor === 'black' ? '#131315' : '#FAFAFA' }}
-              disabled
-            >
-              Sample button
-            </button>
-            <p className="text-[15px] muted mt-1.5">Preview. Save to apply.</p>
-          </div>
-        </div>
-
-        {/* Colour input row */}
-        <div>
-          <label htmlFor="brand_hex" className="field-label">Colour code</label>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={isValid ? color : '#B01C1E'}
-              onChange={(e) => setColor(e.target.value)}
-              className="w-[54px] h-[54px] shrink-0 rounded-[14px] border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cursor-pointer"
-              aria-label="Pick a colour"
-            />
-            <input
-              id="brand_hex"
-              type="text"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className="field flex-1 min-w-0 uppercase"
-              placeholder="#DFFC7F"
-              maxLength={7}
-            />
-          </div>
-        </div>
-
-        {/* Presets */}
-        <div>
-          <p className="field-label">Ready colours</p>
-          <div className="flex flex-wrap gap-2.5">
-            {PRESETS.map(preset => {
-              const isSelected = preset.toLowerCase() === color.toLowerCase()
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setColor(preset)}
-                  aria-pressed={isSelected}
-                  className={`relative w-11 h-11 rounded-full border border-neutral-200 dark:border-neutral-800 transition-shadow ${
-                    isSelected ? 'ring-2 ring-offset-2 ring-neutral-950 dark:ring-neutral-50 ring-offset-white dark:ring-offset-neutral-900' : ''
-                  }`}
-                  style={{ backgroundColor: preset }}
-                  aria-label={`Use ${preset}`}
-                  title={preset}
-                >
-                  {isSelected && <Check size={18} className="absolute inset-0 m-auto text-white mix-blend-difference" />}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Button text colour */}
-        <div>
-          <p id="brand_text_label" className="field-label">Button text</p>
-          <div className="chips" role="radiogroup" aria-labelledby="brand_text_label">
-            {[
-              { key: 'black', label: 'Black' },
-              { key: 'white', label: 'White' },
-            ].map(opt => (
-              <button
-                key={opt.key}
-                type="button"
-                role="radio"
-                aria-checked={textColor === opt.key}
-                onClick={() => setTextColor(opt.key)}
-                className={`chip ${textColor === opt.key ? 'chip-on' : ''}`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[15px] muted mt-2">
-            The text colour on top of your brand colour. Pick the one that is easier to read.
-          </p>
-        </div>
-
-        {error && <p role="alert" className="status-bad">{error}</p>}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!isDirty || !isValid || saving}
-            className="btn btn-primary w-full md:w-auto"
-          >
-            {saving ? 'Saving…' : 'Save colour'}
-          </button>
-          {isDirty && !saving && (
-            <button
-              type="button"
-              onClick={() => {
-                setColor(initialColor || '#DFFC7F')
-                setTextColor(initialTextNorm)
-                setError('')
-                setSaved(false)
-              }}
-              className="btn btn-ghost w-full md:w-auto"
-            >
-              Reset
-            </button>
-          )}
-          {saved && <span role="status" className="status-ok">Saved</span>}
+          <input
+            id="brand_hex"
+            type="text"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            className="field flex-1 min-w-0 uppercase"
+            placeholder="#DFFC7F"
+            maxLength={7}
+          />
         </div>
       </div>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 id="brand_text_label" className="section-title">Button text</h3>
+        <div className="chips" role="radiogroup" aria-labelledby="brand_text_label">
+          {[
+            { key: 'black', label: 'Black' },
+            { key: 'white', label: 'White' },
+          ].map(opt => (
+            <button
+              key={opt.key}
+              type="button"
+              role="radio"
+              aria-checked={textColor === opt.key}
+              onClick={() => setTextColor(opt.key)}
+              className={`chip ${textColor === opt.key ? 'chip-on' : ''}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {error && <p role="alert" className="status-bad">{error}</p>}
+      {saved && <p role="status" className="status-ok">Saved</p>}
+
+      <button type="button" onClick={handleSave} disabled={!isDirty || !isValid || saving} className="btn btn-primary w-full md:w-auto md:self-start h-14 text-[19px]">
+        {saving ? 'Saving…' : 'Save colour'}
+      </button>
+      <button type="button" onClick={handleReset} disabled={!isDirty || saving} className={SOFT_BUTTON}>Reset</button>
     </SettingsRow>
   )
 }

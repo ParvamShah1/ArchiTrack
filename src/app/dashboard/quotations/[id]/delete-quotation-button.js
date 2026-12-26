@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deleteQuotation } from '@/app/actions/quotations'
+import { softDangerBtn } from '@/app/dashboard/challans/styles'
 
 // Same delete as the list's bin button, offered on the quotation itself
-export default function DeleteQuotationButton({ quotationId, quotationNumber }) {
+export default function DeleteQuotationButton({ quotationId, quotationNumber, label = 'Delete quotation', className = 'w-full md:w-auto' }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
 
@@ -23,8 +24,8 @@ export default function DeleteQuotationButton({ quotationId, quotationNumber }) 
   }
 
   return (
-    <button type="button" onClick={handleDelete} disabled={busy} className="btn btn-danger w-full md:w-auto">
-      {busy ? 'Deleting...' : 'Delete quotation'}
+    <button type="button" onClick={handleDelete} disabled={busy} className={`${softDangerBtn} h-[50px] text-[17px] ${className}`}>
+      {busy ? 'Deleting...' : label}
     </button>
   )
 }

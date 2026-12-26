@@ -1,10 +1,14 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import ScreenHeader from '@/components/ui/screen-header'
+import PhoneSearch from '../../reports/overview/phone-search'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getSalespersonDetail } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
+import { Figure, FactRow, Tile } from '../../reports/overview/bits'
 import PeriodBar from '../period-bar'
+import PeopleList from '../people-list'
 import PendingNote from '../pending-note'
 import { resolvePeriod, periodQuery, inr } from '../periods'
 
@@ -47,24 +51,35 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
         backLabel="All salespersons"
         title={person.name}
         sub={person.is_active ? dates : `Inactive, ${dates}`}
-      />
+      >
+        <PhoneSearch />
+      </ScreenHeader>
 
-      <div className="flex flex-col gap-5">
-        <div className="hero flex flex-col gap-1.5">
-          <span className="hero-label">Sales</span>
-          <span className="hero-value">{inr(s.sales)}</span>
-        </div>
+      <div className="lg:grid lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.15fr)] lg:gap-[18px] lg:items-start">
+      <div className="hidden lg:block">
+        <Suspense fallback={<div className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />}>
+          <PeopleList period={period} currentId={person.id} />
+        </Suspense>
+      </div>
+      <div className="min-w-0 flex flex-col gap-4 md:gap-5">
+        <Figure label="Sales" value={inr(s.sales)} className="md:hidden" />
 
         <PeriodBar basePath={`/dashboard/salespersons/${id}`} period={period} />
 
-        <div className="list-card md:max-w-xl">
-          <Fact label="Challans" value={s.challans} />
-          <Fact label="Average challan" value={s.challans ? inr(s.sales / s.challans) : '—'} />
-          <Fact label="Customers" value={s.customers} />
-          <Fact label="Sites" value={s.sites} />
-          <Fact label="Collected" value={inr(s.collected)} hint="Payments tied to their challans and sites" />
-          <Fact label="Quotations given" value={s.quotations} />
-          <Fact
+        <div className="hidden md:flex flex-wrap gap-3.5">
+          <Tile label="Sold" value={inr(s.sales)} />
+          <Tile label="Challans" value={s.challans} />
+          {pending && <Tile label="Still to collect" value={inr(pendingTotal)} bad={pendingTotal > 0} />}
+        </div>
+
+        <div className="list-card">
+          <FactRow label="Challans" value={s.challans} />
+          <FactRow label="Average challan" value={s.challans ? inr(s.sales / s.challans) : '—'} />
+          <FactRow label="Customers" value={s.customers} />
+          <FactRow label="Sites" value={s.sites} />
+          <FactRow label="Collected" value={inr(s.collected)} hint="Payments tied to their challans and sites" />
+          <FactRow label="Quotations given" value={s.quotations} />
+          <FactRow
             label="Turned into challans"
             value={s.quotations_converted}
             hint={s.quotations ? `${Math.round((s.quotations_converted / s.quotations) * 100)}% of quotations` : ''}
@@ -76,7 +91,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
           <section className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <h2 className="section-title">Pending payments, as of today</h2>
-              <span className={`tabular-nums ${pendingTotal > 0 ? 'status-warn' : 'font-semibold'}`}>{inr(pendingTotal)}</span>
+              <span className={`tabular-nums ${pendingTotal > 0 ? 'status-bad' : 'font-semibold'}`}>{inr(pendingTotal)}</span>
             </div>
             {pending.length === 0 ? (
               <p className="muted">Nothing pending.</p>
@@ -90,7 +105,10 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
                         {r.unpaid_challans} unpaid {r.unpaid_challans === 1 ? 'challan' : 'challans'}{r.oldest_unpaid ? `, oldest ${formatDate(r.oldest_unpaid)}` : ''}
                       </span>
                     </span>
-                    <span className="shrink-0 status-warn tabular-nums text-[17px]">{inr(r.pending)} due</span>
+                    <span className="shrink-0 flex flex-col items-end text-right">
+                      <span className="row-value">{inr(r.pending)}</span>
+                      <span className="text-[15px] status-bad">due</span>
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -146,19 +164,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
           </section>
         </div>
       </div>
-    </div>
-  )
-}
-
-// One fact in the list: label (and a muted line) on the left, figure on the right
-function Fact({ label, value, hint = '' }) {
-  return (
-    <div className="row">
-      <span className="flex-1 min-w-0 flex flex-col gap-px">
-        <span className="row-title">{label}</span>
-        {hint && <span className="row-sub">{hint}</span>}
-      </span>
-      <span className="row-value shrink-0">{value}</span>
+      </div>
     </div>
   )
 }

@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { switchTenant } from '@/app/actions/tenant'
-import { ChevronRight } from 'lucide-react'
 import AuthShell from '@/app/login/auth-shell'
 
 export default function SelectTenantPage() {
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
+  // Account links here with ?here=<the open shop>, to mark it and to go back
+  const [here, setHere] = useState(null)
 
   useEffect(() => {
     async function fetchTenants() {
@@ -21,6 +22,7 @@ export default function SelectTenantPage() {
         .select('tenant_id, role, tenants(id, name, slug, brand_color)')
         .eq('user_id', user.id)
 
+      setHere(new URLSearchParams(window.location.search).get('here'))
       setTenants(data || [])
       setLoading(false)
     }
@@ -36,7 +38,7 @@ export default function SelectTenantPage() {
   }
 
   return (
-    <AuthShell title="Choose a shop">
+    <AuthShell title="Choose a shop" back={here ? '/dashboard/account' : undefined}>
       <div className="list-card">
         {tenants.map((membership) => (
           <button
@@ -44,16 +46,10 @@ export default function SelectTenantPage() {
             onClick={() => switchTenant(membership.tenant_id)}
             className="row w-full text-left hover:opacity-80 transition-opacity"
           >
-            <span
-              className="w-3 h-3 shrink-0 rounded-full border border-neutral-200 dark:border-neutral-800"
-              style={{ backgroundColor: membership.tenants?.brand_color || '#B01C1E' }}
-              aria-hidden="true"
-            />
-            <span className="flex-1 min-w-0 flex flex-col gap-px">
+            <span className="flex-1 min-w-0 flex flex-col gap-px leading-[1.35]">
               <span className="row-title">{membership.tenants?.name}</span>
-              <span className="row-sub capitalize">{membership.role}</span>
+              <span className="row-sub">{membership.tenant_id === here ? 'You are here' : <span className="capitalize">{membership.role}</span>}</span>
             </span>
-            <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
           </button>
         ))}
       </div>

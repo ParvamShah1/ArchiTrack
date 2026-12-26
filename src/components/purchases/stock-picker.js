@@ -22,12 +22,12 @@ export function useStockOptions(enabled) {
 export function AddFromStock({ options, disabled, onPick }) {
   return (
     <div className="flex-1 min-w-0">
-      <label className="field-label">Add from stock</label>
+      <label className="field-label">From stock (optional)</label>
       <SearchableSelect
         value=""
         onChange={(id) => { if (id) onPick(options.find(o => o.inventoryId === id)) }}
         disabled={disabled || !options}
-        placeholder={disabled ? 'Select a creditor first' : !options ? 'Loading stock items…' : 'Search stock item…'}
+        placeholder={disabled ? 'Choose a creditor first' : !options ? 'Loading stock items…' : 'Search stock item…'}
         options={(options || []).map(o => ({ value: o.inventoryId, label: o.name }))}
       />
     </div>

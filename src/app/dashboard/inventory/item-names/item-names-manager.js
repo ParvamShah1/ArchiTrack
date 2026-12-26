@@ -1,8 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { X, Search } from 'lucide-react'
-import Modal from '@/components/modal'
+import { X, Search, Plus } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
+import SearchableSelect from '@/components/searchable-select'
+import SheetModal from '../sheet-modal'
+import ToggleCard from '../toggle-card'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { sameName, ITEM_NAME_MAX } from '@/lib/item-name-key'
 import {
@@ -14,6 +17,9 @@ import {
 } from '@/app/actions/item-names'
 
 const PAGE_SIZE = 50
+// Up to this many companies show as chips; more become a list you can search
+const MAX_CHIPS = 12
+
 export default function ItemNamesManager({ companies }) {
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
@@ -56,10 +62,21 @@ export default function ItemNamesManager({ companies }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <div>
+        <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Item names">
+          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Bulk add names" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+            <Plus size={20} /> Bulk
+          </button>
+        </ScreenHeader>
+        <p className="muted max-w-2xl">
+          Bill one stock item under other names. Stock stays on the real item.
+        </p>
+      </div>
+
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
-        <label className="search flex-1">
-          <Search size={20} />
+        <label className="search md:flex-1">
+          <Search size={21} strokeWidth={1.8} />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item or name" aria-label="Search item or name" />
         </label>
         <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
@@ -69,14 +86,7 @@ export default function ItemNamesManager({ companies }) {
           ))}
         </select>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setOnlyNamed(v => !v)} aria-pressed={onlyNamed} className="chip">
-          Only items with names
-        </button>
-        <button type="button" onClick={() => setBulkOpen(true)} className="btn btn-secondary ml-auto">
-          Bulk add
-        </button>
-      </div>
+      <ToggleCard title="Only items with names" checked={onlyNamed} onChange={(e) => setOnlyNamed(e.target.checked)} className="md:max-w-sm" />
 
       {result.error && <p className="status-bad">{result.error}</p>}
 
@@ -90,7 +100,7 @@ export default function ItemNamesManager({ companies }) {
             {debounced || companyId || onlyNamed ? 'No items match.' : 'No stock items yet.'}
           </p>
         ) : (
-          <ul className={`list-card ${loading ? 'opacity-50' : ''}`}>
+          <ul className={`flex flex-col gap-4 md:list-card md:gap-0 ${loading ? 'opacity-50' : ''}`}>
             {result.products.map(p => (
               <ProductRow key={p.key} product={p} onNames={(update) => setNames(p.key, update)} />
             ))}
@@ -158,16 +168,17 @@ function ProductRow({ product, onNames }) {
   }
 
   return (
-    <li className="py-3.5">
-      <p className="row-title">{product.realName}</p>
+    <li className="flex flex-col gap-2.5 md:block md:py-3.5">
+      <p className="section-title break-words md:row-title md:text-neutral-950 dark:md:text-neutral-50">{product.realName}</p>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      {/* Phone: one row per name. Computer: the names side by side. */}
+      <div className="list-card md:flex-row md:flex-wrap md:items-center md:gap-2 md:mt-2 md:p-0 md:border-0 md:divide-y-0 md:bg-transparent dark:md:bg-transparent">
         {product.names.length === 0 && !adding && (
-          <span className="row-sub">No other names yet</span>
+          <span className="row-sub hidden md:inline">No other names yet</span>
         )}
         {product.names.map(n => (
           editingId === n.id ? (
-            <form key={n.id} onSubmit={saveRename} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <form key={n.id} onSubmit={saveRename} className="flex flex-wrap items-center gap-2 w-full py-3 md:w-auto md:py-0">
               <input
                 autoFocus
                 value={editText}
@@ -175,20 +186,22 @@ function ProductRow({ product, onNames }) {
                 onChange={(e) => setEditText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') setEditingId(null) }}
                 aria-label="Name"
-                className="field field-sm flex-1 min-w-[10rem] md:w-64 md:flex-none"
+                className="field field-sm w-full md:w-64"
               />
               <button type="submit" disabled={busy} className="btn btn-primary btn-sm h-11">Save</button>
               <button type="button" onClick={() => setEditingId(null)} className="btn btn-ghost btn-sm h-11">Cancel</button>
+              <button type="button" onClick={() => remove(n.id)} disabled={busy} className="btn btn-danger btn-sm h-11 ml-auto md:hidden">Remove</button>
             </form>
           ) : (
-            <span key={n.id} className="inline-flex items-center h-11 rounded-full border border-neutral-200 dark:border-neutral-800 font-semibold">
+            <span key={n.id} className="flex items-center md:h-11 md:rounded-full md:!border md:!border-neutral-200 dark:md:!border-neutral-800">
               <button
                 type="button"
                 title="Rename"
                 onClick={() => { setEditingId(n.id); setEditText(n.name); setError('') }}
-                className="pl-4 pr-1 h-11 rounded-l-full hover:underline underline-offset-[3px]"
+                className="flex-1 min-w-0 min-h-[64px] py-2.5 flex flex-col justify-center gap-px text-left md:min-h-0 md:h-11 md:py-0 md:pl-4 md:pr-1 md:rounded-l-full md:hover:underline underline-offset-[3px]"
               >
-                {n.name}
+                <span className="row-title md:text-base">{n.name}</span>
+                <span className="row-sub md:hidden">Tap to rename or remove</span>
               </button>
               <button
                 type="button"
@@ -196,7 +209,7 @@ function ProductRow({ product, onNames }) {
                 aria-label={`Remove ${n.name}`}
                 onClick={() => remove(n.id)}
                 disabled={busy}
-                className="w-11 h-11 inline-grid place-items-center rounded-r-full muted hover:text-red-700 dark:hover:text-red-400 disabled:opacity-50"
+                className="w-11 h-11 hidden md:inline-grid place-items-center rounded-r-full muted hover:text-red-700 dark:hover:text-red-400 disabled:opacity-50"
               >
                 <X size={18} />
               </button>
@@ -205,7 +218,7 @@ function ProductRow({ product, onNames }) {
         ))}
 
         {adding ? (
-          <form onSubmit={add} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <form onSubmit={add} className="flex flex-wrap items-center gap-2 w-full py-3 md:w-auto md:py-0">
             <input
               autoFocus
               value={newName}
@@ -214,19 +227,19 @@ function ProductRow({ product, onNames }) {
               onKeyDown={(e) => { if (e.key === 'Escape') { setAdding(false); setNewName('') } }}
               placeholder="New name"
               aria-label="New name"
-              className="field field-sm flex-1 min-w-[10rem] md:w-64 md:flex-none"
+              className="field field-sm w-full md:w-64"
             />
             <button type="submit" disabled={busy || !newName.trim()} className="btn btn-primary btn-sm h-11">Save</button>
             <button type="button" onClick={() => { setAdding(false); setNewName(''); setError('') }} className="btn btn-ghost btn-sm h-11">Done</button>
           </form>
         ) : (
-          <button type="button" onClick={() => { setAdding(true); setError('') }} className="link min-h-[44px] px-1">
+          <button type="button" onClick={() => { setAdding(true); setError('') }} className="min-h-[60px] text-left text-[17px] font-semibold md:min-h-[44px] md:px-1 md:text-base md:underline underline-offset-[3px]">
             Add a name
           </button>
         )}
       </div>
 
-      {error && <p className="status-bad text-[15px] mt-2">{error}</p>}
+      {error && <p className="status-bad text-[15px] md:mt-2">{error}</p>}
     </li>
   )
 }
@@ -280,41 +293,44 @@ function BulkAddModal({ companies, onClose, onDone }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
-      <div className="flex items-start justify-between gap-4 mb-4">
+    <SheetModal
+      title="Bulk add names"
+      sub="One name for every item of a company"
+      onClose={onClose}
+      busy={saving}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary hidden md:inline-flex">Cancel</button>
+          <button type="button" onClick={save} disabled={saving || toAdd.length === 0} className="btn btn-primary btn-lg md:h-12 md:text-base">
+            {saving ? 'Adding…' : toAdd.length === 0 ? 'Add names' : `Add ${toAdd.length} name${toAdd.length === 1 ? '' : 's'}`}
+          </button>
+        </>
+      )}
+    >
         <div>
-          <h2 className="text-xl font-semibold">Bulk add names</h2>
-          <p className="muted text-[15px]">One name for every item of a company</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
-          <X size={22} />
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <div>
-          <label htmlFor="bulk-name-company" className="field-label">Company</label>
-          <select id="bulk-name-company" value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="field">
-            <option value="">Choose a company</option>
-            {companies.map(c => (
-              <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
-            ))}
-          </select>
+          <p className="field-label">Company</p>
+          {companies.length <= MAX_CHIPS ? (
+            <div className="chips">
+              {companies.map(c => (
+                <button key={c.id} type="button" onClick={() => setCompanyId(c.id)} aria-pressed={c.id === companyId} className="chip">{c.name} <span className="font-normal">{c.product_type}</span></button>
+              ))}
+            </div>
+          ) : (
+            <SearchableSelect
+              value={companyId}
+              onChange={(id) => setCompanyId(id || '')}
+              options={companies.map(c => ({ value: c.id, label: `${c.name} (${c.product_type})` }))}
+              placeholder="Choose a company"
+              searchInPanel
+            />
+          )}
         </div>
         <div>
           <label htmlFor="bulk-name" className="field-label">Name</label>
           <input id="bulk-name" value={baseName} onChange={(e) => setBaseName(e.target.value)} maxLength={ITEM_NAME_MAX} className="field" />
         </div>
-        <div className="flex flex-col">
-          <label className="flex items-center gap-3 min-h-[44px] text-[17px] cursor-pointer">
-            <input type="checkbox" checked={addThickness} onChange={(e) => setAddThickness(e.target.checked)} className="w-5 h-5 accent-brand" />
-            Add thickness to the name
-          </label>
-          <label className="flex items-center gap-3 min-h-[44px] text-[17px] cursor-pointer">
-            <input type="checkbox" checked={addSize} onChange={(e) => setAddSize(e.target.checked)} className="w-5 h-5 accent-brand" />
-            Add size to the name
-          </label>
-        </div>
+        <ToggleCard title="Add thickness to the name" checked={addThickness} onChange={(e) => setAddThickness(e.target.checked)} className="shrink-0" />
+        <ToggleCard title="Add size to the name" checked={addSize} onChange={(e) => setAddSize(e.target.checked)} className="shrink-0" />
 
         {companyId && (
           <div>
@@ -340,14 +356,6 @@ function BulkAddModal({ companies, onClose, onDone }) {
         )}
 
         {error && <p className="status-bad">{error}</p>}
-
-        <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
-          <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
-          <button type="button" onClick={save} disabled={saving || toAdd.length === 0} className="btn btn-primary flex-1">
-            {saving ? 'Adding…' : `Add ${toAdd.length} name${toAdd.length === 1 ? '' : 's'}`}
-          </button>
-        </div>
-      </div>
-    </Modal>
+    </SheetModal>
   )
 }

@@ -52,7 +52,10 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title={isInvite ? 'Set your password' : 'Set a new password'}>
+    <AuthShell
+      title={isInvite ? 'Set your password' : 'Set a new password'}
+      back={checking || isInvite ? undefined : hasSession ? '/dashboard/account' : '/login'}
+    >
       {isInvite && hasSession && (
         <p className="muted">
           You&apos;ll use this password with <span className="font-semibold text-[#131315] dark:text-[#FAFAFA] break-all">{email}</span> to log in.

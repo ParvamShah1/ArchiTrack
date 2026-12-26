@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Camera, Image as ImageIcon, X, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Camera, X, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import Modal from '@/components/modal'
 
 const MAX_PHOTOS = 8
@@ -117,7 +117,7 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
       )}
 
       {totalCount < MAX_PHOTOS && (
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
@@ -133,7 +133,6 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
             disabled={compressing}
             className="btn btn-secondary"
           >
-            <ImageIcon size={20} />
             Gallery
           </button>
         </div>

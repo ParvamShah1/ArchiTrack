@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { setSignedCopyReceived } from '@/app/actions/challans'
 import DeleteChallanModal from '../delete-challan-modal'
+import { softDangerBtn } from '../styles'
+import { ToggleCard } from '../ui'
 
-/** "Signed copy" row on the challan screen; the button flips it (needs challans.edit). */
+/** "Signed copy received" switch on the challan screen (needs challans.edit). */
 export function SignedCopyRow({ challanId, received, canEdit }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -18,39 +20,25 @@ export function SignedCopyRow({ challanId, received, canEdit }) {
     else router.refresh()
   }
 
-  return (
-    <div className="row">
-      <span className="flex-1 min-w-0 flex flex-col gap-px">
-        <span className="row-title">Signed copy</span>
-        <span className={`text-[15px] ${received ? 'status-ok' : 'status-warn'}`}>
-          {received ? 'Received' : 'Not received yet'}
-        </span>
-      </span>
-      {canEdit && (
-        <button type="button" onClick={toggle} disabled={busy} className="btn btn-secondary btn-sm">
-          {busy ? 'Saving…' : received ? 'Mark not received' : 'Mark received'}
-        </button>
-      )}
-    </div>
-  )
+  return <ToggleCard title="Signed copy received" checked={received} onChange={toggle} disabled={!canEdit || busy} />
 }
 
-/** "Delete challan" at the foot of the challan screen (needs challans.delete). */
-export function DeleteChallanButton({ challanId, number, backHref }) {
+/** Opens the delete dialog (needs challans.delete). */
+export function DeleteChallanButton({ challanId, number, backHref, label = 'Delete challan', className = 'h-[50px] w-full' }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-danger w-full md:w-auto md:self-start">
-        Delete challan
+      <button type="button" onClick={() => setOpen(true)} className={`${softDangerBtn} text-[17px] ${className}`}>
+        {label}
       </button>
       {open && (
         <DeleteChallanModal
           id={challanId}
           number={number}
           onClose={() => setOpen(false)}
-          onDeleted={() => { router.push(backHref); router.refresh() }}
+          onDeleted={() => { setOpen(false); router.push(backHref); router.refresh() }}
         />
       )}
     </>

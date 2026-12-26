@@ -1,16 +1,25 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { FileText, Printer, FileSpreadsheet, IndianRupee, Settings, UserCircle, ChevronRight, Search, Sun } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { getDashboardStats } from '@/app/actions/dashboard'
 import { getStockAlerts } from '@/app/actions/stock-levels'
 import { getPendingCount } from '@/app/actions/pending-items'
+import { getPendingDeliveries } from '@/app/actions/purchase-orders'
+import { getChallansPage } from '@/app/actions/challans'
+import { getSalesByItem } from '@/app/actions/reports'
 import { getUserRole } from '@/app/actions/auth'
 import { getNav } from '@/lib/nav-server'
 import { quickActions } from '@/lib/nav'
 import { isFeatureEnabled } from '@/lib/features'
-import { ListCard, RowLink, NAV_ICONS } from '@/components/ui/hub'
+import { istStartOfMonth } from '@/lib/ist'
+import {
+  ListCard, RowLink, NAV_ICONS, SETTINGS_ICONS, canSearchShop,
+  DocIcon, PrinterIcon, ReceiptIcon, RupeeIcon, AccountIcon, SearchIcon,
+} from '@/components/ui/hub'
 
 const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
-const ACTION_ICONS = { challan: FileText, walkin: Printer, quotation: FileSpreadsheet, payment: IndianRupee }
+const ACTION_ICONS = { challan: DocIcon, walkin: PrinterIcon, quotation: ReceiptIcon, payment: RupeeIcon }
+const LATEST = 6
 
 // Home ("Today" on a computer). Everyone lands here: the things started many
 // times a day, what needs attention, and a way into every section. Money
@@ -20,11 +29,15 @@ export default async function HomePage() {
   const actions = quickActions(tenant, permissions)
   const stockAlertsOn = isFeatureEnabled(tenant, 'inventory') && isFeatureEnabled(tenant, 'stock_alerts') && permissions['inventory.stock_alerts']
   const pendingOn = tabs.some(t => t.links.some(l => l.key === 'pending'))
+  const ordersOn = tabs.some(t => t.links.some(l => l.key === 'purchase-orders'))
+  const latestOn = permissions['dashboard.view'] && isFeatureEnabled(tenant, 'challans') && permissions['challans.view']
 
-  const [stats, alerts, pendingCount] = await Promise.all([
+  const [stats, alerts, pendingCount, deliveries, latest] = await Promise.all([
     permissions['dashboard.view'] ? getDashboardStats() : null,
     stockAlertsOn ? getStockAlerts() : null,
     pendingOn ? getPendingCount() : 0,
+    ordersOn ? getPendingDeliveries() : null,
+    latestOn ? getChallansPage({ pageSize: LATEST }) : null,
   ])
 
   const days = stats?.sales_by_day || []
@@ -44,8 +57,25 @@ export default async function HomePage() {
   if (pendingCount > 0) {
     todo.push({ key: 'pending', href: '/dashboard/challans/pending', title: `${pendingCount} pending ${pendingCount === 1 ? 'item' : 'items'}`, hint: 'Goods still to deliver' })
   }
-  const badges = { 'stock-alerts': alertCount, pending: pendingCount }
-  const canSearch = tabs.some(t => t.links.some(l => l.key === 'challans' || l.key === 'customers'))
+  const badges = { 'stock-alerts': alertCount, pending: pendingCount, 'purchase-orders': deliveries?.length || 0 }
+  const canSearch = canSearchShop(tabs)
+  // Phone tiles: Code to Code comes after Buy, as in the design
+  const groups = tabs.flatMap(t => t.groups)
+  const isCode = (g) => g.links.some(l => l.key === 'code-to-code')
+  const isReport = (g) => g.links.some(l => l.key === 'overview' || l.key === 'salespersons')
+  const phoneGroups = [...groups.filter(g => !isCode(g) && !isReport(g)), ...groups.filter(isCode), ...groups.filter(isReport)]
+  const trackSigned = tenant?.track_signed_challans === true
+
+  // Settings categories, opened straight from Home (same conditions as the Settings page)
+  const settings = role !== 'owner' ? [] : [
+    { key: 'business', label: 'Business' },
+    { key: 'team', label: 'Team' },
+    { key: 'documents', label: 'Bill printing' },
+    isFeatureEnabled(tenant, 'inventory') && { key: 'inventory', label: 'Sizes' },
+    isFeatureEnabled(tenant, 'inventory') && { key: 'warehouses', label: 'Warehouses' },
+    { key: 'appearance', label: 'Colour' },
+    isFeatureEnabled(tenant, 'salespersons') && { key: 'salespersons', label: 'Staff names' },
+  ].filter(Boolean)
 
   const tenantName = tenant?.name || 'ArchiTrack'
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
@@ -68,7 +98,7 @@ export default async function HomePage() {
   return (
     <div>
       {/* ===== Phone ===== */}
-      <div className="md:hidden flex flex-col gap-4 -mt-1">
+      <div className="md:hidden flex flex-col gap-3.5 -mt-1 -mx-1 sm:mx-0 leading-[1.35]">
         <header className="flex items-center gap-2.5 px-1">
           <span className="grid place-items-center shrink-0 w-9 h-9 rounded-[10px] overflow-hidden bg-[#131315]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -76,13 +106,13 @@ export default async function HomePage() {
           </span>
           <h1 className="flex-1 min-w-0 text-[19px] font-semibold truncate">{tenantName}</h1>
           <Link href="/dashboard/account" aria-label="Account" className="grid place-items-center w-11 h-11 -mr-2.5 rounded-full hover:bg-neutral-100 dark:hover:bg-white/10">
-            <Sun size={24} strokeWidth={1.8} />
+            <AccountIcon size={24} />
           </Link>
         </header>
 
         {canSearch && (
-          <Link href="/dashboard/search" className="search">
-            <Search size={20} /> <span className="text-[17px]">Search anything in your shop</span>
+          <Link href="/dashboard/search" className="search px-[18px]">
+            <SearchIcon size={22} /> <span>Search anything in your shop</span>
           </Link>
         )}
 
@@ -93,12 +123,12 @@ export default async function HomePage() {
                 <div className={`grid ${showDues ? 'grid-cols-2' : 'grid-cols-1'} gap-3 px-1.5`}>
                   <Link href="/dashboard/reports/overview" className="flex flex-col gap-[3px]">
                     <span className="text-[15px] text-[#B9B9BE]">Sold today</span>
-                    <span className="text-2xl font-semibold leading-tight tracking-tight tabular-nums text-brand">{rupees(soldToday)}</span>
+                    <span className="text-2xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums text-brand">{rupees(soldToday)}</span>
                   </Link>
                   {showDues && (
                     <Link href="/dashboard/customers" className="flex flex-col gap-[3px]">
                       <span className="text-[15px] text-[#B9B9BE]">To collect</span>
-                      <span className="text-2xl font-semibold leading-tight tracking-tight tabular-nums">{rupees(stats.pending_payments)}</span>
+                      <span className="text-2xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">{rupees(stats.pending_payments)}</span>
                     </Link>
                   )}
                 </div>
@@ -109,8 +139,8 @@ export default async function HomePage() {
                 {actions.map(a => {
                   const Icon = ACTION_ICONS[a.key]
                   return (
-                    <Link key={a.key} href={a.href} prefetch={false} className="flex flex-col items-center gap-2 text-[13px] font-medium leading-tight text-center">
-                      <span className="grid place-items-center w-14 h-14 rounded-full bg-brand text-brand-contrast"><Icon size={24} strokeWidth={1.8} /></span>
+                    <Link key={a.key} href={a.href} prefetch={false} className="flex flex-col items-center gap-2 text-[13px] font-medium leading-[1.2] text-center">
+                      <span className="grid place-items-center w-14 h-14 rounded-full bg-brand text-brand-contrast"><Icon size={26} /></span>
                       {a.label}
                     </Link>
                   )
@@ -120,19 +150,19 @@ export default async function HomePage() {
           </div>
         )}
 
-        {tabs.flatMap(t => t.groups).map(g => (
+        {phoneGroups.map(g => (
           <TileCard key={g.label} title={g.label}>
             {g.links.map(l => <Tile key={l.key} href={l.href} label={l.label} icon={NAV_ICONS[l.key]} badge={badges[l.key]} />)}
           </TileCard>
         ))}
         <TileCard title="Settings">
-          {role === 'owner' && <Tile href="/dashboard/settings" label="Settings" icon={Settings} />}
-          <Tile href="/dashboard/account" label="Account" icon={UserCircle} />
+          {settings.map(s => <Tile key={s.key} href={`/dashboard/settings?tab=${s.key}`} label={s.label} icon={SETTINGS_ICONS[s.key]} />)}
+          <Tile href="/dashboard/account" label="Account" icon={AccountIcon} />
         </TileCard>
       </div>
 
       {/* ===== Computer ===== */}
-      <div className="hidden md:flex flex-col gap-5">
+      <div className="hidden md:flex flex-col gap-5 leading-[1.35]">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight">Today</h1>
@@ -142,8 +172,8 @@ export default async function HomePage() {
             {canSearch && (
               <form action="/dashboard/search" className="w-[320px] max-w-full">
                 <label className="search">
-                  <Search size={20} />
-                  <input type="search" name="q" placeholder="Customer, phone or challan number" aria-label="Search" />
+                  <SearchIcon size={21} />
+                  <input type="search" name="q" placeholder="Challan, customer or phone" aria-label="Search" />
                 </label>
               </form>
             )}
@@ -151,7 +181,7 @@ export default async function HomePage() {
               const Icon = ACTION_ICONS[a.key]
               return (
                 <Link key={a.key} href={a.href} prefetch={false} className="flex items-center gap-2 h-12 px-[22px] rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 font-semibold hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
-                  <Icon size={20} strokeWidth={1.8} /> {a.label}
+                  <Icon size={20} strokeWidth={2} /> {a.label}
                 </Link>
               )
             })}
@@ -184,13 +214,13 @@ export default async function HomePage() {
               </div>
             )}
 
-            {stats && isFeatureEnabled(tenant, 'challans') && permissions['challans.view'] && (
+            {stats && latest && (
               <section className="flex-1 flex flex-col rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 overflow-hidden">
                 <div className="flex items-center justify-between gap-3 min-h-[56px] px-5">
                   <h2 className="text-[17px] font-semibold">Latest challans</h2>
                   <Link href="/dashboard/challans" className="font-semibold underline underline-offset-[3px]">See all</Link>
                 </div>
-                {stats.recent_challans.length === 0 ? (
+                {latest.data.length === 0 ? (
                   <p className="px-5 pb-6 text-neutral-600 dark:text-neutral-400">No challans yet</p>
                 ) : (
                   <table className="w-full tabular-nums">
@@ -198,16 +228,22 @@ export default async function HomePage() {
                       <tr className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
                         <th scope="col" className="text-left font-medium px-5 py-2.5 border-b border-neutral-100 dark:border-neutral-800">No.</th>
                         <th scope="col" className="text-left font-medium px-5 py-2.5 border-b border-neutral-100 dark:border-neutral-800">Customer</th>
+                        {trackSigned && <th scope="col" className="text-left font-medium px-5 py-2.5 border-b border-neutral-100 dark:border-neutral-800">Signed copy</th>}
                         <th scope="col" className="text-right font-medium px-5 py-2.5 border-b border-neutral-100 dark:border-neutral-800">Total</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {stats.recent_challans.map(c => (
+                      {latest.data.map(c => (
                         <tr key={c.id} className="hover:bg-neutral-50 dark:hover:bg-white/5 [&:last-child>*]:border-b-0">
                           <th scope="row" className="text-left font-semibold px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800">
                             <Link href={`/dashboard/challans/${c.id}`} className="hover:underline">{c.challan_number}</Link>
                           </th>
-                          <td className="px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800">{c.customer_name}</td>
+                          <td className="px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800">{c.customer_name}{c.is_walkin && <span className="muted">, walk-in</span>}</td>
+                          {trackSigned && (
+                            <td className="px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800">
+                              {c.signed_copy_received ? 'Signed' : <span className="status-warn">Not signed</span>}
+                            </td>
+                          )}
                           <td className="text-right px-5 py-[13px] border-b border-neutral-100 dark:border-neutral-800">{rupees(c.total_amount)}</td>
                         </tr>
                       ))}
@@ -246,22 +282,51 @@ export default async function HomePage() {
                   ))}
                 </div>
               </section>
-              {stats && (
-                <section className="flex-1 flex flex-col rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-                  <h2 className="flex items-center min-h-[56px] px-5 text-[17px] font-semibold">This month</h2>
-                  <dl className="flex flex-col px-5 pb-3 divide-y divide-neutral-100 dark:divide-neutral-800">
-                    <Fact label="Sold" value={rupees(stats.total_sales_month)} sub={stats.month_change_pct != null ? `${stats.month_change_pct >= 0 ? '+' : ''}${stats.month_change_pct.toFixed(1)}% on last month` : null} />
-                    {isFeatureEnabled(tenant, 'inventory') && <Fact label="Stock" value={`${stats.inventory_total.toLocaleString('en-IN')} pieces`} />}
-                    {isFeatureEnabled(tenant, 'customers') && <Fact label="Customers" value={stats.active_customers.toLocaleString('en-IN')} sub={`${stats.new_customers_month} new`} />}
-                  </dl>
-                  <Link href="/dashboard/reports/overview" className="mx-5 mb-4 font-semibold underline underline-offset-[3px]">Open reports</Link>
-                </section>
+              {stats && isFeatureEnabled(tenant, 'challans') && (
+                <Suspense fallback={null}>
+                  <BestSellers />
+                </Suspense>
               )}
             </div>
           )}
         </div>
+
+        {stats && (
+          <section className="flex flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+            <h2 className="text-[17px] font-semibold">This month</h2>
+            <dl className="flex-1 flex flex-wrap gap-x-10 gap-y-3">
+              <Fact label="Sold" value={rupees(stats.total_sales_month)} sub={stats.month_change_pct != null ? `${stats.month_change_pct >= 0 ? '+' : ''}${stats.month_change_pct.toFixed(1)}% on last month` : null} />
+              {isFeatureEnabled(tenant, 'inventory') && <Fact label="Stock" value={`${stats.inventory_total.toLocaleString('en-IN')} pieces`} />}
+              {isFeatureEnabled(tenant, 'customers') && <Fact label="Customers" value={stats.active_customers.toLocaleString('en-IN')} sub={`${stats.new_customers_month} new`} />}
+            </dl>
+            <Link href="/dashboard/reports/overview" className="link">Open reports</Link>
+          </section>
+        )}
       </div>
     </div>
+  )
+}
+
+// The stock items sold most this month (same figures as the sales report by item)
+async function BestSellers() {
+  const { items } = await getSalesByItem({ startDate: istStartOfMonth(new Date()) })
+  const top = items.filter(i => i.productType !== 'Not from stock' && i.quantity > 0).slice(0, 4)
+  if (top.length === 0) return null
+  return (
+    <section className="flex-1 flex flex-col rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+      <h2 className="flex items-center min-h-[56px] px-5 text-[17px] font-semibold">Best sellers this month</h2>
+      <ul className="flex flex-col px-5 pb-3 divide-y divide-neutral-100 dark:divide-neutral-800">
+        {top.map(i => (
+          <li key={i.key} className="flex items-center justify-between gap-3 min-h-[60px] py-2">
+            <span className="min-w-0 text-[17px] font-semibold leading-tight break-words">{i.name}</span>
+            <span className="shrink-0 flex flex-col items-end text-right tabular-nums">
+              <span className="text-[17px] font-semibold">{i.quantity.toLocaleString('en-IN')}</span>
+              <span className="text-[15px] muted">sold</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -294,9 +359,9 @@ function TileCard({ title, children }) {
 
 function Tile({ href, label, icon: Icon, badge }) {
   return (
-    <Link href={href} prefetch={false} className="relative flex flex-col items-center gap-[7px] px-0.5 text-[13px] font-medium leading-tight text-center">
-      <span className="grid place-items-center w-[54px] h-[54px] rounded-[18px] bg-[color-mix(in_srgb,var(--color-brand)_45%,white)] text-[#131315] dark:bg-[color-mix(in_srgb,var(--color-brand)_18%,transparent)] dark:text-neutral-50">
-        {Icon && <Icon size={24} strokeWidth={1.8} />}
+    <Link href={href} prefetch={false} className="relative flex flex-col items-center gap-[7px] px-0.5 text-[13px] font-medium leading-[1.2] text-center">
+      <span className="grid place-items-center w-[54px] h-[54px] rounded-[18px] bg-[color-mix(in_srgb,var(--color-brand)_40%,#FAF7FE)] text-[#131315] dark:bg-[color-mix(in_srgb,var(--color-brand)_18%,transparent)] dark:text-neutral-50">
+        {Icon && <Icon size={25} strokeWidth={1.7} />}
       </span>
       {badge > 0 && (
         <span className="absolute -top-[5px] left-1/2 ml-[13px] grid place-items-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#B42318] text-white text-[13px] font-semibold tabular-nums">{badge}</span>
@@ -308,11 +373,11 @@ function Tile({ href, label, icon: Icon, badge }) {
 
 function Fact({ label, value, sub }) {
   return (
-    <div className="flex items-center justify-between gap-3 min-h-[60px] py-2">
-      <dt className="text-neutral-600 dark:text-neutral-400">{label}</dt>
-      <dd className="flex flex-col items-end text-right tabular-nums">
+    <div className="flex items-baseline gap-2">
+      <dt className="muted">{label}</dt>
+      <dd className="flex items-baseline gap-2 tabular-nums">
         <span className="text-[17px] font-semibold">{value}</span>
-        {sub && <span className="text-[15px] text-neutral-600 dark:text-neutral-400">{sub}</span>}
+        {sub && <span className="text-[15px] muted">{sub}</span>}
       </dd>
     </div>
   )

@@ -1,77 +1,23 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Eye, Edit, Trash2, Search, ChevronRight } from 'lucide-react'
+import { Eye, Edit, Trash2 } from 'lucide-react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { deleteQuotation } from '@/app/actions/quotations'
 import Pagination from '@/app/components/pagination'
+import { money, shortDate } from '@/app/dashboard/challans/challan-figures'
+import QuotationSearch from './quotation-search'
 
-function money(n) {
-  return '₹' + (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-}
+const pickedRow = 'lg:[&>td]:!bg-[color-mix(in_srgb,var(--color-brand)_45%,white)] lg:dark:[&>td]:!bg-white/10'
 
-function shortDate(d) {
-  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function StatusWord({ q }) {
-  return q.converted_to_challan_id
-    ? <span className="status-ok">Converted</span>
-    : <span className="muted font-semibold">Draft</span>
-}
-
-/**
- * Search box in the kit's look. Works like the shared SearchInput: writes the
- * text to ?q= (debounced) and goes back to page 1 when it changes.
- */
-function QuotationSearch() {
+export default function QuotationList({ quotations, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, hasSearch, selectedId = null, panel = null }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const [value, setValue] = useState(searchParams.get('q') || '')
-  const lastUrlValueRef = useRef(searchParams.get('q') || '')
-
-  // Follow the URL when it changes from outside (back / forward)
-  useEffect(() => {
-    const urlValue = searchParams.get('q') || ''
-    if (urlValue !== lastUrlValueRef.current) {
-      lastUrlValueRef.current = urlValue
-      setValue(urlValue)
-    }
-  }, [searchParams])
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (value === lastUrlValueRef.current) return
-      lastUrlValueRef.current = value
-      const params = new URLSearchParams(searchParams.toString())
-      params.delete('page')
-      if (value) params.set('q', value)
-      else params.delete('q')
-      const qs = params.toString()
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
-    }, 300)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value])
-
-  return (
-    <label className="search">
-      <Search size={20} />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Number, customer or phone"
-        aria-label="Search quotations"
-      />
-    </label>
-  )
-}
-
-export default function QuotationList({ quotations, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
-  const router = useRouter()
+  const [isOpening, startOpening] = useTransition()
+  const [clickedId, setClickedId] = useState(null)
+  const openId = isOpening ? clickedId : selectedId
   // Filters the quotations loaded on this page (status and walk-in come with each row)
   const [filter, setFilter] = useState('all')
 
@@ -82,11 +28,20 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
     else router.refresh()
   }
 
+  // Computer: a click on a row shows that quotation beside the list
+  function openBeside(id) {
+    if (id === openId || !window.matchMedia('(min-width: 1024px)').matches) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('open', id)
+    setClickedId(id)
+    startOpening(() => router.replace(`${pathname}?${params}`, { scroll: false }))
+  }
+
   const hasWalkin = quotations.some(q => q.is_walkin)
   const chips = [
     { key: 'all', label: 'All' },
-    { key: 'draft', label: 'Draft' },
-    { key: 'converted', label: 'Converted' },
+    { key: 'draft', label: 'Draft', wide: 'Not converted' },
+    { key: 'converted', label: 'Converted', wide: 'Turned into challans' },
     ...(hasWalkin ? [{ key: 'walkin', label: 'Walk-in' }] : []),
   ]
   const activeFilter = chips.some(c => c.key === filter) ? filter : 'all'
@@ -103,11 +58,16 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
 
   return (
     <div className="flex flex-col gap-4">
-      <QuotationSearch />
+      <div className="md:hidden"><QuotationSearch /></div>
       <div className="chips">
         {chips.map(c => (
           <button key={c.key} type="button" className="chip" aria-pressed={activeFilter === c.key} onClick={() => setFilter(c.key)}>
-            {c.label}
+            {c.wide ? (
+              <>
+                <span className="md:hidden">{c.label}</span>
+                <span className="hidden md:inline">{c.wide}</span>
+              </>
+            ) : c.label}
           </button>
         ))}
       </div>
@@ -131,15 +91,19 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
                 </span>
                 <span className="shrink-0 flex flex-col items-end text-right">
                   <span className="row-value">{money(q.total_amount)}</span>
-                  <span className="text-[15px]"><StatusWord q={q} /></span>
+                  <span className="text-[15px]">
+                    {q.converted_to_challan_id
+                      ? <span className="muted font-semibold">Converted</span>
+                      : <span className="status-warn">Draft</span>}
+                  </span>
                 </span>
-                <ChevronRight size={20} className="shrink-0 muted" />
               </Link>
             ))}
           </div>
 
-          {/* Computer: table */}
-          <div className="card overflow-hidden hidden md:block">
+          {/* Computer: table, with the picked quotation beside it when there is room */}
+          <div className="hidden md:grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_460px]">
+          <div className="card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead>
@@ -149,23 +113,30 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
                     <th>Date</th>
                     <th>Status</th>
                     <th className="num">Total</th>
-                    <th />
+                    <th className="lg:hidden"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map(q => (
-                    <tr key={q.id}>
+                    <tr
+                      key={q.id}
+                      onClick={(e) => { if (!e.target.closest('a, button')) openBeside(q.id) }}
+                      className={`lg:cursor-pointer ${openId === q.id ? pickedRow : ''}`}
+                    >
                       <td className="font-semibold whitespace-nowrap">
                         <Link href={`/dashboard/quotations/${q.id}`} className="hover:underline">{q.quotation_number}</Link>
                       </td>
                       <td>
-                        <Link href={`/dashboard/quotations/${q.id}`} className="font-semibold hover:underline">{q.customer_name}</Link>
+                        <button type="button" onClick={() => openBeside(q.id)} className="hidden lg:inline text-left">{q.customer_name}</button>
+                        <span className="lg:hidden">{q.customer_name}</span>
                         {q.is_walkin && <span className="muted">, walk-in</span>}
                       </td>
                       <td className="whitespace-nowrap">{shortDate(q.date)}</td>
-                      <td className="whitespace-nowrap"><StatusWord q={q} /></td>
-                      <td className="num font-semibold whitespace-nowrap">{money(q.total_amount)}</td>
-                      <td className="whitespace-nowrap !py-1">
+                      <td className="whitespace-nowrap">
+                        {q.converted_to_challan_id ? 'Challan made' : <span className="status-warn">Not converted</span>}
+                      </td>
+                      <td className="num whitespace-nowrap">{money(q.total_amount)}</td>
+                      <td className="whitespace-nowrap !py-1 lg:hidden">
                         <div className="flex items-center justify-end">
                           <Link href={`/dashboard/quotations/${q.id}`} className="btn-icon-plain" aria-label="View" title="View">
                             <Eye size={19} />
@@ -193,6 +164,8 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
                 </tbody>
               </table>
             </div>
+          </div>
+          <div className={`hidden lg:block sticky top-[146px] transition-opacity ${isOpening ? 'opacity-50' : ''}`}>{panel}</div>
           </div>
         </>
       )}

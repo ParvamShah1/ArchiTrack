@@ -2,9 +2,10 @@ import Link from 'next/link'
 import { getAllPayments } from '@/app/actions/payments'
 import { requireFeaturePage } from '@/lib/feature-guard'
 import { requirePermissionPage } from '@/lib/permission-guard'
-import ScreenHeader from '@/components/ui/screen-header'
 import Pagination from '@/app/components/pagination'
-import { formatDate } from '@/lib/utils'
+import { shortDate } from '../challans/challan-figures'
+import Figure from '../customers/figure'
+import ListHeader from '../customers/list-header'
 
 const PERIODS = [
   { value: 'all', label: 'All time' },
@@ -43,16 +44,13 @@ export default async function PaymentsPage({ searchParams }) {
   const periodLabel = PERIODS.find(p => p.value === filter).label
 
   return (
-    <div className="max-w-4xl flex flex-col gap-4">
-      <ScreenHeader title="Payments" />
+    <div className="flex flex-col gap-4">
+      <div className="-mb-4 md:-mb-5"><ListHeader title="Payments" /></div>
 
-      <div className="hero flex flex-col gap-2 -mt-1">
-        <span className="hero-label">
-          {totalComplete === false ? 'Received, at least' : 'Received'}
-          {filter !== 'all' && filter !== 'custom' ? `, ${periodLabel.toLowerCase()}` : ''}
-        </span>
-        <span className="hero-value">{money(total)}</span>
-      </div>
+      <Figure
+        label={`${totalComplete === false ? 'Received, at least' : 'Received'}${filter !== 'all' && filter !== 'custom' ? `, ${periodLabel.toLowerCase()}` : ''}`}
+        value={money(total)}
+      />
 
       <nav className="chips" aria-label="Period">
         {PERIODS.map(p => (
@@ -95,7 +93,7 @@ export default async function PaymentsPage({ searchParams }) {
                 <span className="flex-1 min-w-0 flex flex-col gap-px">
                   <span className="row-title">{p.customer_name || 'Customer'}</span>
                   <span className="row-sub break-words">
-                    {[formatDate(p.payment_date), p.payment_method, paidFor(p)].filter(Boolean).join(', ')}
+                    {[shortDate(p.payment_date), p.payment_method, paidFor(p)].filter(Boolean).join(', ')}
                   </span>
                 </span>
                 <span className="row-value shrink-0">{money(p.amount)}</span>
@@ -119,7 +117,7 @@ export default async function PaymentsPage({ searchParams }) {
                 <tbody>
                   {payments.map(p => (
                     <tr key={p.id}>
-                      <td className="whitespace-nowrap">{formatDate(p.payment_date)}</td>
+                      <td className="whitespace-nowrap">{shortDate(p.payment_date)}</td>
                       <td>
                         <Link href={`/dashboard/customers/${p.customer_id}/payments`} prefetch={false} className="font-semibold hover:underline">
                           {p.customer_name || 'Customer'}

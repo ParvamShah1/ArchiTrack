@@ -1,8 +1,8 @@
 import { getCustomersPage } from '@/app/actions/customers'
 import { getPermissions } from '@/lib/permission-guard'
-import Link from 'next/link'
-import { Plus } from 'lucide-react'
-import ScreenHeader from '@/components/ui/screen-header'
+import { Suspense } from 'react'
+import ListHeader from './list-header'
+import ToCollect from './to-collect'
 import CustomerList from './customer-list'
 
 export default async function CustomersPage({ searchParams }) {
@@ -17,15 +17,14 @@ export default async function CustomersPage({ searchParams }) {
   const isViewer = !perms['customers.edit']
 
   return (
-    <div className="max-w-5xl">
-      <ScreenHeader title="Customers">
-        {perms['customers.create'] && (
-          <Link href="/dashboard/customers/new" className="btn btn-primary">
-            <Plus size={20} />
-            Customer
-          </Link>
-        )}
-      </ScreenHeader>
+    <div>
+      <ListHeader title="Customers" addHref={perms['customers.create'] ? '/dashboard/customers/new' : null} addLabel="New customer" />
+
+      {isManager && (
+        <Suspense fallback={<div className="h-[74px] mb-4 md:h-6 md:-mt-4 md:mb-5" role="status" aria-label="Loading" />}>
+          <ToCollect />
+        </Suspense>
+      )}
 
       <CustomerList
         customers={customers}

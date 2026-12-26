@@ -1,14 +1,20 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, X, Check } from 'lucide-react'
-import Modal from '@/components/modal'
+import { Search, Check, Plus } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
+import SearchableSelect from '@/components/searchable-select'
+import SheetModal from '../sheet-modal'
+import ToggleCard from '../toggle-card'
 import { useDebounce } from '@/lib/hooks/use-debounce'
 import { parseStockLevel, stockStatus, formatQty } from '@/lib/stock-levels'
 import { getStockLevelProducts, setStockLevel, bulkSetStockLevels } from '@/app/actions/stock-levels'
 import StockStatusBadge from '@/components/stock-alerts/stock-status-badge'
 
 const PAGE_SIZE = 50
+// Up to this many companies show as chips; more become a list you can search
+const MAX_CHIPS = 12
+
 export default function StockLevelsManager({ companies }) {
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
@@ -47,10 +53,21 @@ export default function StockLevelsManager({ companies }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <div>
+        <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Stock levels">
+          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Set levels in bulk" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+            <Plus size={20} /> Bulk
+          </button>
+        </ScreenHeader>
+        <p className="muted max-w-2xl">
+          An item shows in Low stock when its total stock falls to its level.
+        </p>
+      </div>
+
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
-        <label className="search flex-1">
-          <Search size={20} />
+        <label className="search md:flex-1">
+          <Search size={21} strokeWidth={1.8} />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item" aria-label="Search item" />
         </label>
         <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
@@ -60,14 +77,7 @@ export default function StockLevelsManager({ companies }) {
           ))}
         </select>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setOnlyTracked(v => !v)} aria-pressed={onlyTracked} className="chip">
-          Only items with a level
-        </button>
-        <button type="button" onClick={() => setBulkOpen(true)} className="btn btn-secondary ml-auto">
-          Set in bulk
-        </button>
-      </div>
+      <ToggleCard title="Only items with a level" checked={onlyTracked} onChange={(e) => setOnlyTracked(e.target.checked)} className="md:max-w-sm" />
 
       {result.error && <p className="status-bad">{result.error}</p>}
 
@@ -216,26 +226,36 @@ function BulkLevelModal({ companies, onClose, onDone }) {
   const items = (k) => `${k} item${k === 1 ? '' : 's'}`
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto">
-      <div className="flex items-start justify-between gap-4 mb-4">
+    <SheetModal
+      title="Set levels in bulk"
+      onClose={onClose}
+      busy={!!saving}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary hidden md:inline-flex">Cancel</button>
+          <button type="button" onClick={() => run(false)} disabled={!!saving || n === 0 || !(level > 0)} className="btn btn-primary btn-lg md:h-12 md:text-base">
+            {saving === 'set' ? 'Saving…' : n === 0 ? 'Set levels' : `Set level for ${items(n)}`}
+          </button>
+        </>
+      )}
+    >
         <div>
-          <h2 className="text-xl font-semibold">Set levels in bulk</h2>
-          <p className="muted text-[15px]">One low-stock level for every item of a company, or only some sizes.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
-          <X size={22} />
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <div>
-          <label htmlFor="bulk-level-company" className="field-label">Company</label>
-          <select id="bulk-level-company" value={companyId} onChange={(e) => changeCompany(e.target.value)} className="field">
-            <option value="">Choose a company</option>
-            {companies.map(c => (
-              <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
-            ))}
-          </select>
+          <p className="field-label">Company</p>
+          {companies.length <= MAX_CHIPS ? (
+            <div className="chips">
+              {companies.map(c => (
+                <button key={c.id} type="button" onClick={() => changeCompany(c.id)} aria-pressed={c.id === companyId} className="chip">{c.name} <span className="font-normal">{c.product_type}</span></button>
+              ))}
+            </div>
+          ) : (
+            <SearchableSelect
+              value={companyId}
+              onChange={(id) => changeCompany(id || '')}
+              options={companies.map(c => ({ value: c.id, label: `${c.name} (${c.product_type})` }))}
+              placeholder="Choose a company"
+              searchInPanel
+            />
+          )}
         </div>
 
         {companyId && !loading && (
@@ -286,19 +306,12 @@ function BulkLevelModal({ companies, onClose, onDone }) {
 
         {error && <p className="status-bad">{error}</p>}
 
-        <div className="flex flex-col gap-2.5 pt-1">
-          <button type="button" onClick={() => run(false)} disabled={!!saving || n === 0 || !(level > 0)} className="btn btn-primary">
-            {saving === 'set' ? 'Saving…' : `Set level for ${items(n)}`}
+        {tracked > 0 && (
+          <button type="button" onClick={() => run(true)} disabled={!!saving} className="btn btn-danger h-[50px] shrink-0">
+            {saving === 'clear' ? 'Removing…' : `Remove the level from ${items(tracked)}`}
           </button>
-          <div className="flex flex-col-reverse sm:flex-row gap-2.5">
-            <button type="button" onClick={() => run(true)} disabled={!!saving || tracked === 0} className="btn btn-danger flex-1">
-              {saving === 'clear' ? 'Removing…' : `Remove levels (${tracked})`}
-            </button>
-            <button type="button" onClick={onClose} className="btn btn-secondary flex-1">Cancel</button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+        )}
+    </SheetModal>
   )
 }
 
@@ -307,7 +320,7 @@ function Filter({ label, value, onChange, values }) {
   return (
     <div>
       <p className="field-label">{label}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="chips">
         <button type="button" onClick={() => onChange('')} aria-pressed={!value} className="chip">All</button>
         {values.map(v => (
           <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v} className="chip">{v}</button>

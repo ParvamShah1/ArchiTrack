@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getCodeToCodeInsights } from '@/app/actions/code-to-code'
+import { Figure, BarList, gridBtn, btnGrid } from './sites/ui'
 
 // Streamed from the dashboard page via <Suspense>, like DashboardReports.
 // "Panel demand": one figure for panels ordered, then two lists (by category,
@@ -16,47 +17,22 @@ export default async function CodeToCodeInsights() {
     topPanels,
     unresolvedLineItems,
   } = insights
+  const orderedCategories = categories.filter(c => !c.isUncategorised).length
 
   return (
-    <section className="mt-8 md:mt-10 flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold tracking-tight">Panel demand</h2>
-        <Link href="/dashboard/code-to-code" className="link text-[15px] whitespace-nowrap">
-          Order history
-        </Link>
-      </div>
+    <section className="flex flex-col gap-4 pt-2">
+      <h2 className="page-title">Panel demand</h2>
 
       {orderCount === 0 ? (
-        <div className="card p-5">
-          <p className="muted">No panel orders yet. Figures show here after the first order is sent.</p>
-        </div>
+        <p className="muted">No panel orders yet. Figures show here after the first order is sent.</p>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="hero flex flex-col gap-2">
-              <span className="hero-label">Panels ordered</span>
-              <span className="hero-value">{fmt(totalQuantity)}</span>
-              <span className="hero-label tabular-nums">
-                Across {fmt(orderCount)} {orderCount === 1 ? 'order' : 'orders'}
-              </span>
-            </div>
-            <div className="list-card">
-              <div className="row">
-                <span className="flex-1 min-w-0 flex flex-col gap-px">
-                  <span className="row-sub">Top category</span>
-                  <span className="row-title">{topCategory ? topCategory.name : '—'}</span>
-                </span>
-                <span className="shrink-0 max-w-[55%] row-sub text-right tabular-nums">
-                  {topCategory
-                    ? `${fmt(topCategory.quantity)} panels, ${pct(topCategory.share)} of all orders`
-                    : 'No panels have a category yet'}
-                </span>
-              </div>
-              <div className="row">
-                <span className="flex-1 min-w-0 row-sub">Categories ordered</span>
-                <span className="row-value">{fmt(categories.filter(c => !c.isUncategorised).length)}</span>
-              </div>
-            </div>
+          <div className="flex flex-col gap-2">
+            <Figure label="Panels ordered" value={fmt(totalQuantity)} />
+            <p className="page-sub tabular-nums">
+              {fmt(orderCount)} {orderCount === 1 ? 'order' : 'orders'}, {fmt(orderedCategories)} {orderedCategories === 1 ? 'category' : 'categories'}
+              {topCategory ? `. Most ordered: ${topCategory.name}` : '. No panels have a category yet'}
+            </p>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -73,6 +49,11 @@ export default async function CodeToCodeInsights() {
           )}
         </>
       )}
+
+      <div className={`${btnGrid} md:flex`}>
+        <Link href="/dashboard/code-to-code?view=history" className={gridBtn}>Order history</Link>
+        <Link href="/dashboard/code-to-code?view=order" className={gridBtn}>Order panels</Link>
+      </div>
     </section>
   )
 }
@@ -91,20 +72,15 @@ function CategoryBreakdown({ categories }) {
         </p>
       )}
 
-      <div className="list-card">
-        {categories.map(c => (
-          <div key={c.name} className="row">
-            <span className="flex-1 min-w-0 flex flex-col gap-px">
-              <span className={`row-title ${c.isUncategorised ? 'text-neutral-600 dark:text-neutral-400' : ''}`}>{c.name}</span>
-              <span className="row-sub tabular-nums">{pct(c.share)} of panels ordered</span>
-            </span>
-            <span className="shrink-0 flex flex-col items-end text-right tabular-nums">
-              <span className="row-value">{fmt(c.quantity)}</span>
-              <span className="row-sub font-semibold">{c.quantity === 1 ? 'panel' : 'panels'}</span>
-            </span>
-          </div>
-        ))}
-      </div>
+      <BarList
+        rows={categories.map(c => ({
+          key: c.name,
+          label: c.name,
+          note: pct(c.share),
+          value: c.quantity,
+          text: `${fmt(c.quantity)} ${c.quantity === 1 ? 'panel' : 'panels'}`,
+        }))}
+      />
     </div>
   )
 }
@@ -115,9 +91,7 @@ function TopPanels({ panels }) {
       <h3 className="section-title">Top panels</h3>
 
       {panels.length === 0 ? (
-        <div className="card p-5">
-          <p className="muted">No panels ordered yet.</p>
-        </div>
+        <p className="muted">No panels ordered yet.</p>
       ) : (
         <div className="list-card">
           {panels.map((p, i) => (
@@ -146,12 +120,9 @@ const pct = (share) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`
 
 export function CodeToCodeInsightsSkeleton() {
   return (
-    <div className="mt-8 md:mt-10 flex flex-col gap-4" aria-hidden="true">
+    <div className="flex flex-col gap-4 pt-2" aria-hidden="true">
       <div className="h-7 w-40 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="h-32 card animate-pulse" />
-        <div className="h-32 card animate-pulse" />
-      </div>
+      <div className="h-16 w-40 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="h-64 card animate-pulse" />
         <div className="h-64 card animate-pulse" />

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { updateSignedChallanTracking, updateWalkinCustomerSaving, updateSalespersonsFeature, updatePendingReceiptHighlight } from '@/app/actions/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import SettingsRow from './settings-row'
+import { SAVE_BUTTON } from './settings-view'
 import { SwitchRow } from './switch'
 
 export default function FeatureToggles({ tenant }) {
@@ -40,39 +41,33 @@ export default function FeatureToggles({ tenant }) {
   }
 
   return (
-    <SettingsRow
-      title="Extra features"
-      hint="Extra tracking you can switch on for your business."
-    >
-      <div className="list-card">
-        <SwitchRow
-          title="Track signed challan copies"
-          hint="Adds a &quot;Signed Copy&quot; status on each challan so you can mark whether the signed copy has been received back"
-          checked={trackSigned} onChange={setTrackSigned} disabled={saving}
-        />
-        <SwitchRow
-          title="Save walk-in customers"
-          hint="Each walk-in receipt is saved under Customers, so repeat buyers show up as suggestions next time. Walk-ins are recorded as paid at the counter, so their balance stays at zero."
-          checked={saveWalkins} onChange={setSaveWalkins} disabled={saving}
-        />
-        <SwitchRow
-          title="Highlight receipts with pending payments"
-          hint="Shows a red star on walk-in receipts in the Challans list when the amount paid is less than the total"
-          checked={highlightPending} onChange={setHighlightPending} disabled={saving}
-        />
-        <SwitchRow
-          title="Salespersons"
-          hint="Keep a salesperson list, pick from it on sites, challans and quotations instead of typing, and see salesperson-wise sales. Adds a Salespersons page and a Salespersons tab here in Settings."
-          checked={useSalespersons} onChange={setUseSalespersons} disabled={saving}
-        />
-      </div>
+    <SettingsRow title="Extra features">
+      <SwitchRow
+        title="Track signed challan copies"
+        more="Mark on each challan whether the signed copy has come back."
+        checked={trackSigned} onChange={setTrackSigned} disabled={saving}
+      />
+      <SwitchRow
+        title="Save walk-in customers"
+        more="Each walk-in is saved under Customers, so repeat buyers are suggested next time. Walk-ins count as paid at the counter."
+        checked={saveWalkins} onChange={setSaveWalkins} disabled={saving}
+      />
+      <SwitchRow
+        title="Highlight receipts with pending payments"
+        more="A red star on walk-in receipts in the challan list when less than the total was paid."
+        checked={highlightPending} onChange={setHighlightPending} disabled={saving}
+      />
+      <SwitchRow
+        title="Salespersons"
+        hint="Choose a salesperson on each challan"
+        more="Also on sites and quotations, with a Salespersons report and a salesperson list here in Settings."
+        checked={useSalespersons} onChange={setUseSalespersons} disabled={saving}
+      />
 
       {dirty && (
-        <div className="mt-3 flex justify-end">
-          <button onClick={handleSave} disabled={saving} className="btn btn-primary w-full md:w-auto">
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
+        <button type="button" onClick={handleSave} disabled={saving} className={SAVE_BUTTON}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
       )}
     </SettingsRow>
   )

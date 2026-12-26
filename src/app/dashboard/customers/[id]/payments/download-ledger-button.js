@@ -1,9 +1,17 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Download, Share2 } from 'lucide-react'
+import { useState, useEffect, useTransition } from 'react'
+import { Share2 } from 'lucide-react'
+import { softBtn } from '@/app/dashboard/challans/styles'
+import { actionBtn } from '../../action-styles'
+import { dueText } from '../../figure'
+import PaymentFilters from './payment-filters'
+import ScreenDialog from './screen-dialog'
 
-export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+  const [isOpen, setIsOpen] = useState(false)
+  // A new period or site is loading: the figures in the props are still the old ones
+  const [isUpdating, startUpdating] = useTransition()
   const [loading, setLoading] = useState(null) // 'download' | 'share' | null
   // File sharing (WhatsApp etc. via the OS share sheet) exists only on some
   // devices — mostly phones. Detected after mount so SSR and hydration match.
@@ -320,27 +328,57 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
     }
   }
 
+  const busy = !!loading || isUpdating
+  const rows = [
+    { label: 'Challans', value: challans.length },
+    { label: 'Payments', value: payments.length },
+    ...(returns.length > 0 ? [{ label: 'Goods returned', value: returns.length }] : []),
+    {
+      label: `${totalPending < 0 ? 'Advance' : 'Balance'}${periodStart || periodEnd ? ', this period' : ' today'}`,
+      value: `₹${Math.abs(totalPending).toLocaleString('en-IN')}`,
+      tone: totalPending > 0 ? dueText : totalPending < 0 ? 'status-ok' : '',
+    },
+  ]
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => generateLedger('download')}
-        disabled={!!loading}
-        className="btn btn-secondary"
-      >
-        <Download size={18} />
-        {loading === 'download' ? 'Preparing' : site ? 'Download site ledger' : 'Download ledger'}
+      <button type="button" onClick={() => setIsOpen(true)} className={actionBtn}>
+        <Share2 size={18} className="hidden md:block" />
+        Share ledger
       </button>
-      {canShareFiles && (
-        <button
-          type="button"
-          onClick={() => generateLedger('share')}
-          disabled={!!loading}
-          className="btn btn-secondary"
-        >
-          <Share2 size={18} />
-          {loading === 'share' ? 'Preparing' : 'Share ledger'}
-        </button>
+
+      {isOpen && (
+        <ScreenDialog title="Share ledger" sub={customer.name} onClose={() => setIsOpen(false)} disabled={!!loading}>
+          <div className="flex flex-col gap-4 -mb-28 md:mb-0">
+            <PaymentFilters customerId={customer.id} sites={sites} labelled idPrefix="share-ledger" startTransition={startUpdating} />
+
+            <section className="flex flex-col gap-2.5" aria-busy={isUpdating}>
+              <h3 className="section-title">In the PDF</h3>
+              <div className={`list-card transition-opacity ${isUpdating ? 'opacity-50' : ''}`}>
+                {rows.map(r => (
+                  <div key={r.label} className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+                    <span className="muted">{r.label}</span>
+                    <span className={`font-semibold tabular-nums ${r.tone || ''}`}>{r.value}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {canShareFiles && (
+              <button type="button" onClick={() => generateLedger('share')} disabled={busy} className="btn btn-primary h-14 text-[19px]">
+                {loading === 'share' ? 'Preparing' : 'Share PDF'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => generateLedger('download')}
+              disabled={busy}
+              className={canShareFiles ? `${softBtn} h-[50px] text-[17px]` : 'btn btn-primary h-14 text-[19px]'}
+            >
+              {loading === 'download' ? 'Preparing' : site ? 'Download site ledger' : 'Download PDF'}
+            </button>
+          </div>
+        </ScreenDialog>
       )}
     </>
   )

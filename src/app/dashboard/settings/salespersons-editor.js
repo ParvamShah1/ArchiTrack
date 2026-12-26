@@ -3,8 +3,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSalesperson, updateSalesperson } from '@/app/actions/salespersons'
-import { Plus, Check, X, Pencil } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import SettingsRow from './settings-row'
+import { SwitchRow } from './switch'
+import { useSettingsView, SubScreen, SAVE_BUTTON, PAIR_BUTTON } from './settings-view'
 
 // Settings → Salespersons: the list people pick from on sites, challans and
 // quotations. Salespersons are never deleted (history stays linked); an
@@ -12,6 +14,7 @@ import SettingsRow from './settings-row'
 
 export default function SalespersonsEditor({ salespersons = [] }) {
   const router = useRouter()
+  const { open, close } = useSettingsView()
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -28,6 +31,7 @@ export default function SalespersonsEditor({ salespersons = [] }) {
     setAdding(false)
     if (result?.error) return setError(result.error)
     setNewName('')
+    close()
     router.refresh()
   }
 
@@ -53,71 +57,75 @@ export default function SalespersonsEditor({ salespersons = [] }) {
   const active = salespersons.filter(s => s.is_active)
   const inactive = salespersons.filter(s => !s.is_active)
 
+  const list = [...active, ...inactive]
+
   return (
-    <SettingsRow
-      title="Salesperson list"
-      hint="The list your team picks from on sites, challans and quotations. Renaming updates every record linked to that person. Switched-off names stay on old challans but are hidden on new ones."
-    >
-      <form onSubmit={handleAdd} className="flex items-center gap-2 mb-3">
-        <input
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="Add a salesperson, e.g. Raj"
-          aria-label="New salesperson name"
-          className="field flex-1 min-w-0"
-        />
-        <button type="submit" disabled={adding || !newName.trim()} className="btn btn-primary shrink-0">
-          <Plus size={20} /> {adding ? 'Adding…' : 'Add'}
-        </button>
-      </form>
+    <>
+      <SettingsRow>
+        {error && <p role="alert" className="status-bad">{error}</p>}
+        {list.length === 0 && (
+          <p className="muted">No salespersons yet. Add the people who handle your sites and sales.</p>
+        )}
+        {list.map(s => (
+          <SwitchRow
+            key={s.id} title={s.name} hint={s.is_active ? 'Active' : 'Switched off'}
+            checked={s.is_active} onChange={() => handleActive(s)} disabled={busyId === s.id}
+          />
+        ))}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => { setError(''); open('rename') }} disabled={list.length === 0} className={PAIR_BUTTON}>Rename</button>
+          <button type="button" onClick={() => open('match')} className={PAIR_BUTTON}>Match old names</button>
+        </div>
+      </SettingsRow>
 
-      {error && <p role="alert" className="status-bad mb-3">{error}</p>}
+      <SubScreen name="add" title="Add salesperson">
+        <form onSubmit={handleAdd} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="salesperson_name" className="field-label">Name</label>
+            <input id="salesperson_name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Raj" className="field" autoFocus />
+          </div>
+          {error && <p role="alert" className="status-bad">{error}</p>}
+          <button type="submit" disabled={adding || !newName.trim()} className={SAVE_BUTTON}>
+            {adding ? 'Adding…' : 'Add'}
+          </button>
+        </form>
+      </SubScreen>
 
-      {salespersons.length === 0 ? (
-        <p className="muted">No salespersons yet. Add the people who handle your sites and sales.</p>
-      ) : (
+      <SubScreen name="rename" title="Rename">
+        <p className="muted">Tap a name to change it. Every record linked to that person changes too.</p>
+        {error && <p role="alert" className="status-bad">{error}</p>}
         <ul className="list-card">
-          {[...active, ...inactive].map(s => (
-            <li key={s.id} className="row gap-2">
+          {list.map(s => (
+            <li key={s.id}>
               {editingId === s.id ? (
-                <>
+                <div className="row gap-1">
                   <input
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleRename(s.id) } }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); handleRename(s.id) }
+                      if (e.key === 'Escape') { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setEditingId(null) }
+                    }}
                     autoFocus
                     aria-label={`New name for ${s.name}`}
                     className="field field-sm flex-1 min-w-0"
                   />
-                  <button type="button" onClick={() => handleRename(s.id)} disabled={busyId === s.id} aria-label="Save name"
-                    className="btn-icon-plain">
+                  <button type="button" onClick={() => handleRename(s.id)} disabled={busyId === s.id} aria-label="Save name" className="btn-icon-plain">
                     <Check size={22} />
                   </button>
-                  <button type="button" onClick={() => setEditingId(null)} aria-label="Cancel"
-                    className="btn-icon-plain -mr-2">
+                  <button type="button" onClick={() => setEditingId(null)} aria-label="Cancel" className="btn-icon-plain -mr-2.5">
                     <X size={22} />
                   </button>
-                </>
+                </div>
               ) : (
-                <>
-                  <span className="flex-1 min-w-0 flex flex-col gap-px">
-                    <span className="row-title">{s.name}</span>
-                    <span className={`text-[15px] ${s.is_active ? 'status-ok' : 'muted'}`}>{s.is_active ? 'Active' : 'Switched off'}</span>
-                  </span>
-                  <button type="button" onClick={() => { setEditingId(s.id); setEditName(s.name) }} aria-label={`Rename ${s.name}`} title="Rename"
-                    className="btn-icon-plain">
-                    <Pencil size={20} />
-                  </button>
-                  <button type="button" onClick={() => handleActive(s)} disabled={busyId === s.id}
-                    className="btn btn-ghost btn-sm h-11 -mr-2">
-                    {s.is_active ? 'Switch off' : 'Switch on'}
-                  </button>
-                </>
+                <button type="button" onClick={() => { setEditingId(s.id); setEditName(s.name) }} aria-label={`Rename ${s.name}`} className="row w-full text-left row-title">
+                  {s.name}
+                </button>
               )}
             </li>
           ))}
         </ul>
-      )}
-    </SettingsRow>
+      </SubScreen>
+    </>
   )
 }

@@ -1,63 +1,38 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { searchPanels, createCodeOrder } from '@/app/actions/code-to-code'
 import { useDebounce } from '@/lib/hooks/use-debounce'
-import { Search, Plus, Minus, Trash2 } from 'lucide-react'
+import { Search, Plus, Minus, Trash2, MessageSquare } from 'lucide-react'
+import ScreenHeader from '@/components/ui/screen-header'
+import { softBtn } from '../sites/ui'
 
-export default function OrderSection({ showroomName }) {
+// Before anything is typed, this many panels are listed
+const SHOWN = 8
+
+// The order being built. Phone: its own screen (when `open`) with a list to
+// add from. Computer: a card beside the panels table, always there; panels are
+// added from the table.
+export default function OrderSection({ open, showroomName, panels, cart, setCart, creditor, onAdd }) {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState([])
-  const [showResults, setShowResults] = useState(false)
-  const [cart, setCart] = useState([])
   const [orderNotes, setOrderNotes] = useState('')
-  const [lockedCreditorId, setLockedCreditorId] = useState(null)
-  const [lockedCreditorName, setLockedCreditorName] = useState('')
   const debouncedSearch = useDebounce(search, 300)
-  const searchRef = useRef(null)
+  const lockedCreditorId = creditor?.id || null
+  const lockedCreditorName = creditor?.name || ''
 
   useEffect(() => {
+    let stale = false
     async function doSearch() {
-      if (debouncedSearch.length < 1) {
-        setSearchResults([])
-        setShowResults(false)
-        return
-      }
-      const results = await searchPanels(debouncedSearch)
-      setSearchResults(results)
-      setShowResults(true)
+      const results = debouncedSearch ? await searchPanels(debouncedSearch) : []
+      if (!stale) setSearchResults(results)
     }
     doSearch()
+    return () => { stale = true }
   }, [debouncedSearch])
 
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (searchRef.current && !searchRef.current.contains(e.target)) {
-        setShowResults(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  function addToCart(panel) {
-    if (cart.length === 0) {
-      setLockedCreditorId(panel.creditor.id)
-      setLockedCreditorName(panel.creditor.name)
-    } else if (panel.creditor.id !== lockedCreditorId) {
-      alert(`All items must be from the same creditor (${lockedCreditorName}). This panel belongs to "${panel.creditor.name}".`)
-      return
-    }
-
-    if (cart.find(item => item.panel.id === panel.id)) {
-      alert('This panel is already in the cart.')
-      return
-    }
-
-    setCart([...cart, { panel, quantity: 1 }])
-    setSearch('')
-    setSearchResults([])
-    setShowResults(false)
+  function addPanel(panel) {
+    if (onAdd(panel)) setSearch('')
   }
 
   function updateQuantity(panelId, qty) {
@@ -67,19 +42,12 @@ export default function OrderSection({ showroomName }) {
   }
 
   function removeFromCart(panelId) {
-    const newCart = cart.filter(item => item.panel.id !== panelId)
-    setCart(newCart)
-    if (newCart.length === 0) {
-      setLockedCreditorId(null)
-      setLockedCreditorName('')
-    }
+    setCart(cart.filter(item => item.panel.id !== panelId))
   }
 
   function clearCart() {
     setCart([])
     setOrderNotes('')
-    setLockedCreditorId(null)
-    setLockedCreditorName('')
   }
 
   async function handleSendOrder() {
@@ -129,89 +97,62 @@ export default function OrderSection({ showroomName }) {
 
   const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0)
 
+  const typed = search.trim().length > 0
+  const searching = typed && search !== debouncedSearch
+  const list = typed ? searchResults : panels.slice(0, SHOWN)
+  const totals = {
+    designs: `${cart.length} ${cart.length === 1 ? 'design' : 'designs'}`,
+    panels: `${totalQuantity} ${totalQuantity === 1 ? 'panel' : 'panels'}`,
+  }
+
   return (
-    <div className="flex flex-col gap-5 md:max-w-3xl">
-      <div className="flex flex-col gap-2">
-        <div ref={searchRef} className="relative">
-          <label className="search">
+    <div className={`${open ? 'max-md:fixed max-md:inset-0 max-md:z-40 flex' : 'hidden md:flex'} flex-col bg-neutral-50 dark:bg-[#131315] md:rounded-2xl md:border md:border-neutral-200 md:bg-white dark:md:border-neutral-800 dark:md:bg-neutral-900`}>
+      <div className="max-md:flex-1 max-md:min-h-0 max-md:overflow-y-auto px-4 md:px-5 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-0 pb-6 md:pb-4">
+        <div className="md:hidden">
+          <ScreenHeader back="/dashboard/code-to-code" title="Order panels" sub="One creditor for each order" />
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <label className="search md:hidden">
             <Search size={20} />
             <input
               type="search"
-              placeholder="Search panel number or design code"
+              placeholder="Panel number or design code"
               aria-label="Search panels to add"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              onFocus={() => searchResults.length > 0 && setShowResults(true)}
             />
           </label>
 
-          {showResults && searchResults.length > 0 && (
-            <div className="absolute z-20 w-full mt-2 card px-4 shadow-lg max-h-80 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
-              {searchResults.map(panel => {
-                const isInCart = cart.find(item => item.panel.id === panel.id)
-                const isDifferentCreditor = lockedCreditorId && panel.creditor.id !== lockedCreditorId
-                return (
-                  <button
-                    key={panel.id}
-                    type="button"
-                    onClick={() => addToCart(panel)}
-                    disabled={isInCart}
-                    className="row w-full text-left disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <span className="flex-1 min-w-0 flex flex-col gap-px">
-                      <span className="row-title">{panel.panel_no}</span>
-                      <span className="row-sub">
-                        {panel.design_code}{panel.creditor?.name ? `, ${panel.creditor.name}` : ''}
-                      </span>
-                    </span>
-                    {isInCart ? (
-                      <span className="row-sub shrink-0">In order</span>
-                    ) : isDifferentCreditor ? (
-                      <span className="status-warn text-[15px] shrink-0">Different creditor</span>
-                    ) : (
-                      <span className="btn btn-primary btn-sm shrink-0">
-                        <Plus size={18} />
-                        Add
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
+          {/* What is in the order */}
+          <section className={`flex-col gap-2.5 md:gap-0 ${cart.length > 0 ? 'flex' : 'hidden md:flex'}`}>
+            <div className="flex items-center justify-between gap-3 -my-2.5 md:my-0 md:min-h-[56px]">
+              <h2 className="section-title min-w-0 break-words md:text-[17px] md:font-semibold md:text-neutral-950 dark:md:text-neutral-50">
+                {creditor ? `Order to ${lockedCreditorName}` : 'Order'}
+              </h2>
+              {cart.length > 0 && (
+                <button type="button" onClick={clearCart} className="link shrink-0 min-h-[44px]">Clear all</button>
+              )}
             </div>
-          )}
-
-          {showResults && search.length >= 1 && searchResults.length === 0 && (
-            <div className="absolute z-20 w-full mt-2 card shadow-lg px-4 py-6 text-center muted">
-              No panels found
-            </div>
-          )}
-        </div>
-        <p className="page-sub">One creditor for each order</p>
-      </div>
-
-      {cart.length > 0 && (
-        <>
-          <section className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="section-title">Order to {lockedCreditorName}</h2>
-              <button type="button" onClick={clearCart} className="link text-[15px] text-red-700 dark:text-red-400 min-h-[44px]">
-                Clear all
-              </button>
-            </div>
-            <div className="list-card">
-              {cart.map(item => (
-                <div key={item.panel.id} className="row flex-wrap">
-                  <span className="flex-1 min-w-[8rem] flex flex-col gap-px">
-                    <span className="row-title">{item.panel.panel_no}</span>
-                    <span className="row-sub">{item.panel.design_code}</span>
+            {cart.length === 0 && <p className="muted pb-3">Add panels from the list. One creditor for each order.</p>}
+            <div className={`list-card md:border-0 md:px-0 md:rounded-none ${cart.length === 0 ? 'hidden' : ''}`}>
+              {cart.map(({ panel, quantity }) => (
+                <div key={panel.id} className="row md:min-h-[78px]">
+                  <span className="flex-1 min-w-0 flex flex-col gap-px md:hidden">
+                    <span className="row-title">{panel.panel_no}</span>
+                    <span className="row-sub break-words">{panel.design_code}</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="flex-1 min-w-0 hidden md:flex flex-col">
+                    <span className="row-title">{panel.design_code}</span>
+                    <span className="row-sub break-words">Your panel {panel.panel_no}</span>
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.panel.id, item.quantity - 1)}
-                      disabled={item.quantity <= 1}
-                      aria-label={`One less of ${item.panel.panel_no}`}
-                      className="btn-icon"
+                      onClick={() => updateQuantity(panel.id, quantity - 1)}
+                      disabled={quantity <= 1}
+                      aria-label={`One less of ${panel.panel_no}`}
+                      className="btn-icon-plain"
                     >
                       <Minus size={18} />
                     </button>
@@ -219,24 +160,24 @@ export default function OrderSection({ showroomName }) {
                       type="number"
                       min="1"
                       inputMode="numeric"
-                      aria-label={`Quantity of ${item.panel.panel_no}`}
-                      value={item.quantity}
-                      onChange={e => updateQuantity(item.panel.id, parseInt(e.target.value) || 1)}
-                      className="field field-sm w-16 text-center tabular-nums"
+                      aria-label={`Quantity of ${panel.panel_no}`}
+                      value={quantity}
+                      onChange={e => updateQuantity(panel.id, parseInt(e.target.value) || 1)}
+                      className="field h-12 w-14 md:w-[72px] px-1 text-center text-[19px] tabular-nums"
                     />
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.panel.id, item.quantity + 1)}
-                      aria-label={`One more of ${item.panel.panel_no}`}
-                      className="btn-icon"
+                      onClick={() => updateQuantity(panel.id, quantity + 1)}
+                      aria-label={`One more of ${panel.panel_no}`}
+                      className="btn-icon-plain"
                     >
                       <Plus size={18} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => removeFromCart(item.panel.id)}
-                      aria-label={`Remove ${item.panel.panel_no} from the order`}
-                      className="btn-icon-plain text-red-700 dark:text-red-400"
+                      onClick={() => removeFromCart(panel.id)}
+                      aria-label={`Remove ${panel.panel_no} from the order`}
+                      className="btn-icon-plain -mr-2"
                     >
                       <Trash2 size={18} />
                     </button>
@@ -246,32 +187,62 @@ export default function OrderSection({ showroomName }) {
             </div>
           </section>
 
+          {/* Phone: panels to add */}
+          <div className="md:hidden">
+            {list.length === 0 ? (
+              <p className="muted py-4 text-center">{searching ? 'Searching...' : 'No panels found'}</p>
+            ) : (
+              <div className="list-card">
+                {list.map(panel => {
+                  const isInCart = cart.some(item => item.panel.id === panel.id)
+                  const isDifferentCreditor = lockedCreditorId && panel.creditor?.id !== lockedCreditorId
+                  return (
+                    <div key={panel.id} className="row min-h-[72px]">
+                      <span className="flex-1 min-w-0 flex flex-col gap-px">
+                        <span className="row-title">{panel.panel_no}</span>
+                        <span className="row-sub break-words">{[panel.design_code, panel.creditor?.name].filter(Boolean).join(', ')}</span>
+                        {isDifferentCreditor && <span className="status-warn text-[15px]">Different creditor</span>}
+                      </span>
+                      {isInCart ? (
+                        <span className="row-sub shrink-0 font-semibold">In order</span>
+                      ) : (
+                        <button type="button" onClick={() => addPanel(panel)} aria-label={`Add ${panel.panel_no}`} className={`${softBtn} !text-base h-11 w-[76px] px-0 shrink-0`}>
+                          Add
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <div>
-            <label htmlFor="order-notes" className="field-label">Notes (optional, goes in the WhatsApp message)</label>
+            <label htmlFor="order-notes" className="field-label">Notes (optional)</label>
             <textarea
               id="order-notes"
               value={orderNotes}
               onChange={e => setOrderNotes(e.target.value)}
               rows={2}
-              placeholder="e.g. Needed by Friday, deliver to godown"
+              placeholder="Urgent, needed by Friday"
               className="field resize-none"
             />
           </div>
+        </div>
+      </div>
 
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <p className="text-[17px] font-semibold tabular-nums">
-              {cart.length} {cart.length === 1 ? 'design' : 'designs'}, {totalQuantity} {totalQuantity === 1 ? 'panel' : 'panels'}
-            </p>
-            <button type="button" onClick={handleSendOrder} className="btn btn-primary btn-lg w-full md:w-auto">
-              Send order on WhatsApp
-            </button>
-          </div>
-        </>
-      )}
-
-      {cart.length === 0 && (
-        <p className="muted py-8 text-center">Search and add panels to start an order.</p>
-      )}
+      <div className="shrink-0 flex flex-col gap-3 px-5 pt-3.5 md:pt-0 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-5 max-md:bg-white max-md:dark:bg-neutral-900 max-md:border-t border-neutral-100 dark:border-neutral-800">
+        <div className="flex items-baseline justify-between gap-3 tabular-nums md:hidden">
+          <span className="muted">{totals.designs}</span>
+          <span className="text-2xl font-semibold leading-tight tracking-tight">{totals.panels}</span>
+        </div>
+        <p className="hidden md:block muted tabular-nums">{totals.designs}, {totals.panels}</p>
+        <button type="button" onClick={handleSendOrder} disabled={cart.length === 0} className="btn btn-primary btn-lg w-full">
+          <MessageSquare size={20} className="hidden md:block" />
+          <span className="md:hidden">Send order on WhatsApp</span>
+          <span className="hidden md:inline">Send on WhatsApp</span>
+        </button>
+      </div>
     </div>
   )
 }

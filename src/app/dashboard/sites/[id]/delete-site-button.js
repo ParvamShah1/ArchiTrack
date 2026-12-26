@@ -3,6 +3,7 @@
 import { deleteSite } from '@/app/actions/sites'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { softDangerBtn } from '../ui'
 
 export default function DeleteSiteButton({ siteId, flatNumber, backHref = '/dashboard/sites' }) {
   const [isDeleting, setIsDeleting] = useState(false)
@@ -25,7 +26,7 @@ export default function DeleteSiteButton({ siteId, flatNumber, backHref = '/dash
   }
 
   return (
-    <button onClick={handleDelete} disabled={isDeleting} className="btn btn-danger w-full md:w-auto">
+    <button type="button" onClick={handleDelete} disabled={isDeleting} className={`${softDangerBtn} w-full md:w-auto`}>
       {isDeleting ? 'Deleting...' : 'Delete site'}
     </button>
   )

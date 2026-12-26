@@ -7,7 +7,6 @@ import { isFeatureEnabled, isWalkinEnabled } from '@/lib/features'
 import { getSalespersons } from '@/app/actions/salespersons'
 import { getPermissions } from '@/lib/permission-guard'
 import { getSitesByCustomer } from '@/app/actions/sites'
-import ScreenHeader from '@/components/ui/screen-header'
 import EditChallanForm from './edit-challan-form'
 import { notFound, redirect } from 'next/navigation'
 
@@ -47,11 +46,6 @@ export default async function EditChallanPage({ params }) {
 
   return (
     <div>
-      {/* Computer: page heading. On a phone the form shows its own, one per step. */}
-      <div className="hidden md:block">
-        <ScreenHeader back={`/dashboard/challans/${id}`} title={`Edit challan ${challan.challan_number}`} />
-      </div>
-
       <EditChallanForm
         letterheads={letterheads}
         saveWalkinCustomers={tenant?.save_walkin_customers === true}

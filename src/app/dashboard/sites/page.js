@@ -11,6 +11,9 @@ import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { Plus, ChevronRight } from 'lucide-react'
 import ScreenHeader from '@/components/ui/screen-header'
+import SearchButton from '@/components/ui/phone-search'
+import { headerBtn } from './ui'
+import { paneRow, paneRowOn, paneRowOff } from './site-pane'
 
 export default function SitesPage() {
   // The chosen customer lives in the URL (?customer=<id>), so Back from one of
@@ -41,69 +44,102 @@ export default function SitesPage() {
     getRecentSiteCustomers().then(data => setRecentCustomers(Array.isArray(data) ? data : []))
   }, [])
 
+  const newSiteHref = selectedCustomer ? `/dashboard/sites/new?customer=${selectedCustomer.id}` : '/dashboard/sites/new'
+
   return (
     <div>
-      <ScreenHeader title="Sites">
-        {selectedCustomer && can('sites.create') && (
-          <Link href={`/dashboard/sites/new?customer=${selectedCustomer.id}`} className="btn btn-primary">
-            <Plus size={20} />
-            Site
-          </Link>
-        )}
-      </ScreenHeader>
-
-      {/* Customer search */}
-      <div className="mb-5">
-        <CustomerSearch onSelectCustomer={setSelectedCustomer} />
+      <div className="md:hidden">
+        <ScreenHeader back={selectedCustomer ? '/dashboard/sites' : '/dashboard/sell'} title="Sites">
+          <SearchButton />
+          {can('sites.create') && (
+            <Link href={newSiteHref} className={headerBtn}>
+              <Plus size={20} />
+              Site
+            </Link>
+          )}
+        </ScreenHeader>
+      </div>
+      <div className="hidden md:block">
+        <ScreenHeader title="Sites" sub="Laminates chosen for each customer, room by room">
+          {can('sites.create') && (
+            <Link href={newSiteHref} className="btn btn-secondary">
+              <Plus size={20} />
+              New site
+            </Link>
+          )}
+        </ScreenHeader>
       </div>
 
-      {selectedCustomer ? (
-        <section>
-          <div className="mb-3">
-            <h2 className="text-[19px] font-semibold leading-tight break-words">{selectedCustomer.name}</h2>
-            <p className="page-sub break-words">
-              {[selectedCustomer.phone, selectedCustomer.email].filter(Boolean).join(', ')}
-            </p>
-          </div>
-          <SitesList customerId={selectedCustomer.id} />
-        </section>
-      ) : (
-        <section className="flex flex-col gap-2.5">
-          <h2 className="section-title">Recently updated</h2>
+      <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(260px,1fr)_minmax(0,2.2fr)] md:gap-[18px] md:items-start">
+        <div className="flex flex-col gap-4 md:gap-2 md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:px-5 md:pt-4 md:pb-3 dark:md:bg-neutral-900 dark:md:border-neutral-800">
+          <CustomerSearch key={customerParam ? 'customer' : 'all'} onSelectCustomer={setSelectedCustomer} />
 
-          {recentCustomers === null ? (
-            <div className="list-card" aria-hidden="true">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="row">
-                  <div className="h-5 w-2/3 rounded bg-neutral-100 dark:bg-white/5 animate-pulse" />
+          <div className={selectedCustomer ? 'hidden md:block' : ''}>
+            {recentCustomers === null ? (
+              <div className="list-card md:border-0 md:px-0" aria-hidden="true">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="row">
+                    <div className="h-5 w-2/3 rounded bg-neutral-100 dark:bg-white/5 animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            ) : recentCustomers.length === 0 ? (
+              <p className="muted py-6">No sites yet. Search a customer above to add their first site.</p>
+            ) : (
+              <>
+                {/* Phone: a heading per customer, their latest site under it */}
+                <div className="flex flex-col gap-4 md:hidden">
+                  {recentCustomers.map(({ customer, latestSite, lastActivity }) => (
+                    <section key={customer.id} className="flex flex-col gap-2.5">
+                      <h2 className="section-title break-words">{customer.name}</h2>
+                      <div className="list-card">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCustomer(customer)}
+                          aria-label={`Sites of ${customer.name}`}
+                          className="row w-full text-left"
+                        >
+                          <span className="flex-1 min-w-0 flex flex-col gap-px">
+                            <span className="row-title">{latestSite.flat_number || latestSite.address}</span>
+                            <span className="row-sub break-words">
+                              {[latestSite.flat_number && latestSite.address, formatDate(lastActivity)].filter(Boolean).join(', ')}
+                            </span>
+                          </span>
+                          <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
+                        </button>
+                      </div>
+                    </section>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : recentCustomers.length === 0 ? (
-            <p className="muted py-6">No sites yet. Search a customer above to add their first site.</p>
-          ) : (
-            <div className="list-card">
-              {recentCustomers.map(({ customer, latestSite, lastActivity }) => (
-                <button
-                  key={customer.id}
-                  type="button"
-                  onClick={() => setSelectedCustomer(customer)}
-                  className="row w-full text-left -mx-1 px-1 rounded-lg hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-                >
-                  <span className="flex-1 min-w-0 flex flex-col gap-px">
-                    <span className="row-title">{customer.name}</span>
-                    <span className="row-sub break-words">
-                      {latestSite.flat_number ? `${latestSite.flat_number}, ` : ''}{latestSite.address}
-                    </span>
-                  </span>
-                  <span className="row-sub shrink-0 tabular-nums">{formatDate(lastActivity)}</span>
-                  <ChevronRight size={20} className="shrink-0 text-neutral-600 dark:text-neutral-400" />
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+
+                {/* Computer: the list beside the sites */}
+                <div className="hidden md:flex flex-col gap-0.5 -mx-2.5">
+                  {recentCustomers.map(({ customer, latestSite, lastActivity }) => (
+                    <button
+                      key={customer.id}
+                      type="button"
+                      onClick={() => setSelectedCustomer(customer)}
+                      aria-pressed={selectedCustomer?.id === customer.id}
+                      className={`${paneRow} ${selectedCustomer?.id === customer.id ? paneRowOn : paneRowOff}`}
+                    >
+                      <span className="font-semibold break-words">{customer.name}</span>
+                      <span className="row-sub break-words">
+                        {[latestSite.flat_number || latestSite.address, formatDate(lastActivity)].filter(Boolean).join(', ')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {selectedCustomer ? (
+          <SitesList customerId={selectedCustomer.id} customer={selectedCustomer} />
+        ) : (
+          <p className="muted hidden md:block py-4">Choose a customer to see their sites.</p>
+        )}
+      </div>
     </div>
   )
 }

@@ -171,7 +171,7 @@ export default function EditPurchaseForm({ purchase, creditors, initialProducts,
 
   const productOptions = products.map(p => ({
     value: p.id,
-    label: `${p.name} — ₹${Number(p.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    label: `${p.name}, ₹${Number(p.rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
   }))
 
   return (

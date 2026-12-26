@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { deletePayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
-import { formatDate } from '@/lib/utils'
-import { Trash2 } from 'lucide-react'
+import { shortDate } from '@/app/dashboard/challans/challan-figures'
 
-export default function PaymentHistory({ payments, customerId, canDelete = true }) {
+/** Deletes a payment after a confirm; `deletingId` is the one being deleted. */
+export function useDeletePayment() {
   const [deletingId, setDeletingId] = useState(null)
   const router = useRouter()
 
@@ -26,23 +26,30 @@ export default function PaymentHistory({ payments, customerId, canDelete = true 
     }
   }
 
-  // "Against Challans #12, #15" / "Against Site: ..." / null for on-account
-  function referenceLabel(payment) {
-    const refNumbers = (payment.challans_ref || []).map(c => c.challan_number)
-    if (refNumbers.length === 0 && payment.challan_id && payment.challan?.challan_number) {
-      refNumbers.push(payment.challan.challan_number)
-    }
-    if (refNumbers.length > 0) {
-      return `Against challan${refNumbers.length > 1 ? 's' : ''} ${refNumbers.map(n => `#${n}`).join(', ')}`
-    }
-    if (payment.challan_id) return 'Against challan'
-    if (payment.site_id) {
-      const site = payment.site
-      const name = site ? `${site.flat_number ? `${site.flat_number}, ` : ''}${site.address}` : ''
-      return `Against site${name ? `: ${name}` : ''}`
-    }
-    return null
+  return { deletingId, handleDelete }
+}
+
+// "Against challans #12, #15" / "Against site: ..." / null for on-account
+export function paymentReference(payment) {
+  const refNumbers = (payment.challans_ref || []).map(c => c.challan_number)
+  if (refNumbers.length === 0 && payment.challan_id && payment.challan?.challan_number) {
+    refNumbers.push(payment.challan.challan_number)
   }
+  if (refNumbers.length > 0) {
+    return `Against challan${refNumbers.length > 1 ? 's' : ''} ${refNumbers.map(n => `#${n}`).join(', ')}`
+  }
+  if (payment.challan_id) return 'Against challan'
+  if (payment.site_id) {
+    const site = payment.site
+    const name = site ? `${site.flat_number ? `${site.flat_number}, ` : ''}${site.address}` : ''
+    return `Against site${name ? `: ${name}` : ''}`
+  }
+  return null
+}
+
+/** Phone: the payments as rows. A computer shows them in the ledger table. */
+export default function PaymentHistory({ payments, canDelete = true }) {
+  const { deletingId, handleDelete } = useDeletePayment()
 
   if (payments.length === 0) {
     return <p className="muted">No payments in this period.</p>
@@ -51,75 +58,39 @@ export default function PaymentHistory({ payments, customerId, canDelete = true 
   const money = (n) => `₹${parseFloat(n).toLocaleString('en-IN')}`
 
   return (
-    <>
-    {/* Phone: rows */}
-    <div className="list-card md:hidden">
-      {payments.map((payment) => (
-        <div key={payment.id} className="row">
-          <div className="flex-1 min-w-0 flex flex-col gap-px">
-            <span className="row-title">{payment.payment_method}</span>
-            <span className="row-sub break-words">
-              {formatDate(payment.payment_date)}, {referenceLabel(payment) || 'On account'}
+    <div className="list-card">
+      {payments.map((payment) => {
+        const body = (
+          <>
+            <span className="flex-1 min-w-0 flex flex-col gap-px">
+              <span className="row-title">{payment.payment_method}</span>
+              <span className="row-sub break-words">
+                {shortDate(payment.payment_date)}, {paymentReference(payment) || 'On account'}
+              </span>
+              {payment.notes && <span className="row-sub break-words">{payment.notes}</span>}
             </span>
-            {payment.notes && <span className="row-sub break-words">{payment.notes}</span>}
-          </div>
-          <span className="row-value shrink-0">{money(payment.amount)}</span>
-          {canDelete && (
+            <span className="shrink-0 flex flex-col items-end text-right">
+              <span className="row-value">{money(payment.amount)}</span>
+              {canDelete && (
+                <span className="text-[15px] font-semibold muted">{deletingId === payment.id ? 'Deleting' : 'Tap to delete'}</span>
+              )}
+            </span>
+          </>
+        )
+        return canDelete ? (
           <button
+            key={payment.id}
             type="button"
             onClick={() => handleDelete(payment.id)}
             disabled={deletingId === payment.id}
-            className="btn-icon-plain -mr-2 text-red-700 dark:text-red-400 disabled:opacity-50"
-            aria-label="Delete payment"
+            className="row w-full text-left"
           >
-            <Trash2 size={20} />
+            {body}
           </button>
-          )}
-        </div>
-      ))}
+        ) : (
+          <div key={payment.id} className="row">{body}</div>
+        )
+      })}
     </div>
-
-    {/* Computer: table */}
-    <div className="card overflow-hidden hidden md:block">
-      <div className="overflow-x-auto">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Method</th>
-            <th>Paid for</th>
-            <th>Notes</th>
-            <th className="num">Amount</th>
-            {canDelete && <th><span className="sr-only">Actions</span></th>}
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map((payment) => (
-            <tr key={payment.id}>
-              <td className="whitespace-nowrap">{formatDate(payment.payment_date)}</td>
-              <td>{payment.payment_method}</td>
-              <td className="muted">{referenceLabel(payment) || 'On account'}</td>
-              <td className="muted">{payment.notes || '—'}</td>
-              <td className="num font-semibold">{money(payment.amount)}</td>
-              {canDelete && (
-              <td className="num">
-                <button
-                  type="button"
-                  onClick={() => handleDelete(payment.id)}
-                  disabled={deletingId === payment.id}
-                  className="btn-icon-plain text-red-700 dark:text-red-400 disabled:opacity-50"
-                  aria-label="Delete payment"
-                >
-                  <Trash2 size={20} />
-                </button>
-              </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-    </div>
-    </>
   )
 }

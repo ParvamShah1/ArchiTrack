@@ -55,8 +55,5 @@ export function periodQuery({ key, from, to }) {
 }
 
 export function inr(n) {
-  const v = Number(n) || 0
-  if (Math.abs(v) >= 10000000) return `₹${(v / 10000000).toFixed(2)} Cr`
-  if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)} L`
-  return `₹${Math.round(v).toLocaleString('en-IN')}`
+  return `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
 }

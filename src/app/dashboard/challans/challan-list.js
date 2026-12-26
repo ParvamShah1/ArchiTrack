@@ -1,50 +1,36 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Eye, Edit, Trash2 } from 'lucide-react'
 import { setSignedCopyReceived } from '@/app/actions/challans'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Pagination from '@/app/components/pagination'
 import DeleteChallanModal from './delete-challan-modal'
 import ChallanSearch from './challan-search'
+import { money, receiptDue, receiptPaid, shortDate } from './challan-figures'
 
-const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-const shortDate = (d) => {
-  const date = new Date(d)
-  const sameYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
-}
 const itemsCount = (c) => c.items_count ?? (c.challan_items?.length || 0)
 
-// Walk-in receipt only part paid at the counter (advance above zero, below
-// total): the amount still due. 0 for everything else.
-function receiptDue(challan) {
-  if (!challan.is_walkin) return 0
-  const paid = Number(challan.advance_paid) || 0
-  const due = (Number(challan.total_amount) || 0) - paid
-  return paid > 0 && due > 0.005 ? due : 0
-}
-
-// Walk-in receipt paid in full at the counter
-function receiptPaid(challan) {
-  if (!challan.is_walkin) return false
-  const paid = Number(challan.advance_paid) || 0
-  return paid > 0 && (Number(challan.total_amount) || 0) - paid <= 0.005
-}
-
-function PaidWord({ challan }) {
+/** What is known about payment: only receipts paid at the counter carry it. */
+export function PaidWord({ challan }) {
   const due = receiptDue(challan)
-  if (due > 0) return <span className="status-warn text-[15px]">{money(due)} due</span>
-  if (receiptPaid(challan)) return <span className="status-ok text-[15px]">Paid</span>
+  if (due > 0) return <span className="status-bad text-[15px]">{money(due)} due</span>
+  if (receiptPaid(challan)) return <span className="muted font-semibold text-[15px]">Paid</span>
   return null
 }
 
 export default function ChallanList({
   challans, canEdit = false, canDelete = false, currentPage, totalCount, pageSize,
-  trackSignedChallans, highlightPendingReceipts, hasSearch, walkinOn = false, today = '', children,
+  trackSignedChallans, highlightPendingReceipts, hasSearch, walkinOn = false, today = '',
+  links = [], selectedId = null, panel = null, children,
 }) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [isOpening, startOpening] = useTransition()
+  const [clickedId, setClickedId] = useState(null)
+  const openId = isOpening ? clickedId : selectedId
   const [togglingId, setTogglingId] = useState(null)
   const [deleting, setDeleting] = useState(null) // { id, number }
   const [filter, setFilter] = useState('all')
@@ -58,6 +44,15 @@ export default function ChallanList({
     } else {
       router.refresh()
     }
+  }
+
+  // Computer: a click on a row shows that challan beside the list
+  function openBeside(id) {
+    if (id === openId || !window.matchMedia('(min-width: 1024px)').matches) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('open', id)
+    setClickedId(id)
+    startOpening(() => router.replace(`${pathname}?${params}`, { scroll: false }))
   }
 
   // Filters work on the challans already loaded for this page
@@ -94,14 +89,19 @@ export default function ChallanList({
 
   return (
     <div className="flex flex-col gap-4">
-      <ChallanSearch placeholder="Search challan no., customer or salesperson" />
+      <div className="md:hidden">
+        <ChallanSearch placeholder="Number, customer or salesperson" />
+      </div>
 
-      {filters.length > 1 && (
-        <div className="chips">
-          {filters.map(f => (
+      {(filters.length > 1 || links.length > 0) && (
+        <div className={`chips ${filters.length > 1 ? '' : 'hidden md:flex'}`}>
+          {filters.length > 1 && filters.map(f => (
             <button key={f.key} type="button" className="chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
               {f.label}
             </button>
+          ))}
+          {links.map(l => (
+            <Link key={l.href} prefetch={false} href={l.href} className="chip hidden md:inline-flex">{l.label}</Link>
           ))}
         </div>
       )}
@@ -144,8 +144,9 @@ export default function ChallanList({
         )}
       </div>
 
-      {/* Computer: table */}
-      <div className="hidden md:block card overflow-hidden">
+      {/* Computer: table, with the picked challan beside it when there is room */}
+      <div className="hidden md:grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_460px]">
+      <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead>
@@ -153,10 +154,10 @@ export default function ChallanList({
                 <th>No.</th>
                 <th>Customer</th>
                 <th>Date</th>
-                <th>Items</th>
+                <th className="lg:hidden xl:table-cell">Items</th>
                 {trackSignedChallans && <th>Signed copy</th>}
                 <th className="num">Total</th>
-                <th><span className="sr-only">Actions</span></th>
+                <th className="lg:hidden"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -166,18 +167,24 @@ export default function ChallanList({
                 </tr>
               ) : (
                 shown.map(challan => (
-                  <tr key={challan.id}>
+                  <tr
+                    key={challan.id}
+                    onClick={(e) => { if (!e.target.closest('a, button')) openBeside(challan.id) }}
+                    className={`lg:cursor-pointer ${openId === challan.id
+                      ? 'lg:[&>td]:!bg-[color-mix(in_srgb,var(--color-brand)_45%,white)] lg:dark:[&>td]:!bg-white/10' : ''}`}
+                  >
                     <td className="whitespace-nowrap font-semibold">
                       <Link prefetch={false} href={`/dashboard/challans/${challan.id}`} className="hover:underline underline-offset-[3px]">
                         {challan.challan_number}
                       </Link>
                     </td>
                     <td>
-                      {challan.customer_name}
+                      <button type="button" onClick={() => openBeside(challan.id)} className="hidden lg:inline text-left">{challan.customer_name}</button>
+                      <span className="lg:hidden">{challan.customer_name}</span>
                       {challan.is_walkin && <span className="muted">, walk-in</span>}
                     </td>
                     <td className="whitespace-nowrap">{shortDate(challan.date)}</td>
-                    <td className="whitespace-nowrap muted">{itemsCount(challan)}</td>
+                    <td className="whitespace-nowrap muted lg:hidden xl:table-cell">{itemsCount(challan)}</td>
                     {trackSignedChallans && (
                       <td className="whitespace-nowrap">
                         <button
@@ -185,7 +192,7 @@ export default function ChallanList({
                           onClick={() => handleToggleSigned(challan)}
                           disabled={!canEdit || togglingId === challan.id}
                           title={canEdit ? 'Click to change' : undefined}
-                          className={`inline-flex items-center min-h-[36px] disabled:cursor-default ${challan.signed_copy_received ? 'status-ok' : 'status-warn'} ${canEdit ? 'hover:underline underline-offset-[3px]' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
+                          className={`inline-flex items-center min-h-[44px] -my-2.5 disabled:cursor-default ${challan.signed_copy_received ? '' : 'status-warn'} ${canEdit ? 'hover:underline underline-offset-[3px]' : ''} ${togglingId === challan.id ? 'opacity-50' : ''}`}
                         >
                           {challan.signed_copy_received ? 'Signed' : 'Not signed'}
                         </button>
@@ -197,7 +204,7 @@ export default function ChallanList({
                         <span className="block"><PaidWord challan={challan} /></span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap">
+                    <td className="whitespace-nowrap lg:hidden">
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           prefetch={false}
@@ -238,6 +245,8 @@ export default function ChallanList({
             </tbody>
           </table>
         </div>
+      </div>
+      <div className={`hidden lg:block sticky top-[146px] max-h-[calc(100dvh-162px)] overflow-y-auto rounded-2xl transition-opacity ${isOpening ? 'opacity-50' : ''}`}>{panel}</div>
       </div>
 
       <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />

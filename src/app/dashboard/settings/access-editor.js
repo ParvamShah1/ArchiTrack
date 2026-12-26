@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { X, RotateCcw } from 'lucide-react'
-import Modal from '@/components/modal'
 import { updateTeamMemberAccess } from '@/app/actions/team'
 import { isFeatureEnabled, hasWholesaleFeature } from '@/lib/features'
+import { SwitchRow } from './switch'
+import { SAVE_BUTTON, PAIR_BUTTON } from './settings-view'
 import {
-  PERMISSION_MODULES, PERMISSION_COLUMNS, PERMISSION_KEYS, roleDefault, resolvePermissions,
+  PERMISSION_MODULES, PERMISSION_KEYS, roleDefault, resolvePermissions,
 } from '@/lib/permissions'
 
 const ROLE_LABEL = { manager: 'Manager', staff: 'Staff', viewer: 'Viewer' }
@@ -21,11 +21,11 @@ function startValues(role, overrides) {
 }
 
 /**
- * Settings → Team → Access: what one member may see and do, module by module.
- * Starts from their role; the owner ticks or unticks boxes. Only modules that
+ * Settings → Team → one person: what they may see and do, module by module.
+ * Starts from their role; the owner flips switches, then saves. Only modules that
  * are switched on for the business are listed.
  */
-export default function AccessEditor({ member, tenant, onClose, onSaved }) {
+export default function AccessEditor({ member, tenant, onSaved }) {
   const [values, setValues] = useState(() => startValues(member.role, member.permissions))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +35,9 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
   const effective = useMemo(() => resolvePermissions(member.role, values), [member.role, values])
   const roleName = ROLE_LABEL[member.role] || member.role
 
-  const modules = useMemo(() => PERMISSION_MODULES
+  const modules = useMemo(() => [...PERMISSION_MODULES]
+    // Challans first: what most staff do all day
+    .sort((a, b) => (b.key === 'challans') - (a.key === 'challans'))
     .filter(m => !m.feature || isFeatureEnabled(tenant, m.feature))
     .map(m => ({
       ...m,
@@ -50,11 +52,11 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
     setValues(v => ({ ...v, [key]: !v[key] }))
   }
 
-  /** Why a box can't be ticked right now, or null. */
+  /** Why a switch can't be turned on right now, or null. */
   function lockedReason(m, p) {
     const view = m.permissions.find(x => x.col === 'view')
-    if (view && p !== view && !p.independent && !effective[view.key]) return `Tick View for ${m.label} first`
-    if (p.needs && !effective[p.needs]) return 'Tick the ledger first'
+    if (view && p !== view && !p.independent && !effective[view.key]) return `Switch on "${view.label}" first`
+    if (p.needs && !effective[p.needs]) return 'Switch on the payment ledger first'
     return null
   }
 
@@ -69,112 +71,50 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
     onSaved?.()
   }
 
-  const box = 'w-6 h-6 shrink-0 rounded accent-neutral-950 dark:accent-neutral-50 disabled:opacity-40'
+  const [picked, setPicked] = useState(null)
+  const current = modules.find(m => m.key === picked) || modules[0]
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-neutral-50 dark:bg-neutral-950 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-[22px] w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
-      <div className="flex items-start justify-between gap-3 px-4 py-4 md:px-6 md:py-5 bg-white dark:bg-neutral-900 border-b border-neutral-100 dark:border-neutral-800">
-        <div className="min-w-0">
-          <h2 className="text-[22px] font-semibold leading-tight">Access</h2>
-          <p className="page-sub break-all">{member.email}</p>
-          <p className="page-sub mt-1">
-            Starts from the <b>{roleName}</b> role. Tick what this person can see and do.
-          </p>
+    <>
+      <section className="flex flex-col gap-2.5">
+        <h3 className="section-title">What they can do in</h3>
+        <div className="chips" role="group" aria-label="Section">
+          {modules.map(m => (
+            <button key={m.key} type="button" className="chip" aria-pressed={m.key === current?.key} onClick={() => setPicked(m.key)}>
+              {m.label}
+            </button>
+          ))}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close"
-          className="btn-icon-plain -mr-2 -mt-1">
-          <X size={22} />
+      </section>
+
+      {current?.permissions.map(p => {
+        const locked = lockedReason(current, p)
+        const changed = effective[p.key] !== roleDefault(member.role, p.key)
+        return (
+          <SwitchRow
+            key={p.key}
+            title={p.label}
+            hint={[locked || p.hint, changed && `Changed from ${roleName}`].filter(Boolean).join('. ') || null}
+            checked={!!effective[p.key]}
+            disabled={!!locked || saving}
+            onChange={() => toggle(p.key)}
+          />
+        )
+      })}
+
+      <p className="muted tabular-nums">
+        {changedCount === 0 ? `Same as ${roleName}.` : `${changedCount} ${changedCount === 1 ? 'change' : 'changes'} from ${roleName}.`} Settings and team always stay with the owner.
+      </p>
+      {error && <p role="alert" className="status-bad">{error}</p>}
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" disabled={saving || changedCount === 0} onClick={() => setValues(startValues(member.role, null))} className={PAIR_BUTTON}>
+          Reset to {roleName}
         </button>
       </div>
-
-      <div className="overflow-y-auto px-4 py-4 md:px-6 md:py-5 flex flex-col gap-5">
-        {modules.map(m => {
-          const columns = PERMISSION_COLUMNS.map(c => ({ ...c, p: m.permissions.find(p => p.col === c.key) })).filter(c => c.p)
-          const extras = m.permissions.filter(p => !p.col)
-          return (
-            <section key={m.key} className="flex flex-col gap-2">
-              <h3 className="section-title">{m.label}</h3>
-              <div className="card px-4 py-1.5">
-
-              <div className="flex flex-wrap gap-x-3">
-                {columns.map(({ key, label, p }) => {
-                  const locked = lockedReason(m, p)
-                  // A column that means something specific here says so (e.g. Salespersons)
-                  const text = m.permissions.length <= 2 ? p.label : label
-                  return (
-                    <label key={key} title={locked || p.hint || p.label}
-                      className={`inline-flex items-center gap-2.5 min-h-[48px] pr-3 text-[17px] font-semibold ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
-                      <input type="checkbox" className={box} checked={!!effective[p.key]} disabled={!!locked || saving}
-                        onChange={() => toggle(p.key)} aria-label={`${m.label}: ${p.label}`} />
-                      <span>{text}</span>
-                      {effective[p.key] !== roleDefault(member.role, p.key) && <Changed />}
-                    </label>
-                  )
-                })}
-              </div>
-
-              {extras.length > 0 && (
-                <div className="border-t border-neutral-100 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {extras.map(p => {
-                    const locked = lockedReason(m, p)
-                    return (
-                      <label key={p.key} title={locked || undefined}
-                        className={`flex items-start gap-3 min-h-[48px] py-3 text-[17px] ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
-                        <input type="checkbox" className={`${box} mt-px`} checked={!!effective[p.key]} disabled={!!locked || saving}
-                          onChange={() => toggle(p.key)} aria-label={`${m.label}: ${p.label}`} />
-                        <span className="min-w-0">
-                          <span className="font-semibold">{p.label}</span>
-                          {effective[p.key] !== roleDefault(member.role, p.key) && <Changed />}
-                          {(locked || p.hint) && (
-                            <span className="block text-[15px] muted">{locked || p.hint}</span>
-                          )}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
-              </div>
-            </section>
-          )
-        })}
-        <p className="text-[15px] muted">
-          Settings (business details, team and access) always stay with the owner.
-        </p>
-      </div>
-
-      <div className="px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6 md:py-4 bg-white dark:bg-neutral-900 border-t border-neutral-100 dark:border-neutral-800 flex flex-col gap-2.5">
-        {error && <p role="alert" className="status-bad">{error}</p>}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-2 flex-1 min-w-[180px] text-[15px] muted tabular-nums">
-            <span>{changedCount === 0 ? `Same as ${roleName}` : `${changedCount} ${changedCount === 1 ? 'change' : 'changes'} from ${roleName}`}</span>
-            {changedCount > 0 && (
-              <button type="button" disabled={saving} onClick={() => setValues(startValues(member.role, null))}
-                className="btn btn-ghost btn-sm h-11">
-                <RotateCcw size={18} /> Reset to {roleName}
-              </button>
-            )}
-          </div>
-          <div className="flex gap-3 w-full md:w-auto">
-            <button type="button" onClick={onClose} disabled={saving}
-              className="btn btn-secondary flex-1 md:flex-none">
-              Cancel
-            </button>
-            <button type="button" onClick={save} disabled={saving}
-              className="btn btn-primary flex-1 md:flex-none">
-              {saving ? 'Saving…' : 'Save access'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-function Changed() {
-  return (
-    <span className="ml-1.5 text-[15px] status-warn">
-      changed
-    </span>
+      <button type="button" onClick={save} disabled={saving} className={SAVE_BUTTON}>
+        {saving ? 'Saving…' : 'Save access'}
+      </button>
+    </>
   )
 }

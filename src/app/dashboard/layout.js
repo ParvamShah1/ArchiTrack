@@ -65,7 +65,7 @@ export default async function DashboardLayout({ children }) {
         />
 
         {/* Phone: room for the bottom tab bar. Desktop: the top bar is sticky. */}
-        <main className="flex-grow w-full min-w-0 px-4 sm:px-6 lg:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-8 print:p-0 print:max-w-none">
+        <main className="flex-grow w-full min-w-0 px-5 sm:px-6 lg:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-8 print:p-0 print:max-w-none">
           <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
         </main>
       </div>

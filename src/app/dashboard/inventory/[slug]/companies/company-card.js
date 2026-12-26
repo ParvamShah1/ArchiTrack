@@ -1,50 +1,32 @@
-'use client'
-
-import { deleteCompany } from '@/app/actions/companies'
 import { Pencil, Trash2 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import DeleteCompanyButton from './delete-company-button'
 
-export default function CompanyCard({ company, slug }) {
-  const router = useRouter()
-
-  async function handleDelete() {
-    if (!confirm(`Delete "${company.name}"? All its stock items are deleted too.`)) {
-      return
-    }
-
-    const result = await deleteCompany(company.id)
-
-    if (result.error) {
-      alert('Could not delete the company: ' + result.error)
-    } else {
-      router.refresh()
-    }
-  }
-
+/** One company in the list: opens the company; on a computer it can also be edited or deleted here. */
+export default function CompanyCard({ company, slug, stock }) {
+  const href = `/dashboard/inventory/${slug}/companies/${company.id}`
   return (
-    <div className="row">
-      <div className="flex-1 min-w-0 flex flex-col gap-px">
-        <span className="row-title">{company.name}</span>
-        <span className="row-sub">
-          {company.show_name_on_items === false ? 'Name hidden on items' : 'Name shown on items'}
+    <div className="flex items-center gap-1">
+      <Link href={href} prefetch={false} className="row flex-1 min-w-0">
+        <span className="flex-1 min-w-0 flex flex-col gap-px">
+          <span className="row-title">{company.name}</span>
+          <span className="row-sub">
+            {company.show_name_on_items === false ? 'Name hidden on items' : 'Name shown on items'}
+          </span>
         </span>
-      </div>
-      <Link
-        href={`/dashboard/inventory/${slug}/companies/${company.id}/edit`}
-        className="btn-icon-plain"
-        aria-label={`Edit ${company.name}`}
-      >
-        <Pencil size={20} />
+        <span className="shrink-0 flex flex-col items-end">
+          <span className="row-value">{stock.toLocaleString('en-IN')}</span>
+          <span className="row-sub font-semibold">in stock</span>
+        </span>
       </Link>
-      <button
-        type="button"
-        onClick={handleDelete}
-        className="btn-icon-plain text-red-700 dark:text-red-400"
-        aria-label={`Delete ${company.name}`}
-      >
-        <Trash2 size={20} />
-      </button>
+      <div className="hidden md:flex items-center pl-3">
+        <Link href={`${href}/edit`} prefetch={false} className="btn-icon-plain" aria-label={`Edit ${company.name}`}>
+          <Pencil size={20} />
+        </Link>
+        <DeleteCompanyButton company={{ id: company.id, name: company.name }} className="btn-icon-plain text-red-700 dark:text-red-400" aria-label={`Delete ${company.name}`}>
+          <Trash2 size={20} />
+        </DeleteCompanyButton>
+      </div>
     </div>
   )
 }

@@ -4,7 +4,6 @@ import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { permissionError } from '@/lib/permission-guard'
 
 // "Show company name on items" checkbox: only read when the form has it, so
@@ -76,7 +75,6 @@ export async function createCompany(formData) {
   const tenantId = await getTenantId()
 
   const productType = formData.get('product_type')
-  const slug = formData.get('slug')
 
   const { data, error } = await supabase
     .from('companies')
@@ -96,7 +94,7 @@ export async function createCompany(formData) {
   await generateInventoryForCompany(data.id, productType, tenantId)
 
   revalidatePath('/dashboard/inventory')
-  redirect(`/dashboard/inventory/${slug}/companies`)
+  return { success: true }
 }
 
 // Update company
@@ -109,7 +107,6 @@ export async function updateCompany(id, formData) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
-  const slug = formData.get('slug')
 
   const showName = showNameFrom(formData)
   const { error } = await supabase
@@ -124,7 +121,7 @@ export async function updateCompany(id, formData) {
   revalidatePath('/dashboard/challans')
   revalidatePath('/dashboard/quotations')
   revalidatePath('/dashboard/purchases')
-  redirect(`/dashboard/inventory/${slug}/companies`)
+  return { success: true }
 }
 
 // Delete company

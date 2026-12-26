@@ -8,11 +8,15 @@ import Pagination from '@/app/components/pagination'
 
 const money = (n) => `₹${Math.abs(n).toLocaleString('en-IN')}`
 
-/** "₹41,567 due" / "₹6,313 Advance" / "₹0": the customer's balance today. */
+/** The balance today, with "due" or "Advance" under it. */
 function Balance({ pending }) {
-  if (pending > 0) return <><span className="row-value">{money(pending)}</span> <span className="status-warn text-[15px]">due</span></>
-  if (pending < 0) return <><span className="row-value">{money(pending)}</span> <span className="status-ok text-[15px]">Advance</span></>
-  return <span className="row-value muted">₹0</span>
+  return (
+    <>
+      <span className="row-value block">{money(pending)}</span>
+      {pending > 0 && <span className="status-bad text-[15px] block">due</span>}
+      {pending < 0 && <span className="status-ok text-[15px] block">Advance</span>}
+    </>
+  )
 }
 
 export default function CustomerList({ customers, isManager, isViewer, canCreate = false, canDelete = false, currentPage, totalCount, pageSize, hasSearch }) {
@@ -27,7 +31,7 @@ export default function CustomerList({ customers, isManager, isViewer, canCreate
       {!hasSearch && canCreate && (
         <Link href="/dashboard/customers/new" className="btn btn-primary">
           <Plus size={20} />
-          Customer
+          New customer
         </Link>
       )}
     </div>
@@ -43,7 +47,7 @@ export default function CustomerList({ customers, isManager, isViewer, canCreate
           <div className="list-card md:hidden">
             {customers.map((customer) => {
               const href = rowHref(customer)
-              const sub = [customer.is_walkin && 'Walk-in', customerPlace(customer), formatPhone(customer.phone)].filter(Boolean).join(' · ')
+              const sub = [customer.is_walkin && 'Walk-in', customerPlace(customer), formatPhone(customer.phone)].filter(Boolean).join(', ')
               const body = (
                 <>
                   <span className="flex-1 min-w-0 flex flex-col gap-px">
@@ -96,7 +100,7 @@ export default function CustomerList({ customers, isManager, isViewer, canCreate
                         ) : (
                           <span className="font-semibold">{customer.name}</span>
                         )}
-                        {customer.is_walkin && <span className="muted"> · Walk-in</span>}
+                        {customer.is_walkin && <span className="muted">, Walk-in</span>}
                         {customerPlace(customer) && (
                           <p className="text-[15px] muted">{customerPlace(customer)}</p>
                         )}

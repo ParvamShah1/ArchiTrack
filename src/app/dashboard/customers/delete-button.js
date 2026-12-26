@@ -1,6 +1,7 @@
 'use client'
 
 import { deleteCustomer } from '@/app/actions/customers'
+import { softDangerBtn } from '@/app/dashboard/challans/styles'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -33,7 +34,7 @@ export default function DeleteCustomerButton({ id, name, variant = 'icon', redir
 
   if (variant === 'full') {
     return (
-      <button type="button" onClick={handleDelete} disabled={isDeleting} className="btn btn-danger w-full md:w-auto">
+      <button type="button" onClick={handleDelete} disabled={isDeleting} className={`${softDangerBtn} h-[50px] text-[17px] w-full`}>
         {isDeleting ? 'Deleting' : 'Delete customer'}
       </button>
     )

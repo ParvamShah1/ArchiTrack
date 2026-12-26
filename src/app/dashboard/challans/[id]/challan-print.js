@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Printer, Share2, Download } from 'lucide-react'
+import { useState } from 'react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
+import { btnGrid, gridBtn } from '../styles'
+import { ToggleCard } from '../ui'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -80,22 +81,15 @@ function buildSharePDF(jsPDF, canvas) {
   return pdf
 }
 
-// `actions` = more buttons for the row (Edit, Return goods); `children` sit
-// between the buttons and the printed copy. Both are screen-only.
-export default function ChallanPrint({ challan, tenant, actions = null, children = null }) {
-  const [isMobile, setIsMobile] = useState(false)
+// Screen-only parts around the printed copy: `top` above the buttons, `actions` =
+// more buttons (Edit, Return goods), `children` = cards under them, `footer` last.
+// On a computer the printed copy sits to the right of all of these.
+export default function ChallanPrint({ challan, tenant, top = null, actions = null, children = null, footer = null }) {
   const [isSharing, setIsSharing] = useState(false)
   // Blank out every rate/amount on the printed copy (for handwritten pricing).
   // Print, PDF and Share all render from the live template, so this one flag
   // covers all three outputs.
   const [hideRates, setHideRates] = useState(false)
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
 
   async function generatePDF() {
     const original = document.querySelector('.print-challan')
@@ -289,53 +283,34 @@ export default function ChallanPrint({ challan, tenant, actions = null, children
   }
 
   return (
-    <div>
-      {/* Action Buttons */}
-      <div className="mb-6 print-hidden flex flex-col gap-3">
-        <div className="flex gap-2.5 flex-wrap">
-          {isMobile && (
-            <button
-              onClick={handleShareWhatsApp}
-              disabled={isSharing}
-              className="btn btn-primary"
-            >
-              <Share2 size={20} />
-              {isSharing ? 'Sharing…' : 'Share'}
-            </button>
-          )}
-          <button
-            onClick={generatePDF}
-            className={`btn ${isMobile ? 'btn-secondary' : 'btn-primary'}`}
-          >
-            <Download size={20} />
-            Download PDF
-          </button>
-          <button
-            onClick={handlePrint}
-            className="btn btn-secondary"
-          >
-            <Printer size={20} />
-            Print
-          </button>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-6 print:block">
+      <div className="print-hidden min-w-0 flex flex-col gap-4">
+        {top}
+        {/* Phones share through the phone's own share sheet; computers download */}
+        <button onClick={handleShareWhatsApp} disabled={isSharing} className="btn btn-primary w-full h-14 text-[19px] md:hidden">
+          {isSharing ? 'Preparing…' : 'Send on WhatsApp'}
+        </button>
+        <button onClick={generatePDF} className="btn btn-primary w-full h-14 text-[19px] hidden md:inline-flex">Download PDF</button>
+        <div className={btnGrid}>
+          <button onClick={generatePDF} className={`${gridBtn} md:hidden`}>Download PDF</button>
+          <button onClick={handlePrint} className={gridBtn}>Print</button>
           {actions}
         </div>
-        <label className="self-start inline-flex items-center gap-3 min-h-[44px] cursor-pointer select-none font-semibold">
-          <input
-            type="checkbox"
-            checked={hideRates}
-            onChange={(e) => setHideRates(e.target.checked)}
-            className="w-6 h-6 accent-brand"
-          />
-          Blank rates and amounts
-        </label>
+        {children}
       </div>
 
-      {children}
-
-      {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
-      <div className="overflow-x-auto print:overflow-visible">
-        <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+      <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 flex flex-col gap-2.5 print:block">
+        <h2 className="section-title print-hidden">Printed copy</h2>
+        <div className="print-hidden">
+          <ToggleCard title="Blank rates and amounts" checked={hideRates} onChange={setHideRates} />
+        </div>
+        {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
+        <div className="overflow-x-auto print:overflow-visible">
+          <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+        </div>
       </div>
+
+      {footer && <div className="print-hidden min-w-0 lg:col-start-1">{footer}</div>}
     </div>
   )
 }
