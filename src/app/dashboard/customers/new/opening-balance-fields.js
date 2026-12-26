@@ -54,7 +54,7 @@ export default function OpeningBalanceFields({ todayStr }) {
 
           {/* Date */}
           <div>
-            <label htmlFor="opening_balance_date" className="field-label">As of date</label>
+            <label htmlFor="opening_balance_date" className="field-label">As on date</label>
             <input
               type="date"
               id="opening_balance_date"

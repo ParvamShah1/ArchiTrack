@@ -62,7 +62,7 @@ export const PERMISSION_MODULES = [
       { key: 'challans.delete', col: 'delete', label: 'Delete challans', roles: OWNER_ONLY },
       { key: 'challans.returns', label: 'Record goods returns', roles: NOT_VIEWER },
       { key: 'challans.returns_delete', label: 'Delete goods returns', roles: OWNER_ONLY },
-      { key: 'challans.pending', label: 'Add and cancel pending items', roles: NOT_VIEWER },
+      { key: 'challans.pending', label: 'Add, deliver and cancel pending items', roles: NOT_VIEWER },
     ],
   },
   {

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getChallan } from '@/app/actions/challans'
 import { rateUnitSuffix } from '@/lib/units'
+import { deliveredQty } from '@/lib/pending-items'
 import { DeleteChallanButton } from './[id]/challan-manage'
 import { challanPaid, challanTotals, money, shortDate } from './challan-figures'
 import { softBtn } from './styles'
@@ -30,7 +31,7 @@ export default async function ChallanPanel({ id, perms, trackSigned, listHref })
       <Link prefetch={false} href={href} className="btn btn-primary h-[50px] text-[17px] mt-3.5">Open, print or PDF</Link>
       <div className="mt-2.5 mb-1.5 flex flex-wrap gap-2.5 [&>*]:flex-1">
         {perms['challans.edit'] && <Link prefetch={false} href={`${href}/edit`} className={small}>Edit</Link>}
-        {perms['challans.returns'] && <Link prefetch={false} href={`${href}/return`} className={small}>Return</Link>}
+        {perms['challans.returns'] && challan.challan_items.some(i => deliveredQty(i) > 0) && <Link prefetch={false} href={`${href}/return`} className={small}>Return</Link>}
         {perms['challans.delete'] && (
           <DeleteChallanButton challanId={id} number={challan.challan_number} backHref={listHref} label="Delete" className="h-11 px-3" />
         )}

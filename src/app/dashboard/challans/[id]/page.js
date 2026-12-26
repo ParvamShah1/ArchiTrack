@@ -1,4 +1,5 @@
 import { getChallan } from '@/app/actions/challans'
+import { getChallanPending } from '@/app/actions/pending-items'
 import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
@@ -7,6 +8,9 @@ import { resolveLetterhead } from '@/lib/utils'
 import ScreenHeader from '@/components/ui/screen-header'
 import { SearchButton } from '@/components/ui/hub'
 import { SignedCopyRow, DeleteChallanButton } from './challan-manage'
+import DeliverPending from '@/components/deliver-pending'
+import { deliveredQty } from '@/lib/pending-items'
+import { formatQty } from '@/lib/stock-levels'
 import ReturnsList from '@/components/returns/returns-list'
 import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
@@ -26,7 +30,10 @@ export default async function ChallanViewPage({ params, searchParams }) {
     getPermissions(),
   ])
   const returns = challan?.returns || []
-  const canRecordReturn = perms['challans.returns']
+  const items = challan?.challan_items || []
+  // Goods billed here and still to be delivered
+  const pending = items.some(l => Number(l.pending_quantity) > 0) ? await getChallanPending(id) : []
+  const canRecordReturn = perms['challans.returns'] && (!pending.length || items.some(l => deliveredQty(l) > 0))
   const returnedTotal = returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
 
   if (!challan) {
@@ -98,6 +105,29 @@ export default async function ChallanViewPage({ params, searchParams }) {
         )}
 
         <FactCard rows={lines} />
+
+        {pending.length > 0 && (
+          <section className="flex flex-col gap-2.5">
+            <div>
+              <h2 className="section-title">Still to deliver</h2>
+              <p className="text-[15px] muted">Already billed on this challan. The printed copy shows what is delivered and what is pending.</p>
+            </div>
+            <ul className="list-card">
+              {pending.map(l => (
+                <li key={l.id} className="row">
+                  <div className="flex-1 min-w-0 flex flex-col gap-px">
+                    <p className="row-title">{l.description}</p>
+                    <p className="row-sub tabular-nums">{formatQty(l.remaining)} of {formatQty(l.quantity)} pending</p>
+                    <p className={`text-[15px] tabular-nums ${l.stock > 0 ? 'status-ok' : 'status-bad'}`}>
+                      {l.stock > 0 ? `${formatQty(l.stock)} in stock` : 'Out of stock'}
+                    </p>
+                  </div>
+                  {perms['challans.pending'] && <DeliverPending line={l} />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {returns.length > 0 && (
           <section className="flex flex-col gap-2.5">

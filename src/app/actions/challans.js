@@ -7,7 +7,7 @@ import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespe
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
 import { permissionError } from '@/lib/permission-guard'
-import { isPendingItemsEnabled, checkPendingLinks, recordPending } from '@/lib/pending-items'
+import { isPendingItemsEnabled, checkPendingLinks, cleanPendingQuantities, deliveredQty, pendingFingerprint, stockShortError, stockTaken } from '@/lib/pending-items'
 import { transliterateToHindi } from '@/lib/transliterate'
 import { isWalkinSavingEnabled, resolveWalkinCustomer, recordWalkinPayment } from '@/lib/walkin-customers'
 import { learnItemNames } from '@/lib/item-names'
@@ -191,6 +191,15 @@ export async function createChallan(formData) {
     const items = JSON.parse(itemsJson)
     await checkPendingLinks(supabase, tenantId, items)
 
+    // Pending items: a line bills the full order; only quantity − pending_quantity
+    // leaves the stock now. Stock is checked before anything is saved.
+    const pendingOn = isPendingItemsEnabled(await getTenant())
+    cleanPendingQuantities(items, pendingOn)
+    if (pendingOn) {
+      const short = await stockShortError(supabase, tenantId, items)
+      if (short) return { error: short }
+    }
+
     // Get tax, transport, and labour values
     // IGST (inter-state) replaces CGST + SGST — never both on one bill
     const igstPercentage = Math.max(parseFloat(formData.get('igst_percentage')) || 0, 0)
@@ -372,6 +381,7 @@ export async function createChallan(formData) {
         challan_id: challan.id,
         description: item.description,
         quantity: item.quantity,
+        pending_quantity: item.pending_quantity,
         rate: item.rate,
         rate_unit: normalizeRateUnit(item.rate_unit),
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
@@ -390,7 +400,7 @@ export async function createChallan(formData) {
     await learnItemNames(supabase, tenantId, items)
 
     // Batch-deduct inventory: fetch all affected rows once, compute deltas, then upsert
-    const inventoryDeductions = items.filter(i => i.inventory_id)
+    const inventoryDeductions = items.filter(i => i.inventory_id && deliveredQty(i) > 0)
     if (inventoryDeductions.length > 0) {
       const invIds = [...new Set(inventoryDeductions.map(i => i.inventory_id))]
 
@@ -407,7 +417,7 @@ export async function createChallan(formData) {
       // Sum requested deductions per inventory_id (same product may appear on multiple lines)
       const deductById = new Map()
       for (const i of inventoryDeductions) {
-        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + deliveredQty(i))
       }
 
       const updates = []
@@ -430,16 +440,6 @@ export async function createChallan(formData) {
       if (updateErr) {
         return { error: 'Failed to update inventory: ' + updateErr.error.message }
       }
-    }
-
-    // Pending items: what the customer ordered beyond the stock is kept as
-    // pending lines for them (the challan itself only bills what went out).
-    const shortLines = items
-      .filter(i => i.inventory_id && Number(i.pending_quantity) > 0)
-      .map(i => ({ inventory_id: i.inventory_id, quantity: Number(i.pending_quantity) }))
-    if (shortLines.length && isPendingItemsEnabled(await getTenant())) {
-      const pendingErr = await recordPending(supabase, tenantId, { customerId, challanId: challan.id, lines: shortLines })
-      if (pendingErr) console.error('Error saving pending items:', pendingErr)
     }
 
     revalidatePath('/dashboard/challans')
@@ -486,8 +486,23 @@ export async function updateChallan(challanId, formData) {
       return { error: 'Failed to fetch challan: ' + fetchError.message }
     }
 
+    // Pending items (see createChallan). A challan that already has pending
+    // goods keeps them even if the feature was switched off since.
+    const pendingOn = isPendingItemsEnabled(await getTenant())
+      || existingChallan.challan_items.some(i => Number(i.pending_quantity) > 0)
+    cleanPendingQuantities(newItems, pendingOn)
+    if (pendingOn) {
+      // Goods delivered since the edit page was opened would be undone by this save
+      const seen = formData.get('seen_pending')
+      if (seen !== null && seen !== pendingFingerprint(existingChallan.challan_items)) {
+        return { error: 'This challan was changed after you opened it (for example, pending goods were delivered). Reload the page and make your edit again.' }
+      }
+      const short = await stockShortError(supabase, tenantId, newItems, stockTaken(existingChallan.challan_items))
+      if (short) return { error: short }
+    }
+
     // 1. Restore inventory for old items — batch fetch + parallel updates
-    const oldDeductions = existingChallan.challan_items.filter(i => i.inventory_id)
+    const oldDeductions = existingChallan.challan_items.filter(i => i.inventory_id && deliveredQty(i) > 0)
     if (oldDeductions.length > 0) {
       const oldIds = [...new Set(oldDeductions.map(i => i.inventory_id))]
       const { data: oldRows } = await supabase
@@ -498,7 +513,7 @@ export async function updateChallan(challanId, formData) {
       const oldQtyById = new Map((oldRows || []).map(r => [r.id, r.quantity]))
       const restoreById = new Map()
       for (const i of oldDeductions) {
-        restoreById.set(i.inventory_id, (restoreById.get(i.inventory_id) || 0) + i.quantity)
+        restoreById.set(i.inventory_id, (restoreById.get(i.inventory_id) || 0) + deliveredQty(i))
       }
 
       await Promise.all(
@@ -684,6 +699,7 @@ export async function updateChallan(challanId, formData) {
         challan_id: challanId,
         description: item.description,
         quantity: item.quantity,
+        pending_quantity: item.pending_quantity,
         rate: item.rate,
         rate_unit: normalizeRateUnit(item.rate_unit),
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
@@ -714,7 +730,7 @@ export async function updateChallan(challanId, formData) {
     await learnItemNames(supabase, tenantId, newItems)
 
     // 6. Batch-deduct inventory for the new items
-    const newDeductions = newItems.filter(i => i.inventory_id)
+    const newDeductions = newItems.filter(i => i.inventory_id && deliveredQty(i) > 0)
     if (newDeductions.length > 0) {
       const newIds = [...new Set(newDeductions.map(i => i.inventory_id))]
 
@@ -730,7 +746,7 @@ export async function updateChallan(challanId, formData) {
       const newQtyById = new Map(newRows.map(r => [r.id, r.quantity]))
       const deductById = new Map()
       for (const i of newDeductions) {
-        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+        deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + deliveredQty(i))
       }
 
       const updates = []
@@ -797,14 +813,12 @@ export async function deleteChallan(id, { restoreStock = false } = {}) {
   if (restoreStock) {
     const { data: lines, error: linesError } = await supabase
       .from('challan_items')
-      .select('inventory_id, quantity')
+      .select('inventory_id, quantity, pending_quantity')
       .eq('challan_id', id)
       .eq('tenant_id', tenantId)
     if (linesError) return { error: linesError.message }
-    for (const l of lines || []) {
-      const qty = Number(l.quantity) || 0
-      if (l.inventory_id && qty > 0) restoreById.set(l.inventory_id, (restoreById.get(l.inventory_id) || 0) + qty)
-    }
+    // Goods still pending never left the stock, so only the delivered part goes back
+    restoreById = stockTaken(lines)
   }
 
   const { error } = await supabase

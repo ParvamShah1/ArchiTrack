@@ -15,6 +15,7 @@ import { useItemNames } from '@/components/item-names/use-item-names'
 import { customerAddress } from '../walkin-customer-fields'
 import ChallanFormView from './challan-form-view'
 import { realItemName } from '@/lib/item-name-key'
+import { autoPending, formStockError } from '@/lib/pending-items'
 
 export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null, sitesEnabled = true, walkinEnabled = true, notice = null }) {
   const router = useRouter()
@@ -238,6 +239,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       newItem.amount = computeAmount(newItem)
     }
 
+    if (pendingEnabled) newItem.pending = autoPending(items, newItem)
+
     // No name to start with → put the cursor in the name box (its list opens)
     if (!description) setFocusItemId(newItem.id)
     setItems([...items, newItem])
@@ -339,11 +342,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
-        // Pending items: more than the stock → bill what's there, keep the rest pending
-        if (pendingEnabled && field === 'quantity' && item.inventory_id && !item.pending_item_id
-            && item.maxQuantity > 0 && value > item.maxQuantity) {
-          updated.quantity = item.maxQuantity
-          updated.pending = value - item.maxQuantity
+        // Pending items: the line bills the full quantity; what the stock can't
+        // cover (or what's typed in Pending) goes out later
+        if (pendingEnabled && field === 'quantity') updated.pending = autoPending(items, updated)
+        if (pendingEnabled && field === 'pending') {
+          updated.pending = Math.min(value, Number(item.quantity) || 0)
+          updated.keepOut = updated.pending > 0 ? item.quantity - updated.pending : null
         }
 
         // Re-derive size from the description. Inventory lines keep their own
@@ -429,16 +433,16 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       return
     }
 
-    if (pendingEnabled && items.some(it => it.pending > 0) && !(isWalkin ? walkinCustomerId : selectedCustomerId)) {
-      alert('Pick a customer to keep items pending')
-      return
-    }
-
     // Validate inventory quantities
-    for (const item of items) {
-      if (item.inventory_id && item.quantity > item.maxQuantity) {
-        alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
-        return
+    if (pendingEnabled) {
+      const short = formStockError(items)
+      if (short) return alert(short)
+    } else {
+      for (const item of items) {
+        if (item.inventory_id && item.quantity > item.maxQuantity) {
+          alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
+          return
+        }
       }
     }
 

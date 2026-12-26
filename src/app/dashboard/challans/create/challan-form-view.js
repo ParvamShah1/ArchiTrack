@@ -24,6 +24,8 @@ import { useCan } from '@/components/permissions-context'
 import { ToggleCard } from '../ui'
 import PickList from './pick-list'
 import WalkinCustomerFields from '../walkin-customer-fields'
+import { deliveredQty, lineStock } from '@/lib/pending-items'
+import { formatQty } from '@/lib/stock-levels'
 
 const PAY_METHODS = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Other']
 
@@ -251,8 +253,9 @@ export default function ChallanFormView({ f }) {
       const unnamed = items.find(it => it.inventory_id && !String(it.description || '').trim())
       if (unnamed) return { step: 2, itemId: String(unnamed.id) }
     }
-    if (f.pendingEnabled && items.some(it => it.pending > 0) && !f.customerId) return { step: 1 }
-    const over = items.find(it => it.inventory_id && it.quantity > it.maxQuantity)
+    const over = f.pendingEnabled
+      ? items.find(it => it.inventory_id && (Number(it.quantity) || 0) - (Number(it.pending) || 0) > lineStock(items, it))
+      : items.find(it => it.inventory_id && it.quantity > it.maxQuantity)
     if (over) return { step: 2, itemId: String(over.id) }
     return null
   }
@@ -304,13 +307,11 @@ export default function ChallanFormView({ f }) {
   // Phone: the − and + beside an item
   function bump(item, by) {
     const now = Number(item.quantity) || 0
-    let next = Math.round((now + by) * 1000) / 1000
+    const next = Math.round((now + by) * 1000) / 1000
     if (next < (item.inventory_id ? 1 : 0.001)) return
-    if (by > 0 && item.inventory_id && item.maxQuantity > 0 && next > item.maxQuantity) {
-      // More than the stock: the extra is kept pending, where the business uses pending items
-      if (!(f.pendingEnabled && !item.pending_item_id)) return
-      next = item.maxQuantity + (Number(item.pending) || 0) + 1
-    }
+    // More than the stock: only where the business keeps the rest pending
+    const keepsPending = f.pendingEnabled && !item.pending_item_id
+    if (by > 0 && item.inventory_id && !keepsPending && item.maxQuantity > 0 && next > item.maxQuantity) return
     f.updateItem(item.id, 'quantity', next)
   }
 
@@ -387,7 +388,7 @@ export default function ChallanFormView({ f }) {
         type="number"
         min={item.inventory_id ? '1' : '0.001'}
         step={item.inventory_id ? '1' : '0.001'}
-        max={item.maxQuantity || undefined}
+        max={f.pendingEnabled && !item.pending_item_id ? undefined : item.maxQuantity || undefined}
         value={item.quantity}
         onChange={(e) => f.updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
         className={className}
@@ -396,12 +397,18 @@ export default function ChallanFormView({ f }) {
     )
   }
 
+  // How much of a part-pending line leaves with the customer today
+  const goingNow = (item) => item.pending > 0
+    ? `${formatQty(deliveredQty({ quantity: item.quantity, pending_quantity: item.pending }))} going now` : null
+
   function pendingInput(item, className) {
     return (
       <input
         type="number"
+        inputMode="numeric"
         min="0"
-        step="1"
+        max={item.quantity || undefined}
+        step="any"
         value={item.pending || ''}
         placeholder="0"
         aria-label="Pending quantity"
@@ -789,6 +796,7 @@ export default function ChallanFormView({ f }) {
                   <label className="block">
                     <span className="field-label">Keep pending (deliver later)</span>
                     {pendingInput(editing, 'field')}
+                    {goingNow(editing) && <span className="block mt-1.5 text-[15px] status-warn tabular-nums">{goingNow(editing)}</span>}
                   </label>
                 )}
                 {f.pendingEnabled && editing.pending_item_id && (
@@ -915,7 +923,7 @@ export default function ChallanFormView({ f }) {
                                   ₹{item.rate || 0}{rateUnitSuffix(item.rate_unit) || '/pc'}{discount}
                                 </span>
                                 {f.pendingEnabled && item.pending > 0 && (
-                                  <span className="text-[15px] status-warn tabular-nums">{item.pending} kept pending</span>
+                                  <span className="text-[15px] status-warn tabular-nums">{formatQty(item.pending)} pending, {goingNow(item)}</span>
                                 )}
                                 {f.pendingEnabled && item.pending_item_id && (
                                   <span className="text-[15px] status-warn">From pending</span>
@@ -962,6 +970,7 @@ export default function ChallanFormView({ f }) {
                                   <label className="mt-1.5 block">
                                     <span className="block text-sm status-warn font-normal mb-1">Keep pending</span>
                                     {pendingInput(item, 'field field-sm')}
+                                    {goingNow(item) && <span className="block mt-1 text-sm status-warn font-normal tabular-nums">{goingNow(item)}</span>}
                                   </label>
                                 )}
                                 {f.pendingEnabled && item.pending_item_id && (

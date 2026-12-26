@@ -223,6 +223,35 @@ async function recordOpeningBalance(supabase, tenantId, customer, type, amount, 
   return error ? error.message : null
 }
 
+// The opening balance already recorded for a customer, or null:
+// { type: 'debit' | 'credit', amount, date, challan_id?, challan_number? }.
+// Only for people who may see balances.
+export async function getCustomerOpeningBalance(customerId) {
+  if (!(await can('customers.ledger'))) return { error: 'Not allowed' }
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+  return findOpeningBalance(supabase, tenantId, customerId)
+}
+
+async function findOpeningBalance(supabase, tenantId, customerId) {
+  const [debit, credit] = await Promise.all([
+    supabase.from('challans').select('id, challan_number, date, total_amount')
+      .eq('tenant_id', tenantId).eq('customer_id', customerId)
+      .ilike('notes', 'Opening balance%').order('date').limit(1),
+    supabase.from('payments').select('id, payment_date, amount')
+      .eq('tenant_id', tenantId).eq('customer_id', customerId)
+      .ilike('notes', 'Opening balance%').order('payment_date').limit(1),
+  ])
+  const error = debit.error || credit.error
+  if (error) return { error: error.message }
+  const c = debit.data[0]
+  if (c) return { data: { type: 'debit', amount: c.total_amount, date: c.date, challan_id: c.id, challan_number: c.challan_number } }
+  const p = credit.data[0]
+  if (p) return { data: { type: 'credit', amount: p.amount, date: p.payment_date } }
+  return { data: null }
+}
+
 // Update customer
 export async function updateCustomer(id, formData) {
   const featureOff = await featureOffError('customers')
@@ -251,14 +280,39 @@ export async function updateCustomer(id, formData) {
   if (sp.error) return { error: sp.error }
   if (sp.salesperson_ids) customerData.salesperson_ids = sp.salesperson_ids
 
-  const { error } = await supabase
+  // Opening balance added to an existing customer. Checked before anything is
+  // saved: it changes what the customer owes, and there can be only one.
+  const obType = formData.get('opening_balance_type')
+  const addOpening = obType === 'debit' || obType === 'credit'
+  const obAmount = Number(formData.get('opening_balance_amount'))
+  const obDate = String(formData.get('opening_balance_date') || '')
+  if (addOpening) {
+    const obDenied = await permissionError('customers.payments')
+    if (obDenied) return { error: obDenied }
+    if (!Number.isFinite(obAmount) || obAmount <= 0) return { error: 'Enter the opening balance amount.' }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(obDate)) return { error: 'Choose the opening balance date.' }
+    const existing = await findOpeningBalance(supabase, tenantId, id)
+    if (existing.error) return { error: existing.error }
+    if (existing.data) return { error: 'This customer already has an opening balance.' }
+  }
+
+  const { data: customer, error } = await supabase
     .from('customers')
     .update(customerData)
     .eq('id', id)
     .eq('tenant_id', tenantId)
+    .select('id, name, phone')
+    .single()
 
   if (error) {
     return { error: error.message }
+  }
+
+  if (addOpening) {
+    const obError = await recordOpeningBalance(supabase, tenantId, customer, obType, obAmount, obDate)
+    if (obError) return { error: `Customer updated, but the opening balance was not added: ${obError}` }
+    revalidatePath(`/dashboard/customers/${id}/payments`)
+    revalidatePath('/dashboard/challans')
   }
 
   revalidatePath('/dashboard/customers')

@@ -1,4 +1,4 @@
-import { getCustomer, updateCustomer } from '@/app/actions/customers'
+import { getCustomer, getCustomerOpeningBalance, updateCustomer } from '@/app/actions/customers'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getTenant } from '@/lib/tenant'
@@ -8,7 +8,10 @@ import { getSalespersons } from '@/app/actions/salespersons'
 import SalespersonPicker from '@/components/salesperson-picker'
 import ScreenHeader from '@/components/ui/screen-header'
 import { GSTIN_INPUT_PATTERN } from '@/lib/gstin'
+import { formatDate } from '@/lib/utils'
 import AddressFields from '../../address-fields'
+import OpeningBalanceFields from '../../new/opening-balance-fields'
+import EditCustomerForm from './edit-customer-form'
 
 export default async function EditCustomerPage({ params }) {
   const { id } = await params
@@ -22,6 +25,10 @@ export default async function EditCustomerPage({ params }) {
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
+  // Changes what the customer owes, so it needs the right to record payments
+  const opening = perms['customers.payments'] ? await getCustomerOpeningBalance(id) : null
+  const todayStr = new Date().toISOString().split('T')[0]
+
   async function handleUpdate(formData) {
     'use server'
     return updateCustomer(id, formData)
@@ -31,7 +38,7 @@ export default async function EditCustomerPage({ params }) {
     <div className="max-w-2xl">
       <ScreenHeader back="/dashboard/customers" backLabel="Back to customers" title="Edit customer" sub={customer.name} />
 
-      <form action={handleUpdate}>
+      <EditCustomerForm action={handleUpdate}>
         <div className="flex flex-col gap-5 md:rounded-2xl md:border md:border-neutral-200 md:bg-white md:p-6 dark:md:border-neutral-800 dark:md:bg-neutral-900">
           {/* Name */}
           <div>
@@ -116,13 +123,30 @@ export default async function EditCustomerPage({ params }) {
               </p>
             </div>
           )}
-        </div>
 
-        <div className="action-bar">
-          <Link href="/dashboard/customers" className="btn btn-secondary btn-lg hidden md:inline-flex">Cancel</Link>
-          <button type="submit" className="btn btn-primary btn-lg">Save customer</button>
+          {/* Opening balance: add one, or show the one already there */}
+          {opening && !opening.error && (opening.data
+            ? <ExistingOpeningBalance opening={opening.data} customerId={id} />
+            : <OpeningBalanceFields todayStr={todayStr} />)}
         </div>
-      </form>
+      </EditCustomerForm>
+    </div>
+  )
+}
+
+function ExistingOpeningBalance({ opening, customerId }) {
+  const isDebit = opening.type === 'debit'
+  return (
+    <div>
+      <p className="field-label">Opening balance</p>
+      <p className="tabular-nums">
+        ₹{Number(opening.amount).toLocaleString('en-IN')} {isDebit ? 'owed by the customer' : 'paid in advance'}, as on {formatDate(opening.date)}
+      </p>
+      <p className="text-[15px] muted mt-1">
+        Recorded {isDebit
+          ? <>on <Link href={`/dashboard/challans/${opening.challan_id}`} className="link">challan {opening.challan_number}</Link></>
+          : <>as a payment in the <Link href={`/dashboard/customers/${customerId}/payments`} className="link">ledger</Link></>}. To change it, delete that entry and add the opening balance here again.
+      </p>
     </div>
   )
 }
