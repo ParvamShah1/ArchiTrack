@@ -9,6 +9,9 @@ export function returnLineKey(line) {
   return `${line.inventory_id || ''}|${String(line.description || '').trim().toLowerCase()}`
 }
 
+// Goods still pending on a line haven't been delivered, so they can't come back
+const pendingOf = (item) => Math.max(0, Number(item.pending_quantity) || 0)
+
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
@@ -27,11 +30,13 @@ export function returnableLines(challanItems = [], previousReturnItems = []) {
       key,
       description: item.description,
       inventory_id: item.inventory_id || null,
+      billed: 0,
       delivered: 0,
       amount: 0,
       returned: 0,
     }
-    row.delivered += qty
+    row.billed += qty
+    row.delivered += Math.max(qty - pendingOf(item), 0)
     row.amount += Number(item.amount) || 0
     byKey.set(key, row)
   }
@@ -39,14 +44,14 @@ export function returnableLines(challanItems = [], previousReturnItems = []) {
     const row = byKey.get(returnLineKey(r))
     if (row) row.returned += Number(r.quantity) || 0
   }
-  return [...byKey.values()].map(row => ({
+  return [...byKey.values()].filter(row => row.delivered > 0).map(row => ({
     key: row.key,
     description: row.description,
     inventory_id: row.inventory_id,
     delivered: row.delivered,
     returned: row.returned,
     returnable: Math.max(row.delivered - row.returned, 0),
-    rate: row.delivered > 0 ? row.amount / row.delivered : 0,
+    rate: row.amount / row.billed,
   }))
 }
 

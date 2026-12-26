@@ -3,7 +3,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { randomUUID } from 'crypto'
-import { getTenantId } from '@/lib/tenant'
+import { getTenant, getTenantId } from '@/lib/tenant'
+import { isPendingItemsEnabled, deliveredQty } from '@/lib/pending-items'
 import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { learnItemNames } from '@/lib/item-names'
 import { realItemName } from '@/lib/item-name-key'
@@ -512,6 +513,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     discount_value: Number(it.discount_value) || 0,
     amount: Number(it.amount) || 0,
     inventory_id: it.inventory_id || null,
+    pending_quantity: 0,
   }))
 
   // Walk-in receipt: no customer, unless the tenant saves walk-in customers —
@@ -538,6 +540,22 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
       salespersonFields = { salesperson_ids: ids, salesperson: text }
     } catch {
       salespersonFields = {}
+    }
+  }
+
+  // Pending items: what the stock can't cover stays pending on the challan
+  if (!isWalkin && isPendingItemsEnabled(await getTenant())) {
+    const ids = [...new Set(challanItems.map(i => i.inventory_id).filter(Boolean))]
+    if (ids.length) {
+      const { data: rows, error: sErr } = await supabase.from('inventory').select('id, quantity').eq('tenant_id', tenantId).in('id', ids)
+      if (sErr) return { error: sErr.message }
+      const left = new Map((rows || []).map(r => [r.id, Math.max(0, Number(r.quantity) || 0)]))
+      for (const i of challanItems) {
+        if (!i.inventory_id) continue
+        const goesOut = Math.min(i.quantity, left.get(i.inventory_id) || 0)
+        left.set(i.inventory_id, (left.get(i.inventory_id) || 0) - goesOut)
+        i.pending_quantity = i.quantity - goesOut
+      }
     }
   }
 
@@ -598,7 +616,7 @@ export async function convertQuotation(quotationId, { isWalkin = false } = {}) {
     const qtyById = new Map((invRows || []).map(r => [r.id, r.quantity]))
     const deductById = new Map()
     for (const i of inventoryDeductions) {
-      deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + i.quantity)
+      deductById.set(i.inventory_id, (deductById.get(i.inventory_id) || 0) + deliveredQty(i))
     }
     await Promise.all(
       [...deductById].map(([id, deduct]) => {

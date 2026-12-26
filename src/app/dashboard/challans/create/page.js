@@ -32,10 +32,14 @@ export default async function CreateChallanPage({ searchParams }) {
   const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
   const salespersons = salespersonsOn ? await getSalespersons() : []
 
-  // Filter only items with stock > 0
   const availableInventory = inventory.filter(item => item.quantity > 0)
 
+  // With pending items on, out-of-stock items can be billed too (listed after
+  // the ones in stock) and stay pending until delivered
   const pendingOn = isPendingItemsEnabled(tenant)
+  const formInventory = pendingOn
+    ? [...availableInventory, ...inventory.filter(item => !(item.quantity > 0))]
+    : availableInventory
   let prefill = null
   let notInStock = 0
   const pendingIds = typeof params?.pending === 'string' ? params.pending.split(',').filter(Boolean) : []
@@ -96,7 +100,7 @@ export default async function CreateChallanPage({ searchParams }) {
       <Suspense>
         <CreateChallanForm
           nextChallanNumber={nextChallanNumber}
-          inventory={availableInventory}
+          inventory={formInventory}
           customers={customers}
           letterheads={letterheads}
           saveWalkinCustomers={tenant?.save_walkin_customers === true}

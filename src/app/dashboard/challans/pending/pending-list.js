@@ -10,6 +10,7 @@ import { useStockOptions } from '@/components/purchases/stock-picker'
 import { formatQty } from '@/lib/stock-levels'
 import { formatDate } from '@/lib/utils'
 import { poStatusText } from '@/lib/purchase-orders'
+import DeliverPending from '@/components/deliver-pending'
 import { addPendingToPO, cancelPendingItem, createPendingItem } from '@/app/actions/pending-items'
 
 const btn = 'inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl font-medium transition-colors disabled:opacity-50'
@@ -26,8 +27,9 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
   const groups = useMemo(() => {
     const m = new Map()
     for (const i of items) {
-      if (!m.has(i.customerId)) m.set(i.customerId, { id: i.customerId, name: i.customerName, lines: [] })
-      m.get(i.customerId).lines.push(i)
+      const key = i.customerId || `name:${i.customerName}`
+      if (!m.has(key)) m.set(key, { id: key, name: i.customerName, lines: [] })
+      m.get(key).lines.push(i)
     }
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name))
   }, [items])
@@ -68,7 +70,12 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
       </div>
 
       {message && (
-        <p className={`mb-4 text-sm ${message.error ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{message.text}</p>
+        <p className={`mb-4 text-sm ${message.error ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+          {message.text}
+          {message.challanId && (
+            <> <Link href={`/dashboard/challans/${message.challanId}`} className="font-medium underline">Print the updated challan</Link></>
+          )}
+        </p>
       )}
 
       {groups.length === 0 ? (
@@ -78,7 +85,9 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
       ) : (
         <div className="space-y-4">
           {groups.map(g => {
-            const ready = g.lines.some(l => (l.stock || 0) > 0)
+            // Goods billed on their challan are delivered from it; only the
+            // rest needs a challan made
+            const ready = g.lines.some(l => !l.billed && (l.stock || 0) > 0)
             return (
               <div key={g.id} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-neutral-200 dark:border-neutral-800">
@@ -105,13 +114,14 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
                           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                             {formatDate(l.createdAt)}
                             {l.challanNumber && (
-                              <> · from <Link href={`/dashboard/challans/${l.challanId}`} className="text-brand hover:underline">{l.challanNumber}</Link></>
+                              <> · {l.billed ? 'billed on' : 'from'} <Link href={`/dashboard/challans/${l.challanId}`} className="text-brand hover:underline">{l.challanNumber}</Link></>
                             )}
+                            {!l.billed && <> · not billed yet</>}
                             {l.delivered > 0 && <> · {formatQty(l.delivered)} of {formatQty(l.quantity)} delivered</>}
                           </p>
                           <p className="text-xs mt-0.5">
                             <span className={inStock ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                              {inStock ? `${formatQty(l.stock)} in stock` : 'Out of stock'}
+                              {inStock ? `${formatQty(l.stock)} in stock, ready to deliver` : 'Out of stock'}
                             </span>
                             {poText && <span className="text-neutral-500 dark:text-neutral-400"> · {poText}</span>}
                           </p>
@@ -131,7 +141,16 @@ export default function PendingList({ items, canOrder, isViewer, customers, cust
                               <ClipboardList size={18} /> {busy === `po-${l.id}` ? 'Adding…' : 'Add to PO'}
                             </button>
                           )}
-                          {!isViewer && (
+                          {!isViewer && l.billed && (
+                            <DeliverPending
+                              line={l}
+                              onDelivered={(line, qty) => setMessage({
+                                text: `Delivered ${formatQty(qty)} of ${line.description} for ${line.customerName}.`,
+                                challanId: line.challanId,
+                              })}
+                            />
+                          )}
+                          {!isViewer && !l.billed && (
                             <button
                               type="button"
                               onClick={() => run(`cancel-${l.id}`, () => cancelPendingItem(l.id), `Remove ${formatQty(l.remaining)} pending of ${l.description} for ${g.name}?`)}
@@ -185,7 +204,7 @@ function AddPendingModal({ customers, customerId: fixedCustomerId, onClose, onAd
   return (
     <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto">
       <h2 className="text-lg font-bold">Add pending item</h2>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 mb-4">For an order you couldn&apos;t bill at all because the item is out of stock.</p>
+      <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 mb-4">For an order you don&apos;t want to bill yet. It is billed when you make its challan.</p>
       <div className="space-y-4">
         <div>
           <label className="block text-sm font-medium mb-1">Customer</label>

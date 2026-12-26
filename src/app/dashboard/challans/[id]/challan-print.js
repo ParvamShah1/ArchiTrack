@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
+import { deliveredQty } from '@/lib/pending-items'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -496,7 +497,14 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 : ''
               return (
               <tr key={item.id}>
-                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">
+                  {item.description}
+                  {Number(item.pending_quantity) > 0 && (
+                    <div className="mt-0.5 text-[10px] font-bold">
+                      Ordered {item.quantity} · Delivered {deliveredQty(item)} · Pending {Number(item.pending_quantity)}
+                    </div>
+                  )}
+                </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {money(item.rate ? `₹${item.rate.toFixed(2)}${rateUnitSuffix(item.rate_unit)}` : '')}

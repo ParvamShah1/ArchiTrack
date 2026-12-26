@@ -19,6 +19,8 @@ import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../walkin-customer-fields'
 import { realItemName } from '@/lib/item-name-key'
+import { autoPending, formStockError } from '@/lib/pending-items'
+import PendingQty from '@/components/pending-qty'
 
 export default function CreateChallanForm({ nextChallanNumber, inventory, customers, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, prefill = null, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
@@ -242,6 +244,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       newItem.amount = computeAmount(newItem)
     }
 
+    if (pendingEnabled) newItem.pending = autoPending(items, newItem)
+
     // No name to start with → put the cursor in the name box (its list opens)
     if (!description) setFocusItemId(newItem.id)
     setItems([...items, newItem])
@@ -343,11 +347,12 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
-        // Pending items: more than the stock → bill what's there, keep the rest pending
-        if (pendingEnabled && field === 'quantity' && item.inventory_id && !item.pending_item_id
-            && item.maxQuantity > 0 && value > item.maxQuantity) {
-          updated.quantity = item.maxQuantity
-          updated.pending = value - item.maxQuantity
+        // Pending items: the line bills the full quantity; what the stock can't
+        // cover (or what's typed in Pending) goes out later
+        if (pendingEnabled && field === 'quantity') updated.pending = autoPending(items, updated)
+        if (pendingEnabled && field === 'pending') {
+          updated.pending = Math.min(value, Number(item.quantity) || 0)
+          updated.keepOut = updated.pending > 0 ? item.quantity - updated.pending : null
         }
 
         // Re-derive size from the description. Inventory lines keep their own
@@ -433,16 +438,16 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       return
     }
 
-    if (pendingEnabled && items.some(it => it.pending > 0) && !(isWalkin ? walkinCustomerId : selectedCustomerId)) {
-      alert('Pick a customer to keep items pending')
-      return
-    }
-
     // Validate inventory quantities
-    for (const item of items) {
-      if (item.inventory_id && item.quantity > item.maxQuantity) {
-        alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
-        return
+    if (pendingEnabled) {
+      const short = formStockError(items)
+      if (short) return alert(short)
+    } else {
+      for (const item of items) {
+        if (item.inventory_id && item.quantity > item.maxQuantity) {
+          alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
+          return
+        }
       }
     }
 
@@ -852,26 +857,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                         type="number"
                         min={item.inventory_id ? '1' : '0.001'}
                         step={item.inventory_id ? '1' : '0.001'}
-                        max={item.maxQuantity || undefined}
+                        max={pendingEnabled && !item.pending_item_id ? undefined : item.maxQuantity || undefined}
                         value={item.quantity}
                         onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
                       {pendingEnabled && item.inventory_id && !item.pending_item_id && (
-                        <label className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                          <span className="whitespace-nowrap">Pending</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={item.pending || ''}
-                            placeholder="0"
-                            aria-label="Pending quantity"
-                            onChange={(e) => updateItem(item.id, 'pending', Math.max(0, parseInt(e.target.value) || 0))}
-                            className="w-full min-w-[56px] px-2 py-1.5 text-base md:text-sm border border-amber-300 dark:border-amber-500/40 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          />
-                        </label>
+                        <PendingQty item={item} onChange={(v) => updateItem(item.id, 'pending', v)} />
                       )}
                       {item.pending_item_id && (
                         <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">From pending</p>
@@ -1227,26 +1220,14 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
                           type="number"
                           min={item.inventory_id ? '1' : '0.001'}
                           step={item.inventory_id ? '1' : '0.001'}
-                          max={item.maxQuantity || undefined}
+                          max={pendingEnabled && !item.pending_item_id ? undefined : item.maxQuantity || undefined}
                           value={item.quantity}
                           onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                           required
                         />
                         {pendingEnabled && item.inventory_id && !item.pending_item_id && (
-                          <label className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                            <span className="whitespace-nowrap">Pending</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={item.pending || ''}
-                              placeholder="0"
-                              aria-label="Pending quantity"
-                              onChange={(e) => updateItem(item.id, 'pending', Math.max(0, parseInt(e.target.value) || 0))}
-                              className="w-full min-w-[56px] px-2 py-1.5 text-base md:text-sm border border-amber-300 dark:border-amber-500/40 rounded-lg text-center bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                            />
-                          </label>
+                          <PendingQty item={item} onChange={(v) => updateItem(item.id, 'pending', v)} />
                         )}
                         {item.pending_item_id && (
                           <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">From pending</p>

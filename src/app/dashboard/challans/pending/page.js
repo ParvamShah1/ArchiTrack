@@ -30,7 +30,7 @@ export default async function PendingItemsPage({ searchParams }) {
         Pending items{customer ? ` · ${customer.name}` : ''}
       </h1>
       <p className="text-neutral-600 dark:text-neutral-400 mt-1 mb-6 max-w-2xl">
-        What customers ordered that wasn&apos;t in stock. Make the challan when the stock comes in — whatever isn&apos;t delivered stays pending.
+        What customers ordered that wasn&apos;t in stock. When the stock comes in, tap Deliver to send it on the same challan. If the customer cancels, edit the challan and lower the quantity.
       </p>
       {result.error ? (
         <p className="text-red-600 dark:text-red-400">{result.error}</p>

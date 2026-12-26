@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import EditChallanForm from './edit-challan-form'
 import { notFound, redirect } from 'next/navigation'
+import { isPendingItemsEnabled } from '@/lib/pending-items'
 
 export default async function EditChallanPage({ params }) {
   const { id } = await params
@@ -42,9 +43,14 @@ export default async function EditChallanPage({ params }) {
     .filter(item => item.inventory_id)
     .map(item => item.inventory_id)
 
-  const availableInventory = inventory.filter(item =>
-    item.quantity > 0 || challanInventoryIds.includes(item.id)
-  )
+  // Pending items: everything can be picked; out-of-stock items come last.
+  // A challan with pending goods keeps them if the feature was switched off.
+  const pendingOn = isPendingItemsEnabled(tenant)
+  const pendingEnabled = pendingOn || challan.challan_items.some(i => Number(i.pending_quantity) > 0)
+
+  const inStockOrHere = (item) => item.quantity > 0 || challanInventoryIds.includes(item.id)
+  const availableInventory = inventory.filter(inStockOrHere)
+  if (pendingOn) availableInventory.push(...inventory.filter(item => !inStockOrHere(item)))
 
   return (
     <div>
@@ -74,6 +80,7 @@ export default async function EditChallanPage({ params }) {
         salespersonsEnabled={salespersonsOn}
         salespersons={salespersons}
         canAddSalesperson={perms['salespersons.manage']}
+        pendingEnabled={pendingEnabled}
         challan={challan}
         inventory={availableInventory}
         customers={customers}

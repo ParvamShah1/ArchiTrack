@@ -1,8 +1,12 @@
 import { getChallan } from '@/app/actions/challans'
+import { getChallanPending } from '@/app/actions/pending-items'
 import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { ArrowLeft, Printer, Edit, StickyNote, Undo2 } from 'lucide-react'
+import DeliverPending from '@/components/deliver-pending'
+import { deliveredQty } from '@/lib/pending-items'
+import { formatQty } from '@/lib/stock-levels'
 import ReturnsList from '@/components/returns/returns-list'
 import ChallanPrint from './challan-print'
 import { notFound } from 'next/navigation'
@@ -20,7 +24,10 @@ export default async function ChallanViewPage({ params, searchParams }) {
     getPermissions(),
   ])
   const returns = challan?.returns || []
-  const canRecordReturn = perms['challans.returns']
+  const lines = challan?.challan_items || []
+  // Goods billed here and still to be delivered
+  const pending = lines.some(l => Number(l.pending_quantity) > 0) ? await getChallanPending(id) : []
+  const canRecordReturn = perms['challans.returns'] && (!pending.length || lines.some(l => deliveredQty(l) > 0))
   const returnedTotal = returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
 
   if (!challan) {
@@ -78,6 +85,31 @@ export default async function ChallanViewPage({ params, searchParams }) {
             <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Notes</h2>
           </div>
           <p className="text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">{challan.notes}</p>
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className="mb-8 print:hidden bg-white dark:bg-neutral-900 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-5">
+          <h2 className="text-lg font-bold text-brand">Still to deliver</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            Billed on this challan. The copy below shows what is delivered and what is pending.
+          </p>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {pending.map(l => (
+              <li key={l.id} className="flex flex-col sm:flex-row sm:items-center gap-3 py-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium break-words">{l.description}</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                    {formatQty(l.remaining)} of {formatQty(l.quantity)} pending ·{' '}
+                    <span className={l.stock > 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                      {l.stock > 0 ? `${formatQty(l.stock)} in stock` : 'Out of stock'}
+                    </span>
+                  </p>
+                </div>
+                {perms['challans.pending'] && <DeliverPending line={l} />}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

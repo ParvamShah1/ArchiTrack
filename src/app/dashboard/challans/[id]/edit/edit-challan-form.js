@@ -18,8 +18,10 @@ import SalespersonPicker from '@/components/salesperson-picker'
 import TaxModeSwitch from '@/components/tax-mode-switch'
 import WalkinCustomerFields, { customerAddress } from '../../walkin-customer-fields'
 import { realItemName } from '@/lib/item-name-key'
+import { autoPending, deliveredQty, formStockError, pendingFingerprint, stockTaken } from '@/lib/pending-items'
+import PendingQty from '@/components/pending-qty'
 
-export default function EditChallanForm({ challan, inventory, customers, initialSites, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
+export default function EditChallanForm({ challan, inventory, customers, initialSites, letterheads = [], saveWalkinCustomers = false, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, pendingEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -49,6 +51,9 @@ export default function EditChallanForm({ challan, inventory, customers, initial
 
   const [date, setDate] = useState(challan.date || todayLocal())
 
+  // What this challan already took out of stock: free for its own lines again
+  const [heldStock] = useState(() => stockTaken(challan.challan_items))
+
   // Initialize items from existing challan items
   const [items, setItems] = useState(
     challan.challan_items.map((item, index) => {
@@ -71,9 +76,13 @@ export default function EditChallanForm({ challan, inventory, customers, initial
         discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
         discount_value: item.discount_value || 0,
         amount: item.amount || 0,
-        maxQuantity: item.inventory_id
-          ? (inv ? inv.quantity + item.quantity : item.quantity)
-          : null,
+        // Pending goods: saved as they are; what already went out stays out
+        // when the quantity is changed
+        pending: Number(item.pending_quantity) || 0,
+        keepOut: Number(item.pending_quantity) > 0 ? deliveredQty(item) : null,
+        maxQuantity: !item.inventory_id ? null
+          : pendingEnabled ? (Number(inv?.quantity) || 0) + (heldStock.get(item.inventory_id) || 0)
+          : inv ? inv.quantity + item.quantity : item.quantity,
         warehouseName: inv?.warehouse?.name || null
       }
     })
@@ -226,7 +235,7 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
-      maxQuantity: inventoryItem.quantity,
+      maxQuantity: inventoryItem.quantity + (pendingEnabled ? heldStock.get(inventoryItem.id) || 0 : 0),
       warehouseName: inventoryItem.warehouse?.name || null
     }
 
@@ -237,6 +246,8 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       newItem.recalled = hit
       newItem.amount = computeAmount(newItem)
     }
+
+    if (pendingEnabled) newItem.pending = autoPending(items, newItem)
 
     // No name to start with → put the cursor in the name box (its list opens)
     if (!description) setFocusItemId(newItem.id)
@@ -338,6 +349,14 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       if (item.id === id) {
         const updated = { ...item, [field]: value }
 
+        // Pending items: the line bills the full quantity; what the stock can't
+        // cover (or what's typed in Pending) goes out later
+        if (pendingEnabled && field === 'quantity') updated.pending = autoPending(items, updated)
+        if (pendingEnabled && field === 'pending') {
+          updated.pending = Math.min(value, Number(item.quantity) || 0)
+          updated.keepOut = updated.pending > 0 ? item.quantity - updated.pending : null
+        }
+
         // Re-derive size from the description. Inventory lines keep their own
         // measurement; ones without it (e.g. grade × thickness) take a size typed in.
         if (field === 'description') {
@@ -420,10 +439,15 @@ export default function EditChallanForm({ challan, inventory, customers, initial
     }
 
     // Validate inventory quantities
-    for (const item of items) {
-      if (item.inventory_id && item.quantity > item.maxQuantity) {
-        alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
-        return
+    if (pendingEnabled) {
+      const short = formStockError(items)
+      if (short) return alert(short)
+    } else {
+      for (const item of items) {
+        if (item.inventory_id && item.quantity > item.maxQuantity) {
+          alert(`Insufficient stock for ${item.description}. Available: ${item.maxQuantity}`)
+          return
+        }
       }
     }
 
@@ -466,8 +490,10 @@ export default function EditChallanForm({ challan, inventory, customers, initial
       rate_unit: normalizeRateUnit(item.rate_unit),
       discount_type: item.discount_type === 'percentage' ? 'percentage' : 'amount',
       discount_value: item.discount_value,
-      amount: item.amount
+      amount: item.amount,
+      pending_quantity: pendingEnabled && item.inventory_id ? (Number(item.pending) || 0) : 0
     }))))
+    if (pendingEnabled) formData.append('seen_pending', pendingFingerprint(challan.challan_items))
 
     const result = await updateChallan(challan.id, formData)
 
@@ -824,12 +850,15 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                         type="number"
                         min={item.inventory_id ? '1' : '0.001'}
                         step={item.inventory_id ? '1' : '0.001'}
-                        max={item.maxQuantity || undefined}
+                        max={pendingEnabled && !item.pending_item_id ? undefined : item.maxQuantity || undefined}
                         value={item.quantity}
                         onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-neutral-900"
                         required
                       />
+                      {pendingEnabled && item.inventory_id && !item.pending_item_id && (
+                        <PendingQty item={item} onChange={(v) => updateItem(item.id, 'pending', v)} />
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Rate</label>
@@ -1179,12 +1208,15 @@ export default function EditChallanForm({ challan, inventory, customers, initial
                           type="number"
                           min={item.inventory_id ? '1' : '0.001'}
                           step={item.inventory_id ? '1' : '0.001'}
-                          max={item.maxQuantity || undefined}
+                          max={pendingEnabled && !item.pending_item_id ? undefined : item.maxQuantity || undefined}
                           value={item.quantity}
                           onChange={(e) => updateItem(item.id, 'quantity', (item.inventory_id ? parseInt(e.target.value) : parseFloat(e.target.value)) || 0)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                           required
                         />
+                        {pendingEnabled && item.inventory_id && !item.pending_item_id && (
+                          <PendingQty item={item} onChange={(v) => updateItem(item.id, 'pending', v)} />
+                        )}
                       </td>
                       <td className="px-4 py-3 align-top">
                         <div className="flex gap-1 items-center">
