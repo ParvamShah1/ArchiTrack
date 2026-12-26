@@ -65,7 +65,7 @@ export default function OpeningBalanceFields({ todayStr }) {
           {/* Date */}
           <div>
             <label htmlFor="opening_balance_date" className="block text-sm font-medium mb-2">
-              As of Date <span className="text-red-500">*</span>
+              As on Date <span className="text-red-500">*</span>
             </label>
             <input
               type="date"
