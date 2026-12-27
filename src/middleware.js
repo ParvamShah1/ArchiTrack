@@ -15,12 +15,49 @@ function isExemptRoute(pathname) {
     pathname.startsWith('/dev')
 }
 
+// The app has two designs that share everything except their screens: the new
+// one (src/app/(main)/dashboard) and the old one (src/app/(classic)/classic/
+// dashboard). Both use the same /dashboard addresses; the cookie ui=old picks
+// the old screens for people who switched back.
+const OLD_UI_PREFIX = '/classic'
+const onDashboard = (pathname) => pathname === '/dashboard' || pathname.startsWith('/dashboard/')
+
+// /switch-ui?to=old or ?to=new, linked from both designs
+function switchUi(request) {
+  const res = NextResponse.redirect(new URL('/dashboard', request.url))
+  if (request.nextUrl.searchParams.get('to') === 'old') {
+    res.cookies.set('ui', 'old', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 })
+  } else {
+    res.cookies.delete('ui')
+  }
+  return res
+}
+
+function wantsOldUi(request) {
+  if (!onDashboard(request.nextUrl.pathname)) return false
+  // A save goes back to the design its page came from, even if another tab has
+  // switched since: old pages mark their requests with x-ui.
+  if (request.headers.has('next-action')) return request.headers.get('x-ui') === 'old'
+  return request.cookies.get('ui')?.value === 'old'
+}
+
+// Carry on to the page, with the request's headers and cookies as they are now
+function openPage(request) {
+  const init = { request: { headers: request.headers } }
+  if (!wantsOldUi(request)) return NextResponse.next(init)
+  const url = request.nextUrl.clone()
+  url.pathname = OLD_UI_PREFIX + url.pathname
+  return NextResponse.rewrite(url, init)
+}
+
 export async function middleware(request) {
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  })
+  if (request.nextUrl.pathname === '/switch-ui') return switchUi(request)
+  // The old screens have no address of their own
+  if (request.method === 'GET' && request.nextUrl.pathname.startsWith(OLD_UI_PREFIX + '/')) {
+    return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
+
+  let response = openPage(request)
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -34,9 +71,7 @@ export async function middleware(request) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )
-          response = NextResponse.next({
-            request,
-          })
+          response = openPage(request)
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           )
@@ -180,7 +215,7 @@ export async function middleware(request) {
     // redirect loop.
     const tenantIdValue = memberships[0].tenant_id
     request.cookies.set('x-tenant-id', tenantIdValue)
-    response = NextResponse.next({ request })
+    response = openPage(request)
     response.cookies.set('x-tenant-id', tenantIdValue, {
       path: '/',
       httpOnly: true,

@@ -15,7 +15,7 @@ export default function SupplierChoice({ creditors, value, onChange, noneLabel }
   const few = creditors.length <= MAX_CHIPS
   return (
     <div>
-      <span className="field-label">Supplier</span>
+      <span className="section-title block mb-2.5">Supplier</span>
       {(few || noneLabel) && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Supplier">
           {noneLabel && chip('', noneLabel)}

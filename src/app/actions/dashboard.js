@@ -16,13 +16,13 @@ import {
  * Returns:
  *   - total_sales_month: sum of challan total_amount in current month
  *   - last_month_sales: same, previous month (for % comparison)
- *   - pending_payments: sum across customers of (billed - paid). Only for manager/owner.
+ *   - pending_payments: sum across customers of (billed - returned - paid). Only for manager/owner.
  *   - pending_invoice_count: number of customers with positive pending balance
  *   - inventory_total: sum of quantity across inventory rows
  *   - inventory_breakdown: short string like "PLY · MDF · LAM"
  *   - active_customers: count of customers
  *   - new_customers_month: customers added this month
- *   - sales_by_day: [{ day: 'Mon', amount: 12345 }, ...] for last 9 days
+ *   - sales_by_day: [{ day: 'Mon', date: 21, amount: 12345 }, ...] for last 9 days
  *   - recent_challans: 3 most recent
  */
 export async function getDashboardStats() {
@@ -54,8 +54,7 @@ export async function getDashboardStats() {
   const [
     monthChallansRes,
     prevChallansRes,
-    allChallansRes,
-    allPaymentsRes,
+    balancesRes,
     invRowsRes,
     activeCustomersRes,
     newCustomersMonthRes,
@@ -72,10 +71,7 @@ export async function getDashboardStats() {
       .gte('date', startOfPrevMonth)
       .lte('date', endOfPrevMonth),
     isManager
-      ? supabase.from('challans').select('customer_id, total_amount').eq('tenant_id', tenantId)
-      : noop,
-    isManager
-      ? supabase.from('payments').select('customer_id, amount').eq('tenant_id', tenantId)
+      ? supabase.from('customers').select('total_billed, total_paid, total_returned').eq('tenant_id', tenantId).gt('total_billed', 0)
       : noop,
     supabase.from('inventory').select('quantity, product_type').eq('tenant_id', tenantId),
     supabase.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId),
@@ -101,18 +97,9 @@ export async function getDashboardStats() {
   let pending_payments = 0
   let pending_invoice_count = 0
   if (isManager) {
-    const billed = {}
-    for (const c of allChallansRes.data || []) {
-      if (!c.customer_id) continue
-      billed[c.customer_id] = (billed[c.customer_id] || 0) + (parseFloat(c.total_amount) || 0)
-    }
-    const paid = {}
-    for (const p of allPaymentsRes.data || []) {
-      if (!p.customer_id) continue
-      paid[p.customer_id] = (paid[p.customer_id] || 0) + (parseFloat(p.amount) || 0)
-    }
-    for (const cid of Object.keys(billed)) {
-      const pending = billed[cid] - (paid[cid] || 0)
+    // The balances the customer list shows: billed, less goods returned and paid
+    for (const c of balancesRes.data || []) {
+      const pending = (parseFloat(c.total_billed) || 0) - (parseFloat(c.total_returned) || 0) - (parseFloat(c.total_paid) || 0)
       if (pending > 0) {
         pending_payments += pending
         pending_invoice_count += 1
@@ -136,7 +123,7 @@ export async function getDashboardStats() {
     const slot = dayMap.get(key)
     if (slot) slot.amount += parseFloat(c.total_amount) || 0
   }
-  const sales_by_day = days.map(d => ({ day: d.day, amount: d.amount }))
+  const sales_by_day = days.map(d => ({ day: d.day, date: Number(d.iso.slice(8)), amount: d.amount }))
 
   return {
     total_sales_month,
@@ -152,4 +139,35 @@ export async function getDashboardStats() {
     recent_challans: recentChallansRes.data || [],
     is_manager: isManager,
   }
+}
+
+/**
+ * Overview, Money: the customers who owe the most (same balance as the customer
+ * list) and the total owed to creditors. Each part needs its ledger permission;
+ * without it the part comes back empty (`owing: []`, `toPay: null`).
+ */
+export async function getMoneyOwed({ limit = 4 } = {}) {
+  const tenantId = await getTenantId()
+  if (!tenantId) return { owing: [], toPay: null }
+  const [seeCustomers, seeCreditors, supabase] = await Promise.all([can('customers.ledger'), can('creditors.ledger'), createClient()])
+  const none = Promise.resolve({ data: null })
+
+  const [customers, purchases, payments] = await Promise.all([
+    seeCustomers
+      ? supabase.from('customers').select('id, name, area, total_billed, total_paid, total_returned').eq('tenant_id', tenantId).gt('total_billed', 0)
+      : none,
+    seeCreditors ? supabase.from('purchases').select('total_amount').eq('tenant_id', tenantId).not('creditor_id', 'is', null) : none,
+    seeCreditors ? supabase.from('creditor_payments').select('amount').eq('tenant_id', tenantId) : none,
+  ])
+
+  const num = (v) => parseFloat(v) || 0
+  const owing = (customers.data || [])
+    .map(c => ({ id: c.id, name: c.name, area: c.area, due: num(c.total_billed) - num(c.total_returned) - num(c.total_paid) }))
+    .filter(c => c.due >= 1)
+    .sort((a, b) => b.due - a.due)
+    .slice(0, limit)
+  const toPay = purchases.data && payments.data
+    ? purchases.data.reduce((s, p) => s + num(p.total_amount), 0) - payments.data.reduce((s, p) => s + num(p.amount), 0)
+    : null
+  return { owing, toPay }
 }

@@ -12,7 +12,7 @@ export default function ThemeToggle({ className = '' }) {
       onClick={toggle}
       aria-label="Toggle theme"
       title="Toggle theme"
-      className={`relative inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-full border border-neutral-200 bg-white text-neutral-950 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-50 dark:hover:bg-white/5 transition-colors ${className}`}
+      className={`relative inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-xl border border-neutral-200 bg-white text-neutral-950 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-50 dark:hover:bg-white/5 transition-colors ${className}`}
     >
       {/* Icon visibility driven by CSS .dark variant on <html> — keeps SSR/CSR markup identical */}
       <Sun

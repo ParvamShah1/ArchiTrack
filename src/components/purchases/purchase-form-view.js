@@ -69,6 +69,7 @@ export default function PurchaseFormView({
   submitLabel,
   submittingLabel,
 }) {
+  const creditorChips = creditors.length > 0 && creditors.length <= MAX_CHIPS
   const numberField = (
     <div>
       <label htmlFor="purchase-number" className="field-label">
@@ -91,7 +92,7 @@ export default function PurchaseFormView({
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         {selectedCreditorId && !loadingProducts && productOptions.length > 0 && productOptions.length <= MAX_CHIPS ? (
           <div className="flex-1 min-w-0">
-            <span id="purchase-products" className="field-label">Product (optional)</span>
+            <span id="purchase-products" className="section-title block mb-2.5">Product (optional)</span>
             <div className="chips" role="group" aria-labelledby="purchase-products">
               {productOptions.map(o => (
                 <button key={o.value} type="button" onClick={() => onAddProduct(o.value)} className="chip">{o.label}</button>
@@ -133,8 +134,8 @@ export default function PurchaseFormView({
       {!receiving && (
         <div className="flex flex-col gap-4 md:card md:p-6 md:grid md:grid-cols-2">
           <div className="min-w-0">
-            <span id="purchase-creditor" className="field-label">Creditor</span>
-            {creditors.length > 0 && creditors.length <= MAX_CHIPS ? (
+            <span id="purchase-creditor" className={creditorChips ? 'section-title block mb-2.5' : 'field-label'}>Creditor</span>
+            {creditorChips ? (
               <div className="chips" role="group" aria-labelledby="purchase-creditor">
                 {creditors.map(c => (
                   <button key={c.id} type="button" onClick={() => { if (c.id !== selectedCreditorId) onCreditorChange(c.id) }} disabled={creditorLocked} aria-pressed={selectedCreditorId === c.id} className="chip">
@@ -211,11 +212,11 @@ export default function PurchaseFormView({
 
       <div className="action-bar">
         {receiving && (
-          <div className="flex items-baseline justify-between gap-3 md:mr-auto md:self-center">
-            <span className="muted">Pieces</span>
-            <span className="text-2xl font-semibold leading-none tabular-nums">
+          <div className="bar-fact md:mr-auto md:self-center">
+            <span>Pieces</span>
+            <b>
               {items.reduce((n, i) => n + (parseFloat(i.quantity) || 0), 0).toLocaleString('en-IN')}
-            </span>
+            </b>
           </div>
         )}
         <button type="button" onClick={onCancel} className="btn btn-secondary btn-lg hidden md:inline-flex">
@@ -225,8 +226,6 @@ export default function PurchaseFormView({
           {isSubmitting ? submittingLabel : submitLabel}
         </button>
       </div>
-      {/* Room for the taller bar */}
-      {receiving && <div className="h-6 md:hidden" aria-hidden="true" />}
     </form>
   )
 }

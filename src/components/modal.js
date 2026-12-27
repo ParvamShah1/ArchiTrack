@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const DEFAULT_PANEL =
-  'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-[22px] p-5 md:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto'
+  'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-[20px] p-5 md:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto'
 
 /**
  * Portal-based modal shell.

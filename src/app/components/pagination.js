@@ -36,7 +36,7 @@ export default function Pagination({ currentPage, totalCount, pageSize, pagePara
   const from = (currentPage - 1) * pageSize + 1
   const to = Math.min(currentPage * pageSize, totalCount)
 
-  const base = 'inline-flex items-center justify-center min-w-11 h-11 px-3 rounded-full tabular-nums transition-colors'
+  const base = 'inline-flex items-center justify-center min-w-11 h-11 px-3 rounded-xl tabular-nums transition-colors'
   const btn = `${base} border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-white/5`
   const active = `${base} bg-neutral-950 text-white dark:bg-neutral-50 dark:text-neutral-950 font-semibold`
 

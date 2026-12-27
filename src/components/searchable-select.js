@@ -149,7 +149,7 @@ export default function SearchableSelect({
               tabIndex={-1}
               aria-label="Clear"
               onClick={(e) => { e.stopPropagation(); pick(null) }}
-              className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
+              className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-xl text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
             >
               <X size={18} />
             </span>
@@ -184,7 +184,7 @@ export default function SearchableSelect({
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); pick(null) }}
-            className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
+            className="grid place-items-center w-11 h-11 -my-2 -mx-2 shrink-0 rounded-xl text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
             tabIndex={-1}
           >
             <X size={18} />
@@ -220,14 +220,14 @@ export default function SearchableSelect({
                 onKeyDown={handleKeyDown}
                 placeholder="Type to search..."
                 aria-label="Search options"
-                className="w-full h-11 pl-11 pr-11 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-full text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-600 dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full h-11 pl-11 pr-11 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-600 dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => { setQuery(''); panelSearchRef.current?.focus() }}
                   aria-label="Clear search"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-full text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 grid place-items-center w-11 h-11 rounded-xl text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-50"
                 >
                   <X size={16} />
                 </button>

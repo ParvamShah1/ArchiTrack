@@ -55,8 +55,16 @@ The owner can change what each non-owner member may see and do (Settings → Tea
 - Owner always has everything. A module's `view` off switches off the rest of that module. Settings, team and challan headers stay owner-only (role check).
 - New feature → add its permissions to `PERMISSION_MODULES` with role defaults; the Access screen picks them up.
 
+### Two designs (new UI and old UI)
+The new design is the default; "Switch back to old UI" sets the cookie `ui=old` on that device (`/switch-ui?to=old|new`, handled in `src/middleware.js`). Both use the same `/dashboard/...` addresses: middleware rewrites them to `/classic/dashboard/...` for `ui=old`.
+- **New:** `src/app/(main)/` (also login, admin, landing), `src/components/`, `tailwind.config.js`.
+- **Old:** `src/app/(classic)/classic/dashboard/`, plus `src/classic/` for components that differ, `tailwind.classic.config.js`. Bug fixes only, no new features.
+- **Shared:** `src/app/actions/`, `src/lib/`, and the components both import. Old screens still call these, so keep action arguments and return values working for both.
+- Each design has its own root layout and stylesheet, so moving between them is a full page load.
+- To retire the old design: delete `src/app/(classic)`, `src/classic`, `tailwind.classic.config.js`, `old-ui-link.js` and its uses, and the old-UI part of the middleware.
+
 ### Route Structure
-All app routes are under `src/app/`:
+App routes are under `src/app/(main)/` (the folder in brackets is not part of the address):
 - `/login` — auth page (generic branding)
 - `/onboard` — new business setup form
 - `/select-tenant` — tenant picker (for users with multiple businesses)

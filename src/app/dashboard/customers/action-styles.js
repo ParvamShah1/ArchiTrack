@@ -1,4 +1,0 @@
-// Buttons at the top of a detail screen. Phone: the main one across the screen,
-// the rest two to a row. Computer: normal buttons in one row.
-export const mainBtn = 'btn btn-primary w-full h-14 text-[19px] md:w-auto md:h-12 md:text-base'
-export const actionBtn = 'btn btn-secondary h-auto min-h-[50px] px-2.5 py-1 whitespace-normal text-center leading-tight md:min-h-0 md:h-12 md:px-[22px] md:py-0 md:whitespace-nowrap'

@@ -22,6 +22,8 @@ export const NAV_TABS = [
         { key: 'pending', label: 'Pending items', hint: 'Goods still to deliver', href: '/dashboard/challans/pending', feature: 'challans', permission: 'challans.pending', when: isPendingItemsEnabled },
         { key: 'returns', label: 'Goods return', hint: 'Take goods back and give credit', href: '/dashboard/challans/returns', feature: 'challans', permission: 'challans.returns' },
         { key: 'payments', label: 'Payments', hint: 'All money received', href: '/dashboard/payments', feature: 'customers', permission: 'customers.ledger' },
+        // Phone only: the computer has it as a tab on the challans page
+        { key: 'unsigned', label: 'Not signed', hint: 'Signed copies still to collect', href: '/dashboard/challans?filter=unsigned', feature: 'challans', permission: 'challans.view', when: (tenant) => tenant?.track_signed_challans === true },
       ],
     }],
   },
@@ -110,6 +112,21 @@ export function quickActions(tenant, permissions) {
     actions.push({ key: 'payment', label: 'Take payment', href: '/dashboard/customers' })
   }
   return actions
+}
+
+/** The "New" menu in the computer's top bar. */
+export function newLinks(tenant, permissions) {
+  const may = (feature, permission) => [].concat(feature).every(k => isFeatureEnabled(tenant, k)) && !!permissions?.[permission]
+  return [
+    may('challans', 'challans.create') && { key: 'challans', label: 'Challan', href: '/dashboard/challans/create' },
+    may('challans', 'challans.create') && isWalkinEnabled(tenant) && { key: 'walkin', label: 'Walk-in receipt', href: '/dashboard/challans/create?walkin=true' },
+    may('quotations', 'quotations.create') && { key: 'quotations', label: 'Quotation', href: '/dashboard/quotations/create' },
+    may('customers', 'customers.payments') && { key: 'payments', label: 'Payment received', href: '/dashboard/customers' },
+    may('customers', 'customers.create') && { key: 'customers', label: 'Customer', href: '/dashboard/customers/new' },
+    may('sites', 'sites.create') && { key: 'sites', label: 'Site', href: '/dashboard/sites/new' },
+    may(['purchases', 'purchase_orders'], 'purchases.orders') && { key: 'purchase-orders', label: 'Purchase order', href: '/dashboard/purchases/orders' },
+    may('purchases', 'purchases.create') && { key: 'purchases', label: 'Purchase bill', href: '/dashboard/purchases/create' },
+  ].filter(Boolean)
 }
 
 // Longest prefix wins, so /dashboard/purchases/orders/suppliers is "suppliers"

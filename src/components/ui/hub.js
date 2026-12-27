@@ -33,6 +33,7 @@ export const NAV_ICONS = {
   pending: drawn('M12 7.5V12l3 2M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0'),
   returns: drawn('M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2'),
   payments: RupeeIcon,
+  unsigned: drawn('M3 20h18M4 15c3-1 5.500-9 8-9 2 0-2.500 8-1 8s2-3 3.500-3 .5 2.500 2 2.500 1.500-1 2.500-1'),
   inventory: LayersIcon,
   'stock-alerts': drawn('M12 4l9 16H3zM12 10v4M12 17v.2'),
   'stock-levels': drawn('M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4'),
@@ -61,7 +62,7 @@ export const SETTINGS_ICONS = {
 /** Search covers customers and challans, so it shows when either is open to the member. */
 export const canSearchShop = (tabs) => tabs.some(t => t.links.some(l => l.key === 'challans' || l.key === 'customers'))
 
-/** The round search button at the top right of a screen. */
+/** The search button at the top right of a screen. */
 export function SearchButton() {
   return (
     <Link href="/dashboard/search" prefetch={false} aria-label="Search everything" className="btn-icon">
@@ -109,7 +110,7 @@ export function PageTitle({ title, sub, children }) {
   return (
     <header className="flex items-center justify-between gap-3 min-h-[48px] mb-4">
       <div className="min-w-0">
-        <h1 className="text-2xl md:text-[28px] font-semibold leading-tight tracking-tight break-words">{title}</h1>
+        <h1 className="page-title">{title}</h1>
         {sub && <p className="text-[15px] text-neutral-600 dark:text-neutral-400">{sub}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
@@ -126,7 +127,7 @@ export function Hub({ tab, action, badges = {}, search = false, children }) {
     <div className="max-w-3xl">
       <PageTitle title={tab.label}>{search && <SearchButton />}</PageTitle>
       {action && (
-        <Link href={action.href} prefetch={false} className="flex items-center justify-center w-full md:w-auto md:inline-flex md:px-8 h-14 mb-4 rounded-full bg-brand hover:bg-brand-dark text-brand-contrast text-[19px] font-semibold transition-colors">
+        <Link href={action.href} prefetch={false} className="flex items-center justify-center w-full md:w-auto md:inline-flex md:px-8 h-14 mb-4 rounded-xl bg-brand hover:bg-brand-dark text-brand-contrast text-[19px] font-semibold transition-colors">
           {action.label}
         </Link>
       )}

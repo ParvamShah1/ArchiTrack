@@ -38,7 +38,7 @@ export async function getPanels() {
 
 const PANELS_PAGE_SIZE = 50
 
-export async function getPanelsPage({ page = 1, search = '', pageSize = PANELS_PAGE_SIZE } = {}) {
+export async function getPanelsPage({ page = 1, search = '', category = '', pageSize = PANELS_PAGE_SIZE } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -55,6 +55,7 @@ export async function getPanelsPage({ page = 1, search = '', pageSize = PANELS_P
     const cleaned = search.replace(/[%_,()]/g, '').trim()
     if (cleaned) query = query.or(`panel_no.ilike.%${cleaned}%,design_code.ilike.%${cleaned}%`)
   }
+  if (/^[0-9a-f-]{36}$/i.test(category)) query = query.eq('category_id', category)
 
   const { data, count, error } = await query.order('panel_no').range(from, to)
   if (error) {

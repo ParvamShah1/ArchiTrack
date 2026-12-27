@@ -11,7 +11,7 @@ export async function getPanelCategories() {
 
   const { data, error } = await supabase
     .from('panel_categories')
-    .select('*')
+    .select('*, panels(count)')
     .eq('tenant_id', tenantId)
     .order('sort_order')
     .order('name')
