@@ -143,7 +143,7 @@ export default function SalespersonPicker({
       {ids.length === 0 && legacy && (
         <>
           <input type="hidden" name="salesperson_legacy" value={legacy} />
-          <div className="flex items-center gap-2 text-[15px] status-warn font-normal">
+          <div className="flex items-center gap-2 text-[15px] max-md:text-[13px] status-warn font-normal">
             <span className="min-w-0 flex-1">Old entry: <span className="font-semibold">“{legacy}”</span> is kept as typed until you pick a salesperson.</span>
             <button type="button" onClick={clearLegacy}
               className="btn btn-ghost btn-sm shrink-0">
@@ -162,9 +162,9 @@ export default function SalespersonPicker({
         )
       )}
       {list.length === 0 && !canAdd && (
-        <p className="text-[15px] muted">No salespersons yet. The owner can add them in Settings → Salespersons.</p>
+        <p className="text-[15px] max-md:text-[13px] muted">No salespersons yet. The owner can add them in Settings → Salespersons.</p>
       )}
-      {error && <p className="text-[15px] status-bad">{error}</p>}
+      {error && <p className="text-[15px] max-md:text-[13px] status-bad">{error}</p>}
     </div>
   )
 }

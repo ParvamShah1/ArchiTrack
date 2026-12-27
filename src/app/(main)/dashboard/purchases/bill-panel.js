@@ -13,13 +13,13 @@ export default async function BillPanel({ id, canPay, canEdit, canDelete }) {
 
   return (
     <div className="p-5 flex flex-col gap-3">
-      <h2 className="text-[17px] font-semibold">{purchase.purchase_number ? `Bill ${purchase.purchase_number}` : 'Purchase bill'}</h2>
+      <h2 className="text-[17px] max-md:text-[15px] font-semibold">{purchase.purchase_number ? `Bill ${purchase.purchase_number}` : 'Purchase bill'}</h2>
       <p className="page-sub">
         {creditorName}, {shortDate(purchase.date)}
         {purchase.rates_pending && <span className="status-warn">, rates pending</span>}
       </p>
       {canPay && purchase.creditor?.id && (
-        <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary h-[50px] text-[17px]">
+        <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]">
           <span className="truncate">Pay {creditorName}</span>
         </Link>
       )}

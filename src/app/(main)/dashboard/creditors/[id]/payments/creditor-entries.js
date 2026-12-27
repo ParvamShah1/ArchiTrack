@@ -29,7 +29,7 @@ export default function CreditorEntries({ purchases, payments, canDelete = true 
       onClick={() => handleDelete(p.id)}
       disabled={deletingId === p.id}
       aria-label={`Delete payment of ${rupees(p.amount)}`}
-      className={`min-h-[32px] text-[15px] font-semibold hover:underline underline-offset-[3px] text-[#B42318] dark:text-red-400 disabled:opacity-50 ${className}`}
+      className={`min-h-[32px] text-[15px] max-md:text-[13px] font-semibold hover:underline underline-offset-[3px] text-[#B42318] dark:text-red-400 disabled:opacity-50 ${className}`}
     >
       {deletingId === p.id ? 'Deleting…' : 'Delete'}
     </button>
@@ -57,7 +57,7 @@ export default function CreditorEntries({ purchases, payments, canDelete = true 
                   </span>
                   <span className="shrink-0 flex flex-col items-end text-right">
                     <span className="row-value">{rupees(p.total_amount)}</span>
-                    {p.rates_pending && <span className="text-[15px] status-warn">Rates pending</span>}
+                    {p.rates_pending && <span className="text-[15px] max-md:text-[13px] status-warn">Rates pending</span>}
                   </span>
                 </Link>
               ))}
@@ -90,7 +90,7 @@ export default function CreditorEntries({ purchases, payments, canDelete = true 
       </div>
 
       <section className="card overflow-hidden hidden md:block">
-        <h2 className="px-5 py-4 text-[17px] font-semibold">Purchase bills and payments</h2>
+        <h2 className="px-5 py-4 text-[17px] max-md:text-[15px] font-semibold">Purchase bills and payments</h2>
         {entries.length === 0 ? (
           <p className="muted px-5 pb-5">No purchases or payments recorded.</p>
         ) : (

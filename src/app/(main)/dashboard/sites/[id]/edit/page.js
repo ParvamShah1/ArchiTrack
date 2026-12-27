@@ -31,7 +31,7 @@ export default async function EditSitePage({ params }) {
         <div className="flex flex-col gap-4 md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:p-6 dark:md:bg-neutral-900 dark:md:border-neutral-800">
           <div>
             <p className="field-label">Customer</p>
-            <p className="text-[18px] font-semibold break-words">
+            <p className="text-[18px] max-md:text-[15px] font-semibold break-words">
               {[site.customer.name, site.customer.phone].filter(Boolean).join(', ')}
             </p>
             <p className="page-sub mt-1">The customer of a site cannot be changed.</p>

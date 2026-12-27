@@ -66,7 +66,7 @@ export default async function ChallansPage({ searchParams }) {
         <ScreenHeader back="/dashboard/sell" backLabel="Back to Sell" title="Challans">
           <span className="contents md:hidden"><SearchButton /></span>
           {canCreate && (
-            <Link prefetch={false} href="/dashboard/challans/create" className="btn btn-primary h-[46px] gap-1.5 pl-3 pr-4 md:hidden">
+            <Link prefetch={false} href="/dashboard/challans/create" className="btn btn-primary h-[46px] max-md:h-[44px] gap-1.5 pl-3 pr-4 md:hidden">
               <Plus size={20} />
               Challan
             </Link>

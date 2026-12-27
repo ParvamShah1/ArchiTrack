@@ -53,12 +53,12 @@ export function SettingsViewProvider({ children }) {
 /** Top of a settings screen: back arrow, title, a line under it, buttons on the right. */
 export function SettingsHeader({ onBack, title, sub, search = false, className = '', children }) {
   return (
-    <header className={`flex items-center gap-2 min-h-[48px] ${className}`}>
+    <header className={`page-top flex items-center gap-2 min-h-[48px] max-md:min-h-[44px] ${className}`}>
       <button type="button" onClick={onBack} aria-label="Back" className="btn-icon-plain -ml-3">
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div className="flex-1 min-w-0">
-        <h1 className="text-2xl md:text-xl font-semibold leading-tight tracking-tight break-words">{title}</h1>
+        <h1 className="text-2xl max-md:text-[20px] md:text-xl font-semibold leading-tight tracking-tight break-words">{title}</h1>
         {sub && <p className="page-sub break-all leading-[1.35]">{sub}</p>}
       </div>
       {search && <span className="md:hidden"><SearchButton /></span>}
@@ -82,13 +82,13 @@ export function SubScreen({ name, title, sub, search = false, children }) {
 }
 
 // The pale lime button (a screen's second action) and the pale red one
-export const SOFT_BUTTON = 'btn w-full md:w-auto md:self-start h-[50px] text-[17px] bg-[#EFF9CB] text-neutral-950 hover:bg-[#E5F2B8] dark:bg-white/10 dark:text-neutral-50 dark:hover:bg-white/15 disabled:opacity-50'
-export const SOFT_DANGER = 'btn w-full md:w-auto md:self-start h-[50px] text-[17px] bg-[#FBEAE7] text-[#B42318] hover:bg-[#F7DCD7] dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 disabled:opacity-50'
+export const SOFT_BUTTON = 'btn w-full md:w-auto md:self-start h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] bg-[#EFF9CB] text-neutral-950 hover:bg-[#E5F2B8] dark:bg-white/10 dark:text-neutral-50 dark:hover:bg-white/15 disabled:opacity-50'
+export const SOFT_DANGER = 'btn w-full md:w-auto md:self-start h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] bg-[#FBEAE7] text-[#B42318] hover:bg-[#F7DCD7] dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 disabled:opacity-50'
 // A form's Save, pinned to the bottom of a phone. .save-bar hides the tab bar
 // under it (globals.css), since these forms share their address with the list.
 export const SAVE_BAR = 'action-bar save-bar md:justify-start md:mt-0'
 export const SAVE_BUTTON = 'btn btn-primary btn-lg'
-export const PAIR_BUTTON = 'btn btn-secondary h-[50px] px-2.5'
+export const PAIR_BUTTON = 'btn btn-secondary h-[50px] max-md:h-[44px] px-2.5'
 
 /** A row in a .list-card that opens something (or just states a fact without onClick). */
 export function ItemRow({ title, sub, value, valueSub, onClick, disabled, label }) {

@@ -62,7 +62,7 @@ export default async function PurchasesPage({ searchParams }) {
                 </span>
                 <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
                   <span className="row-value">{rupees(p.total_amount)}</span>
-                  {p.rates_pending && <span className="text-[15px] status-warn">Rates pending</span>}
+                  {p.rates_pending && <span className="text-[15px] max-md:text-[13px] status-warn">Rates pending</span>}
                 </span>
               </Link>
             ))}

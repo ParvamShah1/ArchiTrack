@@ -63,7 +63,7 @@ export default function StockAlertsList({ out, low, coming = null, lowFirst = fa
                     </span>
                     <span className="shrink-0 flex flex-col items-end">
                       <span className="row-value">{formatQty(o.pending)}</span>
-                      <span className="status-warn text-[15px]">coming</span>
+                      <span className="status-warn text-[15px] max-md:text-[13px]">coming</span>
                     </span>
                   </Link>
                 </li>
@@ -80,7 +80,7 @@ export default function StockAlertsList({ out, low, coming = null, lowFirst = fa
                 <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item" aria-label="Search item" />
               </label>
               {companies.length > 1 && (
-                <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
+                <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] max-md:h-[44px] md:w-64">
                   <option value="">All companies</option>
                   {companies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
@@ -110,7 +110,7 @@ export default function StockAlertsList({ out, low, coming = null, lowFirst = fa
                     </div>
                     <span className="shrink-0 self-start flex flex-col items-end">
                       <span className="row-value">{formatQty(a.quantity)}</span>
-                      <span className={`text-[15px] ${g.tone}`}>left</span>
+                      <span className={`text-[15px] max-md:text-[13px] ${g.tone}`}>left</span>
                     </span>
                   </li>
                 ))}
@@ -148,9 +148,9 @@ export default function StockAlertsList({ out, low, coming = null, lowFirst = fa
       )}
 
       <div className="grid grid-cols-2 gap-2.5 md:flex">
-        <Link href="/dashboard/inventory/stock-levels" className="btn btn-secondary h-[50px] px-2.5 md:h-12 md:px-[22px]">Stock levels</Link>
+        <Link href="/dashboard/inventory/stock-levels" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5 md:h-12 md:px-[22px]">Stock levels</Link>
         {showPurchaseOrders && (
-          <Link href="/dashboard/purchases/orders" className="btn btn-secondary h-[50px] px-2.5 md:h-12 md:px-[22px]">Purchase orders</Link>
+          <Link href="/dashboard/purchases/orders" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5 md:h-12 md:px-[22px]">Purchase orders</Link>
         )}
       </div>
     </div>
@@ -164,7 +164,7 @@ function POCell({ alert }) {
   const [error, setError] = useState('')
   if (alert.po) {
     return (
-      <Link href={`/dashboard/purchases/orders/${alert.po.poId}`} className="link text-[15px] inline-flex items-center min-h-[44px] md:min-h-0">
+      <Link href={`/dashboard/purchases/orders/${alert.po.poId}`} className="link text-[15px] max-md:text-[13px] inline-flex items-center min-h-[44px] md:min-h-0">
         {poStatusText(alert.po)}
       </Link>
     )
@@ -179,10 +179,10 @@ function POCell({ alert }) {
   }
   return (
     <span className="inline-flex items-center gap-2 flex-wrap">
-      <button type="button" onClick={add} disabled={busy} className="link text-[15px] inline-flex items-center min-h-[44px] md:btn md:btn-secondary md:btn-sm md:min-h-0 md:no-underline disabled:opacity-50">
+      <button type="button" onClick={add} disabled={busy} className="link text-[15px] max-md:text-[13px] inline-flex items-center min-h-[44px] md:btn md:btn-secondary md:btn-sm md:min-h-0 md:no-underline disabled:opacity-50">
         {busy ? 'Adding…' : 'Add to order'}
       </button>
-      {error && <span className="status-bad text-[15px]">{error}</span>}
+      {error && <span className="status-bad text-[15px] max-md:text-[13px]">{error}</span>}
     </span>
   )
 }

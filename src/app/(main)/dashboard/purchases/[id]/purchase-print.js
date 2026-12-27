@@ -147,7 +147,7 @@ export default function PurchasePrint({ purchase, tenant, actions = null, downlo
     <div>
       <div className="flex flex-col gap-4 print-hidden">
         <div className={BTN_GRID}>
-          <button type="button" onClick={generatePDF} className={downloadPrimary ? 'btn btn-primary min-h-[50px]' : BTN_CELL}>Download PDF</button>
+          <button type="button" onClick={generatePDF} className={downloadPrimary ? 'btn btn-primary min-h-[50px] max-md:min-h-[44px]' : BTN_CELL}>Download PDF</button>
           <button type="button" onClick={handlePrint} className={BTN_CELL}>Print</button>
           {actions}
         </div>
@@ -180,7 +180,7 @@ function PurchaseTemplate({ purchase, tenant }) {
   const roundOff = +(roundedTotal - rawTotal).toFixed(2)
 
   return (
-    <div className="print-purchase w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+    <div className="print-purchase text-base w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         <div className="text-center mb-4">

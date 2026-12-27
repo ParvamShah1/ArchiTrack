@@ -50,7 +50,7 @@ export default function SuppliersEditor({ productTypes, companies, creditors }) 
                 type="button"
                 onClick={() => setOpen(o => ({ ...o, [t.id]: !o[t.id] }))}
                 aria-expanded={!!open[t.id]}
-                className="w-full min-h-[48px] py-2 flex items-center justify-between gap-2 text-left muted"
+                className="w-full min-h-[48px] max-md:min-h-[44px] py-2 flex items-center justify-between gap-2 text-left muted"
               >
                 <span>
                   {list.length} compan{list.length === 1 ? 'y' : 'ies'}
@@ -83,7 +83,7 @@ function SupplierRow({ name, supplier, onClick }) {
         <span className="row-title">{name}</span>
         <span className="row-sub break-words">{supplier}</span>
       </span>
-      <span className="shrink-0 text-[15px] font-semibold muted">Change</span>
+      <span className="shrink-0 text-[15px] max-md:text-[13px] font-semibold muted">Change</span>
     </button>
   )
 }

@@ -11,7 +11,7 @@ import PhoneSearch from './phone-search'
  */
 export default function ScreenHeader({ back, backLabel = 'Back', title, sub, search = false, children }) {
   return (
-    <header className="flex items-center gap-2 min-h-[48px] mb-4 md:mb-5 print:hidden">
+    <header className="page-top flex items-center gap-2 min-h-[48px] max-md:min-h-[44px] mb-4 max-md:mb-[11px] md:mb-5 print:hidden">
       {back && (
         <Link href={back} prefetch={false} aria-label={backLabel} className="btn-icon-plain -ml-3">
           <ChevronLeft size={26} />

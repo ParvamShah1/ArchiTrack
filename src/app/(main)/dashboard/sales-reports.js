@@ -374,7 +374,7 @@ export default function SalesReports({ productTypes, companies }) {
 
       {ready && view === 'items' && limited && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="muted text-[15px] flex-1 min-w-[240px]">Showing the top {qtyFmt(ITEM_LIMIT)} of {qtyFmt(itemCount)} items by quantity. Subtotals and the Excel download include all of them.</p>
+          <p className="muted text-[15px] max-md:text-[13px] flex-1 min-w-[240px]">Showing the top {qtyFmt(ITEM_LIMIT)} of {qtyFmt(itemCount)} items by quantity. Subtotals and the Excel download include all of them.</p>
           <button type="button" onClick={() => setShowAllItems(true)} className="btn btn-secondary">
             Show all {qtyFmt(itemCount)}
           </button>
@@ -436,7 +436,7 @@ export default function SalesReports({ productTypes, companies }) {
 
       {ready && view === 'challans' && hasRows && !showAllLines && salesData.data.length > LINE_LIMIT && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="muted text-[15px] flex-1 min-w-[240px]">Showing the newest {qtyFmt(LINE_LIMIT)} of {qtyFmt(salesData.data.length)} lines. The totals above include all of them.</p>
+          <p className="muted text-[15px] max-md:text-[13px] flex-1 min-w-[240px]">Showing the newest {qtyFmt(LINE_LIMIT)} of {qtyFmt(salesData.data.length)} lines. The totals above include all of them.</p>
           <button type="button" onClick={() => setShowAllLines(true)} className="btn btn-secondary">
             Show all {qtyFmt(salesData.data.length)}
           </button>

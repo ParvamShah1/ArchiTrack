@@ -112,7 +112,7 @@ function MatchRow({ row, salespersons, onSaved }) {
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-[15px] status-bad">{error}</p>}
+      {error && <p role="alert" className="text-[15px] max-md:text-[13px] status-bad">{error}</p>}
     </li>
   )
 }
@@ -196,7 +196,7 @@ export default function SalespersonMatcher({ spellings = [], salespersons = [], 
             </button>
           )}
           {suggestedNow.length > 0 && (
-            <button type="button" onClick={applyAllSuggestions} disabled={!!bulk} className="btn btn-primary w-full md:w-auto md:self-start h-14 text-[19px]">
+            <button type="button" onClick={applyAllSuggestions} disabled={!!bulk} className="btn btn-primary w-full md:w-auto md:self-start h-14 max-md:h-[46px] text-[19px] max-md:text-[15px]">
               {bulk ? `Saving ${bulk.done}/${bulk.total}…` : `Save all ${suggestedNow.length} suggestions`}
             </button>
           )}

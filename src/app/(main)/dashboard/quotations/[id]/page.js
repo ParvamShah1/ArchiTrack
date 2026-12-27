@@ -16,7 +16,7 @@ import './print-styles.css'
 
 function SumRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="muted min-w-0 break-words whitespace-pre-line">{label}</span>
       <span className="tabular-nums font-semibold text-right shrink-0">{value}</span>
     </div>

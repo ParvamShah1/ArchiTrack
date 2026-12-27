@@ -122,7 +122,7 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
             type="button"
             onClick={() => cameraRef.current?.click()}
             disabled={compressing}
-            className="btn btn-secondary h-[50px]"
+            className="btn btn-secondary h-[50px] max-md:h-[44px]"
           >
             {compressing ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
             {compressing ? 'Processing...' : 'Camera'}
@@ -131,7 +131,7 @@ export function PhotoInput({ newFiles = [], onNewFiles, existingPaths = [], onEx
             type="button"
             onClick={() => galleryRef.current?.click()}
             disabled={compressing}
-            className="btn btn-secondary h-[50px]"
+            className="btn btn-secondary h-[50px] max-md:h-[44px]"
           >
             Gallery
           </button>
@@ -158,9 +158,9 @@ export function PhotoViewer({ paths, title, onClose }) {
   const current = Math.min(index, list.length - 1)
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] p-4 max-w-lg w-full max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-[20px] max-md:rounded-[16px] p-4 max-w-lg w-full max-h-[90dvh] overflow-y-auto">
       <div className="flex justify-between items-center mb-3">
-        <h3 className="text-[17px] font-semibold truncate pr-2">
+        <h3 className="text-[17px] max-md:text-[15px] font-semibold truncate pr-2">
           {title || 'Photos'}{list.length > 1 ? ` · ${current + 1}/${list.length}` : ''}
         </h3>
         <button type="button" onClick={onClose} className="btn-icon-plain -mr-2" aria-label="Close">

@@ -22,17 +22,17 @@ export default async function QuotationPanel({ id, perms, tenant }) {
 
   return (
     <section className="card px-5 pt-4 pb-3 flex flex-col" aria-label={`Quotation ${quotation.quotation_number}`}>
-      <h2 className="text-[17px] font-semibold">Quotation {quotation.quotation_number}</h2>
+      <h2 className="text-[17px] max-md:text-[15px] font-semibold">Quotation {quotation.quotation_number}</h2>
       <p className="mt-2 row-sub">
         {quotation.customer_name}, {shortDate(quotation.date)}{quotation.is_walkin ? ', walk-in' : ''}
       </p>
 
       <div className="mt-3.5 flex flex-col gap-2.5">
         {canConvert && (
-          <ConvertQuotationButton quotationId={id} alreadyConverted={false} className="btn btn-primary h-[50px] text-[17px]" />
+          <ConvertQuotationButton quotationId={id} alreadyConverted={false} className="btn btn-primary h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]" />
         )}
         {converted && challansOn && (
-          <Link prefetch={false} href={`/dashboard/challans/${quotation.converted_to_challan_id}`} className="btn btn-primary h-[50px] text-[17px]">
+          <Link prefetch={false} href={`/dashboard/challans/${quotation.converted_to_challan_id}`} className="btn btn-primary h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]">
             <ArrowRight size={20} />
             Open the challan
           </Link>
@@ -44,14 +44,14 @@ export default async function QuotationPanel({ id, perms, tenant }) {
             <ConvertQuotationButton quotationId={id} alreadyConverted={false} walkin className={small} />
           )}
           {perms['quotations.delete'] && (
-            <DeleteQuotationButton quotationId={id} quotationNumber={quotation.quotation_number} label="Delete" className="!h-11 !text-base px-3" />
+            <DeleteQuotationButton quotationId={id} quotationNumber={quotation.quotation_number} label="Delete" className="!h-11 !text-base max-md:!text-[14px] max-md:leading-[1.35] px-3" />
           )}
         </div>
       </div>
 
       <ul className="divide-y divide-neutral-100 dark:divide-neutral-800 border-b border-neutral-100 dark:border-neutral-800">
         {(quotation.quotation_items || []).map(item => (
-          <li key={item.id} className="flex items-center gap-3.5 min-h-[60px] py-2">
+          <li key={item.id} className="flex items-center gap-3.5 min-h-[60px] max-md:min-h-[54px] py-2">
             <span className="flex-1 min-w-0 flex flex-col gap-px">
               <span className="row-title whitespace-pre-line">{item.description}</span>
               <span className="row-sub tabular-nums">

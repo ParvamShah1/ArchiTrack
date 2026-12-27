@@ -2,7 +2,7 @@
 
 const TRACK = 'shrink-0 w-[54px] h-8 p-1 rounded-full transition-colors'
 const KNOB = 'block w-6 h-6 rounded-full transition-transform'
-const CARD = 'card flex items-center justify-between gap-3.5 w-full min-h-[60px] px-4 py-2 text-left'
+const CARD = 'card flex items-center justify-between gap-3.5 w-full min-h-[60px] max-md:min-h-[54px] px-4 py-2 text-left'
 
 function Words({ title, hint, more }) {
   return (

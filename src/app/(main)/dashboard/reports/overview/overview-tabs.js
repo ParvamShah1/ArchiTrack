@@ -16,7 +16,7 @@ export default function OverviewTabs({ tabs, children }) {
       {figure && (
         <div className="flex flex-col gap-1.5 md:hidden">
           <span className="muted">{figure.label}</span>
-          <span className={`text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words ${figure.bad ? 'text-[#B42318] dark:text-red-400' : ''}`}>{figure.value}</span>
+          <span className={`text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words ${figure.bad ? 'text-[#B42318] dark:text-red-400' : ''}`}>{figure.value}</span>
         </div>
       )}
       {tabs.length > 1 && (

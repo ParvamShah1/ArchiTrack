@@ -6,7 +6,7 @@ export function Figure({ label, value, className = '' }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       <span className="muted">{label}</span>
-      <span className="text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words">{value}</span>
+      <span className="text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words">{value}</span>
     </div>
   )
 }
@@ -16,7 +16,7 @@ export function Tile({ label, value, hint, bad = false }) {
   return (
     <div className="card flex-1 basis-40 min-w-0 flex flex-col gap-1 px-5 py-4">
       <span className="muted">{label}</span>
-      <span className={`text-[27px] font-semibold leading-[1.15] tracking-tight tabular-nums break-words ${bad ? 'text-red-700 dark:text-red-400' : ''}`}>{value}</span>
+      <span className={`text-[27px] max-md:text-[20px] font-semibold leading-[1.15] tracking-tight tabular-nums break-words ${bad ? 'text-red-700 dark:text-red-400' : ''}`}>{value}</span>
       {hint && <span className="row-sub">{hint}</span>}
     </div>
   )
@@ -25,7 +25,7 @@ export function Tile({ label, value, hint, bad = false }) {
 /** Label on the left (muted), figure on the right. Use inside a .list-card. */
 export function FactRow({ label, value, hint }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="min-w-0 flex flex-col">
         <span className="muted">{label}</span>
         {hint && <span className="row-sub">{hint}</span>}
@@ -42,7 +42,7 @@ export function BarList({ rows, className = '' }) {
     <div className={`card flex flex-col gap-3 p-4 ${className}`}>
       {rows.map(r => (
         <div key={r.key} className="flex flex-col gap-[5px]">
-          <span className="flex justify-between gap-3 text-[15px]">
+          <span className="flex justify-between gap-3 text-[15px] max-md:text-[13px]">
             <span className="min-w-0 break-words">{r.label}{r.note && <span className="muted"> {r.note}</span>}</span>
             <span className="shrink-0 font-semibold tabular-nums">{r.text}</span>
           </span>

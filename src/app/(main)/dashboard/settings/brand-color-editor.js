@@ -66,7 +66,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
       {/* Preview, as a button looks */}
       <div
         aria-hidden="true"
-        className="grid place-items-center h-14 rounded-xl text-[19px] font-semibold ring-1 ring-inset ring-black/5"
+        className="grid place-items-center h-14 max-md:h-[46px] rounded-xl text-[19px] max-md:text-[15px] font-semibold ring-1 ring-inset ring-black/5"
         style={{ backgroundColor: isValid ? color : '#999', color: textColor === 'black' ? '#131315' : '#FAFAFA' }}
       >
         Sample button
@@ -81,7 +81,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
               type="button"
               onClick={() => setColor(preset)}
               aria-pressed={isSelected}
-              className={`w-12 h-12 rounded-full ${isSelected ? 'border-[3px] border-neutral-950 dark:border-neutral-50' : 'border border-[#CFCFD2] dark:border-neutral-700'}`}
+              className={`w-12 h-12 max-md:h-[44px] max-md:w-[44px] rounded-full ${isSelected ? 'border-[3px] border-neutral-950 dark:border-neutral-50' : 'border border-[#CFCFD2] dark:border-neutral-700'}`}
               style={{ backgroundColor: preset }}
               aria-label={`Use ${preset}`}
               title={preset}
@@ -97,7 +97,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
             type="color"
             value={isValid ? color : '#B01C1E'}
             onChange={(e) => setColor(e.target.value)}
-            className="w-[54px] h-[54px] p-1.5 shrink-0 rounded-[14px] border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cursor-pointer"
+            className="w-[54px] h-[54px] max-md:h-[46px] max-md:w-[46px] p-1.5 shrink-0 rounded-[14px] max-md:rounded-[12px] border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 cursor-pointer"
             aria-label="Pick a colour"
           />
           <input
@@ -136,7 +136,7 @@ export default function BrandColorEditor({ initialColor, initialTextColor }) {
       {error && <p role="alert" className="status-bad">{error}</p>}
       {saved && <p role="status" className="status-ok">Saved</p>}
 
-      <button type="button" onClick={handleSave} disabled={!isDirty || !isValid || saving} className="btn btn-primary w-full md:w-auto md:self-start h-14 text-[19px]">
+      <button type="button" onClick={handleSave} disabled={!isDirty || !isValid || saving} className="btn btn-primary w-full md:w-auto md:self-start h-14 max-md:h-[46px] text-[19px] max-md:text-[15px]">
         {saving ? 'Saving…' : 'Save colour'}
       </button>
       <button type="button" onClick={handleReset} disabled={!isDirty || saving} className={SOFT_BUTTON}>Reset</button>

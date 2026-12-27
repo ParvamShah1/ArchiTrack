@@ -25,7 +25,7 @@ export default async function CompaniesPage({ params }) {
   return (
     <div className="max-w-3xl">
       <ScreenHeader search back={`/dashboard/inventory/${slug}`} backLabel={`Back to ${productType.name}`} title="Companies">
-        <Link href={`/dashboard/inventory/${slug}/companies/new`} className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+        <Link href={`/dashboard/inventory/${slug}/companies/new`} className="btn btn-primary h-[46px] max-md:h-[44px] gap-[5px] pl-[11px] pr-[15px]">
           <Plus size={20} /> Add
         </Link>
       </ScreenHeader>

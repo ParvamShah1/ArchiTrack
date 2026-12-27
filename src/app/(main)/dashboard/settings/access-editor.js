@@ -78,7 +78,7 @@ export default function AccessEditor({ member, tenant, onSaved }) {
     <>
       <div>
         <label htmlFor="access_section" className="field-label">What they can do in</label>
-        <select id="access_section" value={current?.key} onChange={(e) => setPicked(e.target.value)} className="field h-[50px] px-3 rounded-xl text-base">
+        <select id="access_section" value={current?.key} onChange={(e) => setPicked(e.target.value)} className="field h-[50px] max-md:h-[44px] px-3 rounded-xl text-base max-md:text-[14px] max-md:leading-[1.35]">
           {modules.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
         </select>
       </div>

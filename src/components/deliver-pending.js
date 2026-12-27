@@ -54,7 +54,7 @@ export default function DeliverPending({ line, onDelivered }) {
       {open && (
         <Modal onClose={() => { if (!busy) setOpen(false) }}>
           <form onSubmit={save}>
-            <h2 className="text-2xl font-semibold leading-tight tracking-tight">Deliver pending goods</h2>
+            <h2 className="text-2xl max-md:text-[20px] font-semibold leading-tight tracking-tight">Deliver pending goods</h2>
             <p className="mt-2 break-words">{line.description}</p>
             <p className="muted mt-0.5 mb-4 tabular-nums">
               {formatQty(line.remaining)} pending · {formatQty(stock)} in stock
@@ -72,7 +72,7 @@ export default function DeliverPending({ line, onDelivered }) {
               onChange={(e) => setQty(e.target.value)}
               className="field tabular-nums"
             />
-            <p className="mt-2 text-[15px] muted">
+            <p className="mt-2 text-[15px] max-md:text-[13px] muted">
               Already billed on challan {line.challanNumber}. This takes the goods out of stock and doesn&apos;t bill them again.
             </p>
             {value > most && <p className="mt-2 status-bad">You can deliver up to {formatQty(most)}.</p>}

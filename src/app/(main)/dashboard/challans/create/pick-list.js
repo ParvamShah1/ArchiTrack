@@ -122,10 +122,10 @@ export default function PickList({
               data-index={i}
               onClick={() => pick(option)}
               aria-label={withAdd ? `Add ${row.title}` : undefined}
-              className={`flex items-center gap-3 w-full shrink-0 text-left ${withAdd ? 'min-h-[72px]' : 'min-h-[64px]'} py-[9px] ${i === active ? 'bg-[#EFF9CB] dark:bg-white/15 -mx-2 px-2 !w-[calc(100%+1rem)] rounded-xl' : ''}`}
+              className={`flex items-center gap-3 w-full shrink-0 text-left ${withAdd ? 'min-h-[72px] max-md:min-h-[58px]' : 'min-h-[64px] max-md:min-h-[54px]'} py-[9px] ${i === active ? 'bg-[#EFF9CB] dark:bg-white/15 -mx-2 px-2 !w-[calc(100%+1rem)] rounded-xl' : ''}`}
             >
               {row.photo !== undefined && (
-                <span aria-hidden="true" className="shrink-0 w-[46px] h-[46px] rounded-xl border border-black/15 dark:border-white/15 bg-neutral-100 dark:bg-neutral-800 bg-cover bg-center" style={row.photo ? { backgroundImage: `url("${row.photo}")` } : undefined} />
+                <span aria-hidden="true" className="shrink-0 w-[46px] h-[46px] max-md:h-[44px] max-md:w-[44px] rounded-xl border border-black/15 dark:border-white/15 bg-neutral-100 dark:bg-neutral-800 bg-cover bg-center" style={row.photo ? { backgroundImage: `url("${row.photo}")` } : undefined} />
               )}
               <span className="flex-1 min-w-0 flex flex-col gap-px">
                 <span className="row-title">{row.title}</span>
@@ -134,8 +134,8 @@ export default function PickList({
               {(row.value || row.action) && (
                 <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
                   {row.value && <span className="row-value">{row.value}</span>}
-                  {row.action && <span className="text-[15px] muted font-semibold">{row.action}</span>}
-                  {row.valueHint && <span className="text-[15px] status-bad">{row.valueHint}</span>}
+                  {row.action && <span className="text-[15px] max-md:text-[13px] muted font-semibold">{row.action}</span>}
+                  {row.valueHint && <span className="text-[15px] max-md:text-[13px] status-bad">{row.valueHint}</span>}
                 </span>
               )}
               {withAdd && (
@@ -153,7 +153,7 @@ export default function PickList({
         })}
         {shown.length === 0 && <p className="py-4 text-neutral-600 dark:text-neutral-400">{emptyText}</p>}
         {matches.length > shown.length && (
-          <button type="button" onClick={() => setLimit(n => n + PAGE)} className="min-h-[56px] shrink-0 font-semibold text-left">
+          <button type="button" onClick={() => setLimit(n => n + PAGE)} className="min-h-[56px] max-md:min-h-[52px] shrink-0 font-semibold text-left">
             Show more ({matches.length - shown.length} left)
           </button>
         )}

@@ -76,7 +76,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
         top={
           <div className="flex flex-col gap-1.5">
             <span className="muted">Total</span>
-            <span className="text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{money(challan.total_amount)}</span>
+            <span className="text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{money(challan.total_amount)}</span>
           </div>
         }
         actions={
@@ -110,7 +110,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
           <section className="flex flex-col gap-2.5">
             <div>
               <h2 className="section-title">Still to deliver</h2>
-              <p className="text-[15px] muted">Already billed on this challan. The printed copy shows what is delivered and what is pending.</p>
+              <p className="text-[15px] max-md:text-[13px] muted">Already billed on this challan. The printed copy shows what is delivered and what is pending.</p>
             </div>
             <ul className="list-card">
               {pending.map(l => (
@@ -118,7 +118,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
                   <div className="flex-1 min-w-0 flex flex-col gap-px">
                     <p className="row-title">{l.description}</p>
                     <p className="row-sub tabular-nums">{formatQty(l.remaining)} of {formatQty(l.quantity)} pending</p>
-                    <p className={`text-[15px] tabular-nums ${l.stock > 0 ? 'status-ok' : 'status-bad'}`}>
+                    <p className={`text-[15px] max-md:text-[13px] tabular-nums ${l.stock > 0 ? 'status-ok' : 'status-bad'}`}>
                       {l.stock > 0 ? `${formatQty(l.stock)} in stock` : 'Out of stock'}
                     </p>
                   </div>
@@ -133,7 +133,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
           <section className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="section-title">Goods returned</h2>
-              <p className="text-[15px] font-semibold tabular-nums">{money(returnedTotal)} credited</p>
+              <p className="text-[15px] max-md:text-[13px] font-semibold tabular-nums">{money(returnedTotal)} credited</p>
             </div>
             <div className="card px-4">
               <ReturnsList returns={returns} canDelete={perms['challans.returns_delete']} />
@@ -161,7 +161,7 @@ function FactCard({ rows }) {
   return (
     <dl className="list-card">
       {rows.map(r => (
-        <div key={r.key || r.label} className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+        <div key={r.key || r.label} className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
           <dt className="muted min-w-0 break-words whitespace-pre-line">{r.label}</dt>
           <dd className={`shrink-0 max-w-[60%] text-right break-words font-semibold tabular-nums ${r.bad ? 'status-bad' : ''}`}>{r.value}</dd>
         </div>

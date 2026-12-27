@@ -138,7 +138,7 @@ export default function SearchableSelect({
           disabled={disabled}
           onClick={() => { if (!disabled) (open ? setOpen(false) : openDropdown()) }}
           onKeyDown={handleKeyDown}
-          className={`w-full min-h-[54px] px-4 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] text-[18px] font-semibold text-left focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          className={`w-full min-h-[54px] max-md:min-h-[46px] px-4 max-md:px-3.5 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] max-md:rounded-[12px] text-[18px] max-md:text-[15px] font-semibold text-left focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           <span className={`flex-1 min-w-0 truncate ${selected ? 'text-neutral-950 dark:text-neutral-50' : 'font-normal text-neutral-400 dark:text-neutral-500'}`}>
             {triggerLabel}
@@ -158,7 +158,7 @@ export default function SearchableSelect({
         </button>
       ) : (
       <div
-        className={`w-full min-h-[54px] px-4 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] text-[18px] font-semibold text-neutral-950 dark:text-neutral-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-brand focus-within:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
+        className={`w-full min-h-[54px] max-md:min-h-[46px] px-4 max-md:px-3.5 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-[14px] max-md:rounded-[12px] text-[18px] max-md:text-[15px] font-semibold text-neutral-950 dark:text-neutral-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-brand focus-within:border-transparent flex items-center gap-2 ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-text'}`}
         onClick={() => {
           if (disabled) return
           openDropdown()
@@ -207,7 +207,7 @@ export default function SearchableSelect({
       )}
 
       {open && !disabled && (
-        <div className="absolute z-20 mt-1.5 w-full bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg overflow-hidden">
+        <div className="absolute z-20 mt-1.5 w-full bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-md:rounded-[16px] shadow-lg overflow-hidden">
         {searchInPanel && (
           <div className="p-2.5 border-b border-neutral-100 dark:border-neutral-800">
             <div className="relative">
@@ -220,7 +220,7 @@ export default function SearchableSelect({
                 onKeyDown={handleKeyDown}
                 placeholder="Type to search..."
                 aria-label="Search options"
-                className="w-full h-11 pl-11 pr-11 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-600 dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full h-11 pl-11 pr-11 text-base max-md:text-[14px] max-md:leading-[1.35] bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-600 dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand"
               />
               {query && (
                 <button
@@ -234,7 +234,7 @@ export default function SearchableSelect({
               )}
             </div>
             {query.trim() && (
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1.5 px-1 tabular-nums">
+              <p className="text-sm max-md:text-[13px] max-md:leading-[1.35] text-neutral-600 dark:text-neutral-400 mt-1.5 px-1 tabular-nums">
                 {filtered.length} of {options.length} match
               </p>
             )}
@@ -245,7 +245,7 @@ export default function SearchableSelect({
           className="relative max-h-64 overflow-auto px-1.5 py-1.5"
         >
           {filtered.length === 0 ? (
-            <li className="flex items-center min-h-[44px] px-3 text-base text-neutral-600 dark:text-neutral-400">No matches</li>
+            <li className="flex items-center min-h-[44px] px-3 text-base max-md:text-[14px] max-md:leading-[1.35] text-neutral-600 dark:text-neutral-400">No matches</li>
           ) : (
             filtered.map((opt, idx) => (
               <li
@@ -258,7 +258,7 @@ export default function SearchableSelect({
                   if (last && last.x === e.clientX && last.y === e.clientY) return
                   if (idx !== highlightIndex) setHighlightIndex(idx)
                 }}
-                className={`flex items-center min-h-[44px] px-3 py-2 rounded-xl text-base leading-snug cursor-pointer ${idx === highlightIndex ? 'bg-[#EFF9CB] text-neutral-950 dark:bg-white/15 dark:text-neutral-50' : ''} ${opt.value === value ? 'font-semibold' : 'font-normal'}`}
+                className={`flex items-center min-h-[44px] px-3 py-2 rounded-xl text-base max-md:text-[14px] leading-snug cursor-pointer ${idx === highlightIndex ? 'bg-[#EFF9CB] text-neutral-950 dark:bg-white/15 dark:text-neutral-50' : ''} ${opt.value === value ? 'font-semibold' : 'font-normal'}`}
               >
                 {opt.label}
               </li>

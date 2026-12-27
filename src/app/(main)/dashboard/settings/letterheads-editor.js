@@ -74,7 +74,7 @@ export default function LetterheadsEditor({ letterheads = [], tenant }) {
           </div>
           <div>
             <label htmlFor="address" className="field-label">Address (optional)</label>
-            <textarea id="address" name="address" rows={editing?.address ? 2 : 1} defaultValue={editing?.address || ''} className={`field resize-none ${editing?.address ? '' : '!min-h-[54px]'}`} />
+            <textarea id="address" name="address" rows={editing?.address ? 2 : 1} defaultValue={editing?.address || ''} className={`field resize-none ${editing?.address ? '' : '!min-h-[54px] max-md:!min-h-[52px]'}`} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

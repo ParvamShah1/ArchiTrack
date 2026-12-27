@@ -26,6 +26,7 @@ export default async function PurchaseOrdersPage({ searchParams }) {
     <div>
       {error && <p className="mb-4 status-bad">{error}</p>}
       <POList
+        startNew={params?.new === '1'}
         tab={tab}
         orders={orders}
         counts={counts}

@@ -18,6 +18,7 @@ export default function CodeToCodeTabs({
   showroomName,
   orders,
   canEditCategories,
+  startImport = false,
 }) {
   const [cart, setCart] = useState([])
   const creditor = cart[0]?.panel.creditor || null
@@ -40,6 +41,7 @@ export default function CodeToCodeTabs({
 
   return (
     <PanelsSection
+      startImport={startImport}
       orderOpen={view === 'order'}
       panels={panelsPage.data}
       currentPage={panelsPage.page}

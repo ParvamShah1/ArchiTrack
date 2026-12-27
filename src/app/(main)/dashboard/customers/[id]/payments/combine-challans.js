@@ -200,7 +200,7 @@ export default function CombineChallans({ challans, customerName, tenant, classN
       {isOpen && (
         <ScreenDialog title="Combine challans" sub={customerName} onClose={close} disabled={isGenerating}>
           <div className="flex flex-col gap-4 pb-14 md:pb-0">
-            <button type="button" onClick={toggleAll} disabled={isGenerating} className="btn btn-soft h-[50px] text-[17px]">
+            <button type="button" onClick={toggleAll} disabled={isGenerating} className="btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]">
               {allSelected ? 'Clear all' : 'Select all'}
             </button>
             {challans.map(c => (
@@ -253,7 +253,7 @@ export default function CombineChallans({ challans, customerName, tenant, classN
           {/* Summary page */}
           <div
             id="combined-pdf-summary"
-            className="pdf-render bg-white text-black"
+            className="pdf-render text-base bg-white text-black"
             style={{ width: '130mm', boxSizing: 'border-box', padding: '10mm 6mm' }}
           >
             <div className="text-center mb-4">

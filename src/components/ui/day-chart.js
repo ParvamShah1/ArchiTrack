@@ -30,7 +30,7 @@ export default function DayChart({ days, dark = false }) {
     <div role="img" aria-label={`Sales, last ${days.length} days: ${days.map(d => `${d.day} ${rupees(d.amount)}`).join(', ')}`} className={`flex ${dark ? 'gap-3.5' : 'gap-2'} tabular-nums`}>
       <div className={`relative shrink-0 ${dark ? 'w-[52px]' : 'w-10'}`} style={{ height: plot + 22 }}>
         {ticks.map(t => (
-          <span key={t} className={`absolute right-0 text-[13px] leading-[18px] whitespace-nowrap ${muted}`} style={{ bottom: (t / lines) * plot - 9 }}>₹{short(t * step)}</span>
+          <span key={t} className={`absolute right-0 text-[13px] max-md:text-[12px] leading-[18px] whitespace-nowrap ${muted}`} style={{ bottom: (t / lines) * plot - 9 }}>₹{short(t * step)}</span>
         ))}
       </div>
       <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -57,7 +57,7 @@ export default function DayChart({ days, dark = false }) {
             })}
           </div>
         </div>
-        <div className={`grid auto-cols-fr grid-flow-col text-[13px] text-center ${dark ? 'gap-3.5' : 'gap-[3px]'} ${muted}`}>
+        <div className={`grid auto-cols-fr grid-flow-col text-[13px] max-md:text-[12px] text-center ${dark ? 'gap-3.5' : 'gap-[3px]'} ${muted}`}>
           {days.map((d, i) => (
             <span key={i} className={i === days.length - 1 && dark ? 'text-white font-semibold' : ''}>
               {dark ? (i === days.length - 1 ? 'Today' : d.day) : (d.date ?? d.day)}

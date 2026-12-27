@@ -3,19 +3,19 @@
 
 // Buttons that sit two to a row; an odd last one takes the whole row
 export const btnGrid = 'grid grid-cols-2 gap-2.5 [&>:last-child:nth-child(odd)]:col-span-2'
-export const gridBtn = 'btn btn-secondary h-auto min-h-[50px] px-2.5 py-1 whitespace-normal text-center leading-tight'
+export const gridBtn = 'btn btn-secondary h-auto min-h-[50px] max-md:min-h-[44px] px-2.5 py-1 whitespace-normal text-center leading-tight'
 // Lime button in a phone header, the same height as the round search button
-export const headerBtn = 'btn btn-primary h-[46px] pl-[11px] pr-[15px] gap-[5px]'
+export const headerBtn = 'btn btn-primary h-[46px] max-md:h-[44px] pl-[11px] pr-[15px] gap-[5px]'
 // Pale brand colour: the second choice on a screen
-export const softBtn = 'btn btn-soft text-[17px]'
-export const softDangerBtn = 'btn btn-danger h-[50px] text-[17px]'
+export const softBtn = 'btn btn-soft text-[17px] max-md:text-[15px]'
+export const softDangerBtn = 'btn btn-danger h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]'
 
 /** A screen's one big figure, straight on the page. */
 export function Figure({ label, value }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="muted">{label}</span>
-      <span className="text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words">{value}</span>
+      <span className="text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words">{value}</span>
     </div>
   )
 }
@@ -23,7 +23,7 @@ export function Figure({ label, value }) {
 /** Label on the left (muted), value on the right. Use inside a .list-card. */
 export function FactRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="muted shrink-0">{label}</span>
       <span className="min-w-0 font-semibold text-right tabular-nums break-words whitespace-pre-line">{value}</span>
     </div>
@@ -38,7 +38,7 @@ export function ToggleCard({ title, hint, checked, onChange }) {
       role="switch"
       aria-checked={checked}
       onClick={onChange}
-      className="card w-full min-h-[60px] px-4 py-2 flex items-center justify-between gap-3.5 text-left"
+      className="card w-full min-h-[60px] max-md:min-h-[54px] px-4 py-2 flex items-center justify-between gap-3.5 text-left"
     >
       <span className="min-w-0 flex flex-col">
         <span className="row-title">{title}</span>
@@ -58,7 +58,7 @@ export function BarList({ rows }) {
     <div className="card flex flex-col gap-3 p-4">
       {rows.map((r, i) => (
         <div key={r.key} className="flex flex-col gap-[5px]">
-          <span className="flex justify-between gap-3 text-[15px]">
+          <span className="flex justify-between gap-3 text-[15px] max-md:text-[13px]">
             <span className="min-w-0 break-words">{r.label} {r.note && <span className="muted tabular-nums">{r.note}</span>}</span>
             <span className="shrink-0 font-semibold tabular-nums">{r.text}</span>
           </span>

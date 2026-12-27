@@ -86,7 +86,7 @@ export default function ReturnForm({ challan, lines, backHref }) {
             const value = quantities[line.key]
             const tooMany = (Number(value) || 0) > line.returnable + 1e-9
             return (
-              <div key={line.key} className="row min-h-[72px]">
+              <div key={line.key} className="row min-h-[72px] max-md:min-h-[58px]">
                 <div className="flex-1 min-w-0 flex flex-col gap-px">
                   <p className="row-title">{line.description}</p>
                   <p className="row-sub">
@@ -94,7 +94,7 @@ export default function ReturnForm({ challan, lines, backHref }) {
                     {line.returned > 0 && <>, {qtyText(line.returned)} already returned</>}
                     , {money(line.rate)} each
                   </p>
-                  {tooMany && <p className="status-bad text-[15px]">Only {qtyText(line.returnable)} can come back</p>}
+                  {tooMany && <p className="status-bad text-[15px] max-md:text-[13px]">Only {qtyText(line.returnable)} can come back</p>}
                 </div>
                 {line.returnable <= 0 ? (
                   <span className="shrink-0 row-sub">All returned</span>
@@ -122,7 +122,7 @@ export default function ReturnForm({ challan, lines, backHref }) {
                       onChange={e => setQty(line.key, e.target.value)}
                       aria-label={`Quantity of ${line.description} returned`}
                       aria-invalid={tooMany || undefined}
-                      className={`field field-sm w-[60px] px-1 text-center text-[18px] tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${tooMany ? 'border-red-600 dark:border-red-500' : ''}`}
+                      className={`field field-sm w-[60px] px-1 text-center text-[18px] max-md:text-[15px] tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${tooMany ? 'border-red-600 dark:border-red-500' : ''}`}
                     />
                     <button type="button" onClick={() => step(line, 1)} disabled={(Number(value) || 0) >= line.returnable} aria-label={`One more ${line.description}`} className="btn-icon-plain bg-neutral-100 dark:bg-neutral-800">
                       <Plus size={20} />
@@ -135,7 +135,7 @@ export default function ReturnForm({ challan, lines, backHref }) {
         </div>
       </section>
 
-      <button type="button" onClick={returnAll} className={`${softBtn} h-[50px] text-[17px] w-full`}>Return everything</button>
+      <button type="button" onClick={returnAll} className={`${softBtn} h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full`}>Return everything</button>
 
       {hasStockLines && (
         <ToggleCard title="Add back to stock" hint="Turn off for damaged sheets" checked={restock} onChange={setRestock} />
@@ -175,10 +175,10 @@ export default function ReturnForm({ challan, lines, backHref }) {
           {totals.sgst_amount > 0 && <div className="flex justify-between gap-4"><dt className="muted">SGST</dt><dd className="font-semibold">{money(totals.sgst_amount)}</dd></div>}
           {totals.igst_amount > 0 && <div className="flex justify-between gap-4"><dt className="muted">IGST</dt><dd className="font-semibold">{money(totals.igst_amount)}</dd></div>}
           {Number(challan.lumpsum_discount) > 0 && (
-            <p className="text-[15px] muted">The challan&apos;s whole-bill discount is applied in the same proportion.</p>
+            <p className="text-[15px] max-md:text-[13px] muted">The challan&apos;s whole-bill discount is applied in the same proportion.</p>
           )}
         </dl>
-        <p className="mt-2 text-[15px] muted">
+        <p className="mt-2 text-[15px] max-md:text-[13px] muted">
           {onLedger
             ? 'This amount is credited on the customer’s ledger and lowers their pending balance. Transport and labour charges are not refunded.'
             : 'This receipt has no saved customer, so no ledger is changed. Settle any refund at the counter.'}

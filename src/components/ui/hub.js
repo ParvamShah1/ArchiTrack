@@ -1,5 +1,6 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 
 // The design's own icons, drawn from its path data (24px grid, round line ends)
 function drawn(d) {
@@ -51,6 +52,7 @@ export const NAV_ICONS = {
   companies: drawn('M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9'),
   'panel-order': drawn('M4 5h16v11h-9l-4.5 4v-4H4z'),
   'panel-history': drawn('M12 7.5V12l3 2M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0'),
+  'panel-import': drawn('M12 15V4M8 8l4-4 4 4M4 16v4h16v-4'),
   'sales-report': BarsIcon,
   'panel-demand': drawn('M12 3.5V12h8.5A8.5 8.5 0 1 1 12 3.5zM15.5 3.9a8.5 8.5 0 0 1 4.7 4.7h-4.7z'),
 }
@@ -81,7 +83,7 @@ export function SearchButton() {
 /** White card holding a list of rows, as in the design's section lists. */
 export function ListCard({ children, className = '' }) {
   return (
-    <div className={`flex flex-col rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 divide-y divide-neutral-100 dark:divide-neutral-800 ${className}`}>
+    <div className={`list-card ${className}`}>
       {children}
     </div>
   )
@@ -89,68 +91,99 @@ export function ListCard({ children, className = '' }) {
 
 /**
  * A row that opens something: title, a line under it, an optional figure on
- * the right. `due` shows the line under the figure in red.
+ * the right. `due` shows the line under the figure in red; tone="warn" in amber.
  */
-export function RowLink({ href, title, hint, value, valueHint, badge, due = false }) {
+export function RowLink({ href, title, hint, value, valueHint, badge, due = false, tone = due ? 'bad' : '' }) {
   return (
-    <Link href={href} prefetch={false} className="flex items-center gap-3 min-h-[64px] py-[9px] leading-[1.35] hover:opacity-80 transition-opacity">
+    <Link href={href} prefetch={false} className="flex items-center gap-3 min-h-[64px] max-md:min-h-[54px] py-[9px] leading-[1.35] hover:opacity-80 transition-opacity">
       <span className="flex-1 min-w-0 flex flex-col gap-px">
-        <span className="text-[17px] font-semibold leading-tight break-words">{title}</span>
-        {hint && <span className="text-[15px] text-neutral-600 dark:text-neutral-400">{hint}</span>}
+        <span className="text-[17px] max-md:text-[15px] font-semibold leading-tight break-words">{title}</span>
+        {hint && <span className="text-[15px] max-md:text-[13px] text-neutral-600 dark:text-neutral-400">{hint}</span>}
       </span>
       {(value || valueHint) && (
         <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right tabular-nums">
-          {value && <span className="text-[17px] font-semibold">{value}</span>}
-          {valueHint && <span className={`text-[15px] ${due ? 'status-bad' : 'font-semibold text-neutral-600 dark:text-neutral-400'}`}>{valueHint}</span>}
+          {value && <span className="text-[17px] max-md:text-[15px] font-semibold">{value}</span>}
+          {valueHint && <span className={`text-[15px] max-md:text-[13px] ${tone ? `status-${tone}` : 'font-semibold text-neutral-600 dark:text-neutral-400'}`}>{valueHint}</span>}
         </span>
       )}
       {badge != null && badge !== 0 && (
-        <span className="shrink-0 text-[17px] font-semibold tabular-nums">{badge}</span>
+        <span className="shrink-0 text-[17px] max-md:text-[15px] font-semibold tabular-nums">{badge}</span>
       )}
       <ChevronRight size={20} className="hidden md:block shrink-0 text-neutral-600 dark:text-neutral-400" />
     </Link>
   )
 }
 
-/** The page heading used across the redesigned screens. */
-export function PageTitle({ title, sub, children }) {
+/** A white card of icons, four to a row (tab pages and All options). */
+export function TileCard({ title, children }) {
   return (
-    <header className="flex items-center justify-between gap-3 min-h-[48px] mb-4">
-      <div className="min-w-0">
-        <h1 className="page-title">{title}</h1>
-        {sub && <p className="text-[15px] text-neutral-600 dark:text-neutral-400">{sub}</p>}
-      </div>
-      {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
-    </header>
+    <section className="flex flex-col gap-[11px] px-2.5 pt-4 pb-3.5 rounded-[16px] bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+      {title && <h2 className="px-2 text-[15px] font-semibold leading-[1.35]">{title}</h2>}
+      <div className="grid grid-cols-4 gap-y-4">{children}</div>
+    </section>
   )
 }
 
-/**
- * A tab's hub: its main action, then its sections. `tab` comes from
- * visibleNav() so it holds only what this member may open.
- */
-export function Hub({ tab, action, badges = {}, search = false, children }) {
+/** One icon. `badge` is a count or a promise of one, so the icons never wait for it. */
+export function Tile({ href, label, icon: Icon, badge }) {
   return (
-    <div className="max-w-3xl">
-      <PageTitle title={tab.label}>{search && <SearchButton />}</PageTitle>
-      {action && (
-        <Link href={action.href} prefetch={false} className="flex items-center justify-center w-full md:w-auto md:inline-flex md:px-8 h-14 mb-4 rounded-xl bg-brand hover:bg-brand-dark text-brand-contrast text-[19px] font-semibold transition-colors">
-          {action.label}
-        </Link>
-      )}
+    <Link href={href} prefetch={false} className="relative flex flex-col items-center gap-[7px] px-0.5 text-xs font-medium leading-[1.2] text-center">
+      <span className="grid place-items-center w-[46px] h-[46px] rounded-[14px] bg-[color-mix(in_srgb,var(--color-brand)_40%,#FAF7FE)] text-[#131315] dark:bg-[color-mix(in_srgb,var(--color-brand)_18%,transparent)] dark:text-neutral-50">
+        {Icon && <Icon size={22} strokeWidth={1.7} />}
+      </span>
+      {badge != null && <Suspense fallback={null}><Badge of={badge} /></Suspense>}
+      {label}
+    </Link>
+  )
+}
+
+async function Badge({ of }) {
+  const count = await of
+  if (!(count > 0)) return null
+  return <span className="absolute -top-[5px] left-1/2 ml-[13px] grid place-items-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#B42318] text-white text-xs font-semibold tabular-nums">{count}</span>
+}
+
+/**
+ * A tab's page on a phone: title with search and one small button, its
+ * sections as icons, then `children` (the tab's latest work). `groups` comes
+ * from getPhoneGroups() so it holds only what this member may open.
+ */
+export function Hub({ title, groups, action, badges = {}, search = false, children }) {
+  return (
+    <div className="max-w-3xl flex flex-col gap-[11px]">
+      <header className="page-top flex items-center min-h-[44px]">
+        <h1 className="page-title flex-1 min-w-0">{title}</h1>
+        {search && <SearchButton />}
+        {action && (
+          <Link href={action.href} prefetch={false} aria-label={action.about} className="btn btn-primary">
+            <Plus size={18} /> {action.label}
+          </Link>
+        )}
+      </header>
+      <TileCard>
+        {groups.flatMap(g => g.links).map(l => <Tile key={l.key} href={l.href} label={l.label} icon={NAV_ICONS[l.key]} badge={badges[l.key]} />)}
+      </TileCard>
       {children}
-      <div className="flex flex-col gap-4">
-        {tab.groups.map(g => (
-          <section key={g.label} className="flex flex-col gap-2.5">
-            <h2 className="text-base font-medium text-neutral-600 dark:text-neutral-400">{g.label}</h2>
-            <ListCard>
-              {g.links.map(l => (
-                <RowLink key={l.key} href={l.href} title={l.label} hint={l.hint} badge={badges[l.key]} />
-              ))}
-            </ListCard>
-          </section>
-        ))}
-      </div>
     </div>
+  )
+}
+
+/** A list under the icons, shown as soon as it has loaded. */
+export function HubList({ title, children }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="section-title">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+export function HubListLoading({ title, rows = 3 }) {
+  return (
+    <HubList title={title}>
+      <div className="list-card animate-pulse" role="status" aria-label="Loading">
+        {Array.from({ length: rows }, (_, i) => <div key={i} className="row"><span className="w-40 h-4 rounded bg-neutral-100 dark:bg-neutral-800" /></div>)}
+      </div>
+    </HubList>
   )
 }

@@ -16,7 +16,7 @@ export default async function PeopleList({ period, currentId }) {
 
   return (
     <nav aria-label="Salespersons" className="card px-2.5 pb-2.5">
-      <h2 className="flex items-center min-h-[56px] px-2.5 text-[17px] font-semibold">{period.label}</h2>
+      <h2 className="flex items-center min-h-[56px] max-md:min-h-[52px] px-2.5 text-[17px] max-md:text-[15px] font-semibold">{period.label}</h2>
       <div className="flex flex-col gap-0.5">
         {rows.map(r => {
           const on = r.id === currentId
@@ -25,7 +25,7 @@ export default async function PeopleList({ period, currentId }) {
               key={r.id}
               href={`/dashboard/salespersons/${r.id}?${periodQuery(period)}`}
               aria-current={on ? 'page' : undefined}
-              className={`flex items-center justify-between gap-3 min-h-[62px] px-3 rounded-[14px] ${on ? 'bg-[#EFF9CB] dark:bg-white/10' : 'hover:bg-neutral-50 dark:hover:bg-white/5'}`}
+              className={`flex items-center justify-between gap-3 min-h-[62px] max-md:min-h-[54px] px-3 rounded-[14px] max-md:rounded-[12px] ${on ? 'bg-[#EFF9CB] dark:bg-white/10' : 'hover:bg-neutral-50 dark:hover:bg-white/5'}`}
             >
               <span className="min-w-0 flex flex-col">
                 <span className="font-semibold break-words">{r.name}</span>

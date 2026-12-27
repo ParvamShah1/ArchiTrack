@@ -24,7 +24,7 @@ export default function DeleteQuotationButton({ quotationId, quotationNumber, la
   }
 
   return (
-    <button type="button" onClick={handleDelete} disabled={busy} className={`${softDangerBtn} h-[50px] text-[17px] ${className}`}>
+    <button type="button" onClick={handleDelete} disabled={busy} className={`${softDangerBtn} h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] ${className}`}>
       {busy ? 'Deleting...' : label}
     </button>
   )

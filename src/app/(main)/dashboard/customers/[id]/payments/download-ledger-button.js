@@ -355,7 +355,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
               <h3 className="section-title">In the PDF</h3>
               <div className={`list-card transition-opacity ${isUpdating ? 'opacity-50' : ''}`}>
                 {rows.map(r => (
-                  <div key={r.label} className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+                  <div key={r.label} className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
                     <span className="muted">{r.label}</span>
                     <span className={`font-semibold tabular-nums ${r.tone || ''}`}>{r.value}</span>
                   </div>
@@ -364,7 +364,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
             </section>
 
             {canShareFiles && (
-              <button type="button" onClick={() => generateLedger('share')} disabled={busy} className="btn btn-primary h-14 text-[19px]">
+              <button type="button" onClick={() => generateLedger('share')} disabled={busy} className="btn btn-primary h-14 max-md:h-[46px] text-[19px] max-md:text-[15px]">
                 {loading === 'share' ? 'Preparing' : 'Share PDF'}
               </button>
             )}
@@ -372,7 +372,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
               type="button"
               onClick={() => generateLedger('download')}
               disabled={busy}
-              className={canShareFiles ? 'btn btn-soft h-[50px] text-[17px]' : 'btn btn-primary h-14 text-[19px]'}
+              className={canShareFiles ? 'btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px]' : 'btn btn-primary h-14 max-md:h-[46px] text-[19px] max-md:text-[15px]'}
             >
               {loading === 'download' ? 'Preparing' : site ? 'Download site ledger' : 'Download PDF'}
             </button>

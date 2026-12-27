@@ -37,7 +37,7 @@ export function DarkModeSwitch() {
       role="switch"
       aria-checked={theme === 'dark'}
       onClick={toggle}
-      className="card flex items-center justify-between gap-3.5 w-full min-h-[60px] px-4 py-2 text-left"
+      className="card flex items-center justify-between gap-3.5 w-full min-h-[60px] max-md:min-h-[54px] px-4 py-2 text-left"
     >
       <span className="row-title">Dark mode</span>
       {/* Position driven by the .dark class, so it is right before hydration too */}

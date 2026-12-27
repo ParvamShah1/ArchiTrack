@@ -150,7 +150,7 @@ function LoginForm() {
 
           {error && <p role="alert" className="status-bad">{error}</p>}
 
-          <button type="submit" disabled={loading} className={`${authButton} h-14`}>
+          <button type="submit" disabled={loading} className={`${authButton} h-14 max-md:h-[46px]`}>
             {loading ? 'Logging in…' : 'Log in'}
           </button>
 
@@ -164,7 +164,7 @@ function LoginForm() {
         </form>
       )}
 
-      <p className="text-[15px] muted text-center">
+      <p className="text-[15px] max-md:text-[13px] muted text-center">
         New here? After logging in you can <Link href="/onboard" className="link">set up a new business</Link>.
       </p>
     </AuthShell>

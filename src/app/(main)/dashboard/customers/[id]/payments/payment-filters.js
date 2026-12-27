@@ -138,7 +138,7 @@ export default function PaymentFilters({ customerId, sites = [], idPrefix = 'led
               className="field"
             />
           </div>
-          <button type="button" onClick={handleCustomDateApply} className="btn btn-secondary h-[54px]">
+          <button type="button" onClick={handleCustomDateApply} className="btn btn-secondary h-[54px] max-md:h-[46px]">
             Show
           </button>
         </div>
@@ -157,7 +157,7 @@ export default function PaymentFilters({ customerId, sites = [], idPrefix = 'led
                 type="button"
                 onClick={() => handleSiteChange(site.id)}
                 aria-pressed={currentSite === site.id}
-                className="chip h-auto min-h-[44px] max-w-full py-2 leading-tight whitespace-normal text-left"
+                className="chip h-auto max-md:h-auto min-h-[44px] max-md:min-h-[36px] max-w-full py-2 leading-tight whitespace-normal text-left"
               >
                 {[site.flat_number, site.address].filter(Boolean).join(', ')}
               </button>

@@ -32,15 +32,15 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-w
 
 const groupTitle = 'section-title mb-2.5'
 const stepButton = 'grid place-items-center shrink-0 w-11 h-11 rounded-xl bg-[#F5F5F5] text-neutral-950 dark:bg-white/10 dark:text-neutral-50'
-const addButton = 'btn-secondary min-h-[50px] px-2.5 py-1 rounded-xl font-semibold leading-[1.15]'
-const hint = 'mt-1 text-sm text-neutral-600 dark:text-neutral-400 tabular-nums'
-const nameArea = 'field !min-h-[54px] resize-none overflow-hidden'
+const addButton = 'btn-secondary min-h-[50px] max-md:min-h-[44px] px-2.5 py-1 rounded-xl font-semibold leading-[1.15]'
+const hint = 'mt-1 text-sm max-md:text-[13px] max-md:leading-[1.35] text-neutral-600 dark:text-neutral-400 tabular-nums'
+const nameArea = 'field !min-h-[54px] max-md:!min-h-[52px] resize-none overflow-hidden'
 // Two fields beside each other are a little smaller
 const pair = 'grid grid-cols-2 gap-3 [&_.field]:h-[50px] [&_.field]:rounded-xl [&_.field-label]:text-[15px]'
 
 function SumRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="min-w-0 text-neutral-600 dark:text-neutral-400 break-words">{label}</span>
       <span className="shrink-0 font-semibold text-right">{value}</span>
     </div>
@@ -496,7 +496,7 @@ export default function ChallanFormView({ f }) {
   return (
     <form ref={formRef} onSubmit={onSubmit} onKeyDown={f.handleEnterNav}>
       <div className="md:hidden">
-        <header className="flex items-center gap-2 min-h-[48px] mb-4">
+        <header className="page-top flex items-center gap-2 min-h-[48px] max-md:min-h-[44px] mb-4 max-md:mb-[11px]">
           {atStart ? (
             <Link href={f.backHref} aria-label="Back" className="btn-icon-plain -ml-3">
               <ChevronLeft size={26} />
@@ -559,7 +559,7 @@ export default function ChallanFormView({ f }) {
                       <span className="row-title">{f.customerName}</span>
                       {f.phone && <span className="row-sub tabular-nums">{f.phone}</span>}
                     </span>
-                    <span className="shrink-0 text-[15px] status-ok">Selected</span>
+                    <span className="shrink-0 text-[15px] max-md:text-[13px] status-ok">Selected</span>
                   </div>
                 </div>
               )}
@@ -570,7 +570,7 @@ export default function ChallanFormView({ f }) {
                 placeholder="Search customer"
                 emptyText="No customer found"
                 lead={f.mode === 'create' && items.length === 0 && can('customers.create') && (
-                  <Link href="/dashboard/customers/new" className="flex flex-col justify-center gap-px min-h-[64px] py-[9px]">
+                  <Link href="/dashboard/customers/new" className="flex flex-col justify-center gap-px min-h-[64px] max-md:min-h-[54px] py-[9px]">
                     <span className="row-title">Add new customer</span>
                     <span className="row-sub">Save their details</span>
                   </Link>
@@ -633,7 +633,7 @@ export default function ChallanFormView({ f }) {
                 <label className="block">
                   <span className="field-label">Keep pending (deliver later)</span>
                   {pendingInput(editing)}
-                  {goingNow(editing) && <span className="block mt-1.5 text-[15px] status-warn tabular-nums">{goingNow(editing)}</span>}
+                  {goingNow(editing) && <span className="block mt-1.5 text-[15px] max-md:text-[13px] status-warn tabular-nums">{goingNow(editing)}</span>}
                 </label>
               )}
               {f.pendingEnabled && editing.pending_item_id && (
@@ -678,7 +678,7 @@ export default function ChallanFormView({ f }) {
               <button
                 type="button"
                 onClick={() => { f.removeItem(editing.id); closeItem() }}
-                className="btn btn-danger h-[50px] w-full text-[17px]"
+                className="btn btn-danger h-[50px] max-md:h-[44px] w-full text-[17px] max-md:text-[15px]"
               >
                 Remove item
               </button>
@@ -701,11 +701,11 @@ export default function ChallanFormView({ f }) {
                         ? `, ${item.discount_type === 'percentage' ? `${item.discount_value}%` : `₹${item.discount_value}`} off`
                         : ''
                       return (
-                        <div key={item.id} className="flex items-center gap-1.5 min-h-[72px] py-1">
+                        <div key={item.id} className="flex items-center gap-1.5 min-h-[72px] max-md:min-h-[58px] py-1">
                           <button
                             type="button"
                             onClick={() => setEditingId(String(item.id))}
-                            className="flex-1 min-w-0 min-h-[60px] flex flex-col justify-center gap-px text-left"
+                            className="flex-1 min-w-0 min-h-[60px] max-md:min-h-[54px] flex flex-col justify-center gap-px text-left"
                           >
                             {name
                               ? <span className="row-title">{name}</span>
@@ -714,17 +714,17 @@ export default function ChallanFormView({ f }) {
                               ₹{item.rate || 0}{rateUnitSuffix(item.rate_unit) || '/pc'}{discount}
                             </span>
                             {f.pendingEnabled && item.pending > 0 && (
-                              <span className="text-[15px] status-warn tabular-nums">{formatQty(item.pending)} pending, {goingNow(item)}</span>
+                              <span className="text-[15px] max-md:text-[13px] status-warn tabular-nums">{formatQty(item.pending)} pending, {goingNow(item)}</span>
                             )}
                             {f.pendingEnabled && item.pending_item_id && (
-                              <span className="text-[15px] status-warn">From pending</span>
+                              <span className="text-[15px] max-md:text-[13px] status-warn">From pending</span>
                             )}
                           </button>
                           <div className="shrink-0 flex items-center">
                             <button type="button" onClick={() => bump(item, -1)} aria-label={`One less ${name || 'item'}`} className={stepButton}>
                               <Minus size={20} />
                             </button>
-                            <span className="min-w-[36px] px-1 text-center text-xl font-semibold tabular-nums">{item.quantity}</span>
+                            <span className="min-w-[36px] px-1 text-center text-xl max-md:text-[18px] max-md:leading-[1.35] font-semibold tabular-nums">{item.quantity}</span>
                             <button type="button" onClick={() => bump(item, 1)} aria-label={`One more ${name || 'item'}`} className={stepButton}>
                               <Plus size={20} />
                             </button>
@@ -763,7 +763,7 @@ export default function ChallanFormView({ f }) {
           <section className={`${moreOpen ? 'hidden' : 'flex'} flex-col gap-4 min-w-0 tabular-nums`}>
             <div className="flex flex-col gap-1.5">
               <span className="text-neutral-600 dark:text-neutral-400">{f.customerName || (f.isWalkin ? 'Walk-in receipt' : 'Challan')}</span>
-              <span className="text-[42px] font-semibold leading-none tracking-[-0.03em]">{money(f.total)}</span>
+              <span className="text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em]">{money(f.total)}</span>
             </div>
 
             {/* What the total is made of */}
@@ -844,7 +844,7 @@ export default function ChallanFormView({ f }) {
             <button
               type="button"
               onClick={() => { setMore(true); window.scrollTo(0, 0) }}
-              className="card flex flex-col justify-center gap-px min-h-[64px] px-4 py-2.5 text-left"
+              className="card flex flex-col justify-center gap-px min-h-[64px] max-md:min-h-[54px] px-4 py-2.5 text-left"
             >
               <span className="row-title">More details</span>
               <span className="row-sub">{moreSummary}</span>
@@ -858,7 +858,7 @@ export default function ChallanFormView({ f }) {
                 placeholder="Delivery instructions, special pricing"
                 className="field"
               />
-              <span className="block mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400">For your team only. Never printed.</span>
+              <span className="block mt-1.5 text-[15px] max-md:text-[13px] text-neutral-600 dark:text-neutral-400">For your team only. Never printed.</span>
             </label>
           </section>
 

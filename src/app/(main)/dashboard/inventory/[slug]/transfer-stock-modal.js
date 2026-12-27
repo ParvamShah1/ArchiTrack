@@ -157,7 +157,7 @@ export default function TransferStockModal({ warehouses, groupedData, initialFro
               className="field tabular-nums"
             />
             {selectedItem && Number.isInteger(qty) && qty > max && (
-              <p className="status-bad text-[15px] mt-1">Only {max} in stock</p>
+              <p className="status-bad text-[15px] max-md:text-[13px] mt-1">Only {max} in stock</p>
             )}
           </div>
           <div>

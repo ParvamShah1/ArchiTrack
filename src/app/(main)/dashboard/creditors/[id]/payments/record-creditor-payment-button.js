@@ -111,7 +111,7 @@ export default function RecordCreditorPaymentButton({ creditorId, creditorName, 
                 </button>
               )}
               {advanceAmount > 0 && (
-                <p className="text-[15px] muted mt-2">
+                <p className="text-[15px] max-md:text-[13px] muted mt-2">
                   {rupees(advanceAmount)} will be recorded as advance against future purchases.
                 </p>
               )}

@@ -16,8 +16,8 @@ function Balance({ pending }) {
   return (
     <>
       <span className="row-value block">{money(pending)}</span>
-      {pending > 0 && <span className="status-bad text-[15px] block">due</span>}
-      {pending < 0 && <span className="status-ok text-[15px] block">Advance</span>}
+      {pending > 0 && <span className="status-bad text-[15px] max-md:text-[13px] block">due</span>}
+      {pending < 0 && <span className="status-ok text-[15px] max-md:text-[13px] block">Advance</span>}
     </>
   )
 }
@@ -101,7 +101,7 @@ export default function CustomerList({ customers, isManager, isViewer, canCreate
                       <>
                         <span className={`font-semibold break-words ${href ? 'underline decoration-[#BDBDB4] dark:decoration-neutral-600 underline-offset-[3px]' : ''}`}>{customer.name}</span>
                         {(customer.is_walkin || customerPlace(customer)) && (
-                          <span className="text-sm muted">{[customer.is_walkin && 'Walk-in', customerPlace(customer)].filter(Boolean).join(', ')}</span>
+                          <span className="text-sm max-md:text-[13px] max-md:leading-[1.35] muted">{[customer.is_walkin && 'Walk-in', customerPlace(customer)].filter(Boolean).join(', ')}</span>
                         )}
                       </>
                     )
@@ -117,7 +117,7 @@ export default function CustomerList({ customers, isManager, isViewer, canCreate
                         {isManager && (
                           <td className="num whitespace-nowrap">
                             <span className={`block font-semibold ${customer.total_pending > 0 ? dueText : ''}`}>{money(customer.total_pending)}</span>
-                            {customer.total_pending < 0 && <span className="text-sm muted">advance</span>}
+                            {customer.total_pending < 0 && <span className="text-sm max-md:text-[13px] max-md:leading-[1.35] muted">advance</span>}
                           </td>
                         )}
                         <td className="!py-2.5">

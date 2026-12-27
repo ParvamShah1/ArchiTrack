@@ -90,7 +90,7 @@ export default function AppNav({ tenantName = 'ArchiTrack', logoUrl, role, permi
       {/* Phone: floating tab bar */}
       <nav
         aria-label="Main"
-        className={`phone-tabs ${focused ? 'hidden' : ''} md:hidden print:hidden fixed left-3 right-3 max-w-[536px] mx-auto bottom-[max(14px,env(safe-area-inset-bottom))] z-30 grid auto-cols-fr grid-flow-col h-[70px] p-[5px] rounded-[35.5px] text-[13px] leading-[1.35] backdrop-blur-xl backdrop-saturate-[1.8] bg-white/[0.62] border border-white/85 shadow-[0_8px_28px_rgba(19,19,21,0.16),0_0_0_1px_rgba(19,19,21,0.06)] dark:bg-[#1D1D20]/70 dark:border-white/10 dark:shadow-[0_8px_28px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.04)]`}
+        className={`phone-tabs ${focused ? 'hidden' : ''} md:hidden print:hidden fixed left-3 right-3 max-w-[536px] mx-auto bottom-[max(14px,env(safe-area-inset-bottom))] z-30 grid auto-cols-fr grid-flow-col h-[60px] p-[5px] rounded-[30.5px] text-[12px] leading-[1.35] backdrop-blur-xl backdrop-saturate-[1.8] bg-white/[0.62] border border-white/85 shadow-[0_8px_28px_rgba(19,19,21,0.16),0_0_0_1px_rgba(19,19,21,0.06)] dark:bg-[#1D1D20]/70 dark:border-white/10 dark:shadow-[0_8px_28px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.04)]`}
       >
         <BottomTab href="/dashboard" label="Home" icon={HomeIcon} active={onHome || here.tab === null} />
         {tabs.map(t => (
@@ -156,11 +156,11 @@ function BottomTab({ href, label, icon: Icon, active }) {
       href={href}
       prefetch={false}
       aria-current={active ? 'page' : undefined}
-      className={`flex flex-col items-center justify-center gap-[3px] rounded-[30px] ${active
+      className={`flex flex-col items-center justify-center gap-[3px] rounded-[26px] ${active
         ? 'font-semibold text-brand-contrast bg-[color-mix(in_srgb,var(--color-brand)_62%,transparent)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)] dark:bg-brand dark:shadow-none'
         : 'font-medium text-neutral-600 dark:text-neutral-400'}`}
     >
-      <span className="grid place-items-center h-[26px]"><Icon size={22} strokeWidth={1.8} /></span>
+      <span className="grid place-items-center h-5"><Icon size={20} strokeWidth={1.8} /></span>
       {label}
     </Link>
   )

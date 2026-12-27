@@ -94,7 +94,7 @@ export default function LaminateTable({ siteId, siteName, laminates, onAddToRoom
                 <div className="list-card md:hidden">
                   {group.entries.map((laminate) => (
                     <button key={laminate.id} type="button" onClick={() => setOpenLaminate(laminate)} className="row w-full text-left">
-                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-[46px] h-[46px] rounded-xl" />}
+                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-[46px] h-[46px] max-md:h-[44px] max-md:w-[44px] rounded-xl" />}
                       <span className="flex-1 min-w-0 flex flex-col gap-px">
                         {modelLines(laminate.model_name).map((line, i) => (
                           <span key={i} className="row-title">{line}</span>
@@ -115,7 +115,7 @@ export default function LaminateTable({ siteId, siteName, laminates, onAddToRoom
                 <div className="hidden md:grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px] px-5 pt-1 pb-5">
                   {group.entries.map((laminate) => (
                     <button key={laminate.id} type="button" onClick={() => setOpenLaminate(laminate)} className="group flex flex-col gap-2.5 text-left">
-                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-full h-[124px] rounded-2xl" />}
+                      {anyPhoto && <Thumb laminate={laminate} show={showPhotos} className="w-full h-[124px] rounded-2xl max-md:rounded-[16px]" />}
                       <span className="w-full flex justify-between gap-2">
                         <span className="min-w-0 flex flex-col">
                           {modelLines(laminate.model_name).map((line, i) => (

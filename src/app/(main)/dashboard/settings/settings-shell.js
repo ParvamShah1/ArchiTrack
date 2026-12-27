@@ -57,7 +57,7 @@ function Shell({ sections }) {
   }
 
   const addButton = current.add && (
-    <button type="button" onClick={() => open('add')} className="btn btn-primary h-[46px] pl-3 pr-3.5 gap-1.5 shrink-0">
+    <button type="button" onClick={() => open('add')} className="btn btn-primary h-[46px] max-md:h-[44px] pl-3 pr-3.5 gap-1.5 shrink-0">
       <Plus size={20} /> {current.add}
     </button>
   )
@@ -67,8 +67,7 @@ function Shell({ sections }) {
       <h1 className="page-title mb-5 hidden md:block">Settings</h1>
       {!hasTab && (
         <div className="md:hidden">
-          <SettingsHeader onBack={() => router.push('/dashboard')} title="Settings" search />
-          <p className="section-title mt-4 mb-2.5" aria-hidden="true">Settings</p>
+          <SettingsHeader onBack={() => router.push('/dashboard')} title="Settings" search className="mb-[11px]" />
         </div>
       )}
 
@@ -107,6 +106,7 @@ function Shell({ sections }) {
 
         {/* ---------- The open category ---------- */}
         <div
+          data-closed={hasTab ? undefined : ''}
           className={`min-w-0 md:min-h-[560px] md:px-5 md:pt-3 md:pb-5 md:rounded-2xl md:bg-white md:border md:border-neutral-200 md:dark:bg-neutral-900 md:dark:border-neutral-800 ${hasTab ? '' : 'hidden md:block'}`}
         >
           {!view && (
@@ -117,7 +117,7 @@ function Shell({ sections }) {
               {current.sub && <p className="muted mt-4 leading-[1.35] md:hidden">{current.sub}</p>}
 
               <div className="hidden md:flex items-center justify-between gap-3 min-h-[46px]">
-                <h2 className="text-[17px] font-semibold">{heading}</h2>
+                <h2 className="text-[17px] max-md:text-[15px] font-semibold">{heading}</h2>
                 {addButton}
               </div>
               {(current.deskSub || current.sub) && <p className="muted hidden md:block">{current.deskSub || current.sub}</p>}

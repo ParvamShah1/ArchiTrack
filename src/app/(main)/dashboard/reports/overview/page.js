@@ -120,7 +120,7 @@ export default async function OverviewPage() {
           </section>
           <div className="list-card md:hidden"><Fact {...facts[0]} /></div>
           {/* Computer */}
-          <section className="hidden md:flex flex-col gap-[18px] px-[26px] py-6 rounded-[24px] bg-neutral-950 dark:bg-neutral-900 text-white">
+          <section className="hidden md:flex flex-col gap-[18px] px-[26px] py-6 rounded-[24px] max-md:rounded-[16px] bg-neutral-950 dark:bg-neutral-900 text-white">
             <h2 className="text-[#B9B9BE]">Sales by day, last 9 days</h2>
             <DayChart days={days} dark />
           </section>
@@ -180,8 +180,8 @@ export default async function OverviewPage() {
           )}
         </section>
         <div className="grid grid-cols-2 gap-2.5 md:hidden">
-          {reportOn && <Link href="/dashboard/reports/overview/sales" className="btn btn-secondary h-[50px] px-2.5">Sales report</Link>}
-          <Link href="/dashboard/challans" className="btn btn-secondary h-[50px] px-2.5">All challans</Link>
+          {reportOn && <Link href="/dashboard/reports/overview/sales" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5">Sales report</Link>}
+          <Link href="/dashboard/challans" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5">All challans</Link>
         </div>
         </Pane>
       )}
@@ -189,7 +189,7 @@ export default async function OverviewPage() {
       {/* Money: what customers owe, and what is owed to creditors */}
       {(moneyOn || creditorsOn) && (
         <Pane tab="money">
-          <Suspense fallback={<div className="h-44 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />}>
+          <Suspense fallback={<div className="h-44 rounded-2xl max-md:rounded-[16px] bg-neutral-100 dark:bg-neutral-800 animate-pulse" />}>
             <MoneyPart
               customers={moneyOn}
               creditors={creditorsOn}
@@ -213,8 +213,8 @@ export default async function OverviewPage() {
       {inventoryOn && permissions['inventory.view'] && (
         <Pane tab="stock" className="md:hidden">
           <div className="grid grid-cols-2 gap-2.5">
-            <Link href="/dashboard/inventory" className="btn btn-secondary h-[50px] px-2.5">Check stock</Link>
-            {stockAlertsOn && <Link href="/dashboard/inventory/stock-alerts" className="btn btn-secondary h-[50px] px-2.5">Low stock</Link>}
+            <Link href="/dashboard/inventory" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5">Check stock</Link>
+            {stockAlertsOn && <Link href="/dashboard/inventory/stock-alerts" className="btn btn-secondary h-[50px] max-md:h-[44px] px-2.5">Low stock</Link>}
           </div>
         </Pane>
       )}
@@ -250,8 +250,8 @@ function shortDate(iso) {
 // Computer: the title inside a card, with a link on the right
 function CardHead({ title, href, link }) {
   return (
-    <div className="flex items-center justify-between gap-3 min-h-[56px] px-5">
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+    <div className="flex items-center justify-between gap-3 min-h-[56px] max-md:min-h-[52px] px-5">
+      <h2 className="text-[17px] max-md:text-[15px] font-semibold">{title}</h2>
       {href && <Link href={href} className="link">{link}</Link>}
     </div>
   )
@@ -296,7 +296,7 @@ async function MoneyPart({ customers, creditors, pending, activeCustomers, newCu
                 </span>
                 <span className="shrink-0 flex flex-col items-end text-right">
                   <span className="row-value">{rupees(c.due)}</span>
-                  <span className="status-bad text-[15px]">due</span>
+                  <span className="status-bad text-[15px] max-md:text-[13px]">due</span>
                 </span>
               </Link>
             ))}

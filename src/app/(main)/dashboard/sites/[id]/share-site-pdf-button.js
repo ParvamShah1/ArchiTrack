@@ -381,7 +381,7 @@ export default function ShareSitePdfButton({ site, tenant, className = 'btn btn-
                 type="button"
                 onClick={handleDownload}
                 disabled={!!busy || noneChosen}
-                className="btn btn-soft h-[50px] text-[17px] w-full"
+                className="btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full"
               >
                 {busy === 'download' ? 'Generating...' : isSubset && !noneChosen ? `Download (${chosenEntries.length} of ${allEntries.length})` : 'Download PDF'}
               </button>
@@ -407,7 +407,7 @@ export default function ShareSitePdfButton({ site, tenant, className = 'btn btn-
                   className="w-full flex items-center justify-between gap-3 min-h-[44px] text-left muted"
                 >
                   <span>Laminates to include</span>
-                  <span className="flex items-center gap-1.5 text-[15px] whitespace-nowrap tabular-nums">
+                  <span className="flex items-center gap-1.5 text-[15px] max-md:text-[13px] whitespace-nowrap tabular-nums">
                     {chosenEntries.length} of {allEntries.length}
                     {productsOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                   </span>

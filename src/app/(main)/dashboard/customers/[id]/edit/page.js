@@ -137,7 +137,7 @@ function ExistingOpeningBalance({ opening, customerId }) {
       <p className="tabular-nums">
         ₹{Number(opening.amount).toLocaleString('en-IN')} {isDebit ? 'owed by the customer' : 'paid in advance'}, as on {formatDate(opening.date)}
       </p>
-      <p className="text-[15px] muted mt-1">
+      <p className="text-[15px] max-md:text-[13px] muted mt-1">
         Recorded {isDebit
           ? <>on <Link href={`/dashboard/challans/${opening.challan_id}`} className="link">challan {opening.challan_number}</Link></>
           : <>as a payment in the <Link href={`/dashboard/customers/${customerId}/payments`} className="link">ledger</Link></>}. To change it, delete that entry and add the opening balance here again.

@@ -65,7 +65,7 @@ export default function OpeningBalanceFields({ todayStr }) {
             />
           </div>
 
-          <p className="md:col-span-2 text-[15px] muted">
+          <p className="md:col-span-2 text-[15px] max-md:text-[13px] muted">
             {type === 'debit'
               ? 'Saved as an opening-balance challan: the amount the customer owes.'
               : 'Saved as an advance payment: credit on the customer’s account.'}

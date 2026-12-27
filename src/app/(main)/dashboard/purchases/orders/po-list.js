@@ -45,12 +45,12 @@ function openLine(o) {
   return PO_STATUS[o.status]?.label
 }
 
-export default function POList({ tab, orders, counts, creditors, isOwner, autoCreate, stockAlertsOn, search = null, selectedId = null, panel = null }) {
+export default function POList({ tab, orders, counts, creditors, isOwner, autoCreate, stockAlertsOn, search = null, selectedId = null, panel = null, startNew = false }) {
   const router = useRouter()
   const can = useCan()
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState('')
-  const [newOpen, setNewOpen] = useState(false)
+  const [newOpen, setNewOpen] = useState(startNew)
   const { openId, isOpening, open } = useOpenBeside(selectedId)
 
   async function makeFromLowStock() {
@@ -125,7 +125,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
                   </span>
                   <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right tabular-nums">
                     <span className="row-value">{items(o.lineCount)}</span>
-                    {openLine(o) && <span className={`text-[15px] font-semibold ${STATUS_CLASS[o.status] || 'muted'}`}>{openLine(o)}</span>}
+                    {openLine(o) && <span className={`text-[15px] max-md:text-[13px] font-semibold ${STATUS_CLASS[o.status] || 'muted'}`}>{openLine(o)}</span>}
                   </span>
                 </Link>
               ))}
@@ -159,7 +159,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
                             {/* Beside the list when there is room, else the order's own screen */}
                             <button type="button" onClick={() => open(o.id)} className="hidden lg:inline text-left">{o.supplierName}</button>
                             <Link href={`${BASE}/${o.id}`} className="lg:hidden">{o.supplierName}</Link>
-                            {o.autoCreated && o.status === 'draft' && <span className="ml-2 muted font-normal text-[15px]">from low stock</span>}
+                            {o.autoCreated && o.status === 'draft' && <span className="ml-2 muted font-normal text-[15px] max-md:text-[13px]">from low stock</span>}
                           </td>
                           <td className="whitespace-nowrap">{shortDate(o.sentAt || o.createdAt)}</td>
                           <td className="muted">{itemsLine(o)}</td>
@@ -213,7 +213,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
         </div>
       </div>
 
-      {newOpen && <NewPOModal creditors={creditors} onClose={() => setNewOpen(false)} />}
+      {newOpen && <NewPOModal creditors={creditors} onClose={() => { setNewOpen(false); if (startNew) window.history.replaceState(null, '', BASE) }} />}
     </div>
   )
 }

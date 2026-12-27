@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 
-export const periodField = 'field h-[50px] px-3 rounded-xl text-base'
+export const periodField = 'field h-[50px] max-md:h-[44px] px-3 rounded-xl text-base max-md:text-[14px] max-md:leading-[1.35]'
 
 /** Phone: the period as a drop-down. options: [{ key, label, href }] */
 export default function PeriodSelect({ value, options }) {

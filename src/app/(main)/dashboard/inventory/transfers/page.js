@@ -21,7 +21,7 @@ export default async function StockTransfersPage() {
     <div>
       <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Move stock">
         {canTransfer && warehouses.length > 1 && (
-          <Link href="/dashboard/inventory?move=1" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+          <Link href="/dashboard/inventory?move=1" className="btn btn-primary h-[46px] max-md:h-[44px] gap-[5px] pl-[11px] pr-[15px]">
             <Plus size={20} /> Move
           </Link>
         )}

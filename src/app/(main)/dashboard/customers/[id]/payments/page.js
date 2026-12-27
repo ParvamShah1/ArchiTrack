@@ -36,7 +36,7 @@ const blockList = 'list-card md:border-0 md:p-0 md:rounded-none md:bg-transparen
 
 function Fact({ label, note, value, tone = '' }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="min-w-0">
         <span className="muted">{label}</span>
         {note && <span className="row-sub block">{note}</span>}
@@ -49,8 +49,8 @@ function Fact({ label, note, value, tone = '' }) {
 function Stat({ label, value, tone = '' }) {
   return (
     <div className="flex flex-col gap-0.5 min-w-0">
-      <span className="text-sm muted">{label}</span>
-      <span className={`text-2xl font-semibold leading-[1.15] tabular-nums break-words ${tone}`}>{value}</span>
+      <span className="text-sm max-md:text-[13px] max-md:leading-[1.35] muted">{label}</span>
+      <span className={`text-2xl max-md:text-[20px] font-semibold leading-[1.15] tabular-nums break-words ${tone}`}>{value}</span>
     </div>
   )
 }
@@ -136,10 +136,10 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         <Fact label={`${total_pending < 0 ? 'Advance' : 'Pending'}${inPeriod ? ', this period' : ' today'}`} value={money(total_pending)} tone={pendingTone} />
       </div>
       {opening_balance != null && (
-        <p className="text-[15px] muted">The downloaded ledger shows the carried forward amount as its opening balance.</p>
+        <p className="text-[15px] max-md:text-[13px] muted">The downloaded ledger shows the carried forward amount as its opening balance.</p>
       )}
       {selectedSite && (
-        <p className="text-[15px] muted">
+        <p className="text-[15px] max-md:text-[13px] muted">
           Billed, challans and payments are for site <span className="font-semibold">{siteName(selectedSite)}</span> (payments taken against this site or its challans).
           Paid and pending cover the whole account.
         </p>
@@ -316,7 +316,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
           <div className="card px-4 py-1">
             <ReturnsList returns={returns} showChallan canDelete={perms['challans.returns_delete']} fromPath={`/dashboard/customers/${id}/payments`} />
           </div>
-          <p className="text-[15px] muted">Taken off this customer&apos;s balance.</p>
+          <p className="text-[15px] max-md:text-[13px] muted">Taken off this customer&apos;s balance.</p>
         </section>
       )}
 

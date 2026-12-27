@@ -26,6 +26,7 @@ export default async function CodeToCodePage({ searchParams }) {
 
   return (
     <CodeToCodeTabs
+      startImport={resolvedSearchParams?.import === '1'}
       view={view}
       allCreditors={allCreditors}
       panelCategories={panelCategories}

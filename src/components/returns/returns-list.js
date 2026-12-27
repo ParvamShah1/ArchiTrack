@@ -52,7 +52,7 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
                 )}
               </p>
               {items.length > 0 && (
-                <ul className="mt-1.5 text-[15px] tabular-nums">
+                <ul className="mt-1.5 text-[15px] max-md:text-[13px] tabular-nums">
                   {items.map((it, i) => (
                     <li key={it.id || i}>
                       {qty(it.quantity)} × {it.description}

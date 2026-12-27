@@ -63,7 +63,7 @@ export default function ItemNamesManager({ companies }) {
       {/* On a computer it is a top tab, so no back arrow */}
       <div className="md:[&_header>a]:hidden">
         <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Item names">
-          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Bulk add names" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Bulk add names" className="btn btn-primary h-[46px] max-md:h-[44px] gap-[5px] pl-[11px] pr-[15px]">
             <Plus size={20} /> Bulk
           </button>
         </ScreenHeader>
@@ -78,7 +78,7 @@ export default function ItemNamesManager({ companies }) {
           <Search size={21} strokeWidth={1.8} />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item or name" aria-label="Search item or name" />
         </label>
-        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
+        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] max-md:h-[44px] md:w-64">
           <option value="">All companies</option>
           {companies.map(c => (
             <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
@@ -197,7 +197,7 @@ function ProductRow({ product, onNames }) {
                 type="button"
                 title="Rename"
                 onClick={() => { setEditingId(n.id); setEditText(n.name); setError('') }}
-                className="flex-1 min-w-0 min-h-[64px] py-2.5 flex flex-col justify-center gap-px text-left md:min-h-0 md:h-11 md:py-0 md:pl-4 md:pr-1 md:rounded-l-full md:hover:underline underline-offset-[3px]"
+                className="flex-1 min-w-0 min-h-[64px] max-md:min-h-[54px] py-2.5 flex flex-col justify-center gap-px text-left md:min-h-0 md:h-11 md:py-0 md:pl-4 md:pr-1 md:rounded-l-full md:hover:underline underline-offset-[3px]"
               >
                 <span className="row-title md:text-base">{n.name}</span>
                 <span className="row-sub md:hidden">Tap to rename or remove</span>
@@ -232,13 +232,13 @@ function ProductRow({ product, onNames }) {
             <button type="button" onClick={() => { setAdding(false); setNewName(''); setError('') }} className="btn btn-ghost btn-sm h-11">Done</button>
           </form>
         ) : (
-          <button type="button" onClick={() => { setAdding(true); setError('') }} className="min-h-[60px] text-left text-[17px] font-semibold md:min-h-[44px] md:px-1 md:text-base md:underline underline-offset-[3px]">
+          <button type="button" onClick={() => { setAdding(true); setError('') }} className="min-h-[60px] max-md:min-h-[54px] text-left text-[17px] max-md:text-[15px] font-semibold md:min-h-[44px] md:px-1 md:text-base md:underline underline-offset-[3px]">
             Add a name
           </button>
         )}
       </div>
 
-      {error && <p className="status-bad text-[15px] md:mt-2">{error}</p>}
+      {error && <p className="status-bad text-[15px] max-md:text-[13px] md:mt-2">{error}</p>}
     </li>
   )
 }
@@ -328,7 +328,7 @@ function BulkAddModal({ companies, onClose, onDone }) {
                 : `${toAdd.length} to add${preview.length - toAdd.length ? `, ${preview.length - toAdd.length} skipped` : ''}`}
             </p>
             {preview.length > 0 && (
-              <ul className="card rounded-xl px-3 max-h-64 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px]">
+              <ul className="card rounded-xl px-3 max-h-64 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px] max-md:text-[13px]">
                 {preview.map(r => (
                   <li key={r.product.key} className={`py-2 ${r.skip ? 'muted' : ''}`}>
                     <span className="block truncate">{r.product.realName}</span>

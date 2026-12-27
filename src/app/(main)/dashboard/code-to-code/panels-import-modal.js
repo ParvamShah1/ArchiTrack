@@ -176,7 +176,7 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
     >
       {done ? (
         <div className="py-6 flex flex-col items-center gap-2 text-center">
-          <p className="text-xl font-semibold tabular-nums">
+          <p className="text-xl max-md:text-[18px] max-md:leading-[1.35] font-semibold tabular-nums">
             Imported {done.imported} panel{done.imported === 1 ? '' : 's'}
           </p>
           <p className="muted tabular-nums">
@@ -189,11 +189,11 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
           <p className="muted">Add or update many panels from one Excel file.</p>
           <div className="flex flex-col gap-4 md:flex-row md:gap-2.5">
             {onDownloadTemplate && (
-              <button type="button" onClick={onDownloadTemplate} className="btn btn-soft h-[50px] text-[17px] md:flex-1">
+              <button type="button" onClick={onDownloadTemplate} className="btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] md:flex-1">
                 Download the template
               </button>
             )}
-            <label className={`btn btn-soft h-[50px] text-[17px] md:flex-1 min-w-0 ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand`}>
+            <label className={`btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] md:flex-1 min-w-0 ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand`}>
               <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} disabled={busy} className="sr-only" />
               <span className="truncate">{busy && !preview ? 'Reading the file...' : fileName || 'Choose Excel file'}</span>
             </label>
@@ -208,7 +208,7 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
             <>
               <div>
               <h3 className="section-title">Check before importing</h3>
-              <p className="text-[15px] tabular-nums">
+              <p className="text-[15px] max-md:text-[13px] tabular-nums">
                 <span className="status-ok">{preview.counts.new} new</span>
                 <span className="muted">, </span>
                 <span className="status-warn">{preview.counts.update} to update</span>
@@ -241,7 +241,7 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
                     </span>
                     <span className="shrink-0 flex flex-col items-end text-right">
                       {r.errors.length === 0 && <span className="row-value">{formatPrice(r.sales_price)}</span>}
-                      <span className={`text-[15px] ${STATUS_CLASS[r.status]}`}>{STATUS_LABELS[r.status]}</span>
+                      <span className={`text-[15px] max-md:text-[13px] ${STATUS_CLASS[r.status]}`}>{STATUS_LABELS[r.status]}</span>
                     </span>
                   </div>
                 ))}
@@ -269,7 +269,7 @@ export default function PanelsImportModal({ onClose, onDownloadTemplate }) {
                         <td>
                           <span className={STATUS_CLASS[r.status]}>{STATUS_LABELS[r.status]}</span>
                           {r.errors.length > 0 && (
-                            <div className="text-sm text-red-700 dark:text-red-400 mt-0.5">{r.errors.join('; ')}</div>
+                            <div className="text-sm max-md:text-[13px] max-md:leading-[1.35] text-red-700 dark:text-red-400 mt-0.5">{r.errors.join('; ')}</div>
                           )}
                         </td>
                         <td className="font-semibold whitespace-nowrap">{r.panel_no || '—'}</td>

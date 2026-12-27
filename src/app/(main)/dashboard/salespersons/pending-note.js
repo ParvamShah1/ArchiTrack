@@ -2,7 +2,7 @@
 // shown under the pending sections on the Salespersons pages.
 export default function PendingNote() {
   return (
-    <details className="text-[15px] muted">
+    <details className="text-[15px] max-md:text-[13px] muted">
       <summary className="flex items-center min-h-[44px] cursor-pointer select-none font-semibold underline underline-offset-[3px]">How is this worked out?</summary>
       <ul className="mt-1 mb-2 space-y-1.5 list-disc pl-5">
         <li>Payments are recorded against the customer, not against a particular challan. So each customer&apos;s payments are counted against their <b>oldest challans first</b>.</li>

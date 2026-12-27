@@ -55,7 +55,7 @@ export default function StockLevelsManager({ companies }) {
       {/* On a computer it is a top tab, so no back arrow */}
       <div className="md:[&_header>a]:hidden">
         <ScreenHeader search back="/dashboard/inventory" backLabel="Back to stock" title="Stock levels">
-          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Set levels in bulk" className="btn btn-primary h-[46px] gap-[5px] pl-[11px] pr-[15px]">
+          <button type="button" onClick={() => setBulkOpen(true)} aria-label="Set levels in bulk" className="btn btn-primary h-[46px] max-md:h-[44px] gap-[5px] pl-[11px] pr-[15px]">
             <Plus size={20} /> Bulk
           </button>
         </ScreenHeader>
@@ -70,7 +70,7 @@ export default function StockLevelsManager({ companies }) {
           <Search size={21} strokeWidth={1.8} />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search item" aria-label="Search item" />
         </label>
-        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] md:w-64">
+        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="Company" className="field field-sm h-[52px] max-md:h-[44px] md:w-64">
           <option value="">All companies</option>
           {companies.map(c => (
             <option key={c.id} value={c.id}>{c.name} ({c.product_type})</option>
@@ -162,7 +162,7 @@ function LevelRow({ product, onSaved }) {
           </span>
           <span className="shrink-0 flex flex-col items-end text-right">
             <span className="row-value">{product.lowLevel == null ? '—' : formatQty(product.lowLevel)}</span>
-            {done ? <span className="text-[15px] status-ok">saved</span> : <span className="row-sub font-semibold">level</span>}
+            {done ? <span className="text-[15px] max-md:text-[13px] status-ok">saved</span> : <span className="row-sub font-semibold">level</span>}
           </span>
         </button>
       )}
@@ -173,7 +173,7 @@ function LevelRow({ product, onSaved }) {
           {formatQty(product.quantity)} in stock
           {status && <StockStatusBadge status={status} />}
         </span>
-        {error && <span className="status-bad text-[15px]">{error}</span>}
+        {error && <span className="status-bad text-[15px] max-md:text-[13px]">{error}</span>}
       </div>
       <form
         onSubmit={(e) => { e.preventDefault(); save() }}
@@ -290,7 +290,7 @@ function BulkLevelModal({ companies, onClose, onDone }) {
           <label htmlFor="bulk-level" className="field-label">Low-stock level</label>
           <input id="bulk-level" inputMode="decimal" value={levelText} onChange={(e) => setLevelText(e.target.value)} className="field tabular-nums" />
           {levelText.trim() && level === undefined && (
-            <p className="status-bad text-[15px] mt-1">Enter a number above 0</p>
+            <p className="status-bad text-[15px] max-md:text-[13px] mt-1">Enter a number above 0</p>
           )}
         </div>
 
@@ -302,7 +302,7 @@ function BulkLevelModal({ companies, onClose, onDone }) {
                 : `${items(n)}${tracked ? `, ${tracked} already have a level and will be replaced` : ''}`}
             </p>
             {n > 0 && (
-              <ul className="card rounded-xl px-3 max-h-56 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px]">
+              <ul className="card rounded-xl px-3 max-h-56 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 text-[15px] max-md:text-[13px]">
                 {picked.map(p => (
                   <li key={p.key} className="py-2 flex justify-between gap-3">
                     <span className="truncate">{p.realName}</span>
@@ -321,7 +321,7 @@ function BulkLevelModal({ companies, onClose, onDone }) {
         {error && <p className="status-bad">{error}</p>}
 
         {tracked > 0 && (
-          <button type="button" onClick={() => run(true)} disabled={!!saving} className="btn btn-danger h-[50px] shrink-0">
+          <button type="button" onClick={() => run(true)} disabled={!!saving} className="btn btn-danger h-[50px] max-md:h-[44px] shrink-0">
             {saving === 'clear' ? 'Removing…' : `Remove the level from ${items(tracked)}`}
           </button>
         )}

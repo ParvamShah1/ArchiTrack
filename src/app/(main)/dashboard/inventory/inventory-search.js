@@ -132,12 +132,12 @@ export default function InventorySearch({ items, multiWarehouse = false, showLas
       {history && (
         <Modal
           onClose={() => setHistory(null)}
-          panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 w-full max-w-2xl max-h-[90dvh] overflow-y-auto"
+          panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-md:rounded-[16px] p-5 md:p-6 w-full max-w-2xl max-h-[90dvh] overflow-y-auto"
         >
           <div className="flex items-start justify-between gap-3 mb-3">
             <div className="min-w-0">
-              <h2 className="text-xl font-semibold">{history.kind === 'purchased' ? 'Last purchased from' : 'Last sold to'}</h2>
-              <p className="muted text-[15px] break-words">{history.name}</p>
+              <h2 className="text-xl max-md:text-[18px] max-md:leading-[1.35] font-semibold">{history.kind === 'purchased' ? 'Last purchased from' : 'Last sold to'}</h2>
+              <p className="muted text-[15px] max-md:text-[13px] break-words">{history.name}</p>
             </div>
             <button type="button" onClick={() => setHistory(null)} aria-label="Close" className="btn-icon-plain -mr-2 -mt-1">
               <X size={22} />

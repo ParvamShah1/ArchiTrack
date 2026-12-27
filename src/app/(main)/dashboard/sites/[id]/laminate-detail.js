@@ -34,12 +34,12 @@ export default function LaminateDetail({ laminate, siteName, onEdit, onDelete, o
             type="button"
             onClick={() => setViewing(true)}
             aria-label={photos.length > 1 ? `Open ${photos.length} photos` : 'Open photo'}
-            className="relative block w-full h-[190px] md:h-64 rounded-2xl overflow-hidden border border-neutral-950/15 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-800"
+            className="relative block w-full h-[190px] md:h-64 rounded-2xl max-md:rounded-[16px] overflow-hidden border border-neutral-950/15 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-800"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={laminatePhotoUrl(photos[0])} alt="" className="w-full h-full object-cover" />
             {photos.length > 1 && (
-              <span className="absolute right-3 bottom-3 px-3 py-1 rounded-full bg-black/60 text-white text-[15px] font-semibold">
+              <span className="absolute right-3 bottom-3 px-3 py-1 rounded-full bg-black/60 text-white text-[15px] max-md:text-[13px] font-semibold">
                 {photos.length} photos
               </span>
             )}

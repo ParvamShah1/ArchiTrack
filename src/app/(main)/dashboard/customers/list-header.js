@@ -18,7 +18,7 @@ export default function ListHeader({ title, deskTitle = null, addHref, addLabel,
         {children}
         {addHref && (
           <>
-            <Link href={addHref} className="btn btn-primary h-[46px] gap-1.5 pl-3 pr-4 md:hidden">
+            <Link href={addHref} className="btn btn-primary h-[46px] max-md:h-[44px] gap-1.5 pl-3 pr-4 md:hidden">
               <Plus size={20} />
               {addShort}
             </Link>

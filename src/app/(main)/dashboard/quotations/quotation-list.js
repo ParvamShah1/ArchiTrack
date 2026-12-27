@@ -72,7 +72,7 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
         ))}
       </div>
       {activeFilter !== 'all' && morePages && (
-        <p className="text-[15px] muted -mt-1">Showing matches from this page only.</p>
+        <p className="text-[15px] max-md:text-[13px] muted -mt-1">Showing matches from this page only.</p>
       )}
 
       {shown.length === 0 ? (
@@ -91,7 +91,7 @@ export default function QuotationList({ quotations, canEdit = false, canDelete =
                 </span>
                 <span className="shrink-0 flex flex-col items-end text-right">
                   <span className="row-value">{money(q.total_amount)}</span>
-                  <span className="text-[15px]">
+                  <span className="text-[15px] max-md:text-[13px]">
                     {q.converted_to_challan_id
                       ? <span className="muted font-semibold">Converted</span>
                       : <span className="status-warn">Draft</span>}

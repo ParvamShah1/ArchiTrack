@@ -112,7 +112,7 @@ export default async function CreateChallanPage({ searchParams }) {
                 Delivering pending items for {prefill.customerName}. Change the quantities to what is going out now. The rest stays pending.
               </p>
               {notInStock > 0 && (
-                <p className="mb-4 text-[15px] status-warn">
+                <p className="mb-4 text-[15px] max-md:text-[13px] status-warn">
                   {notInStock} pending {notInStock === 1 ? 'item is' : 'items are'} still out of stock and not on this challan.
                 </p>
               )}

@@ -42,7 +42,7 @@ export default function DeleteCustomerButton({ id, name, variant = 'icon', redir
   return (
     <>
       {variant === 'full' ? (
-        <button type="button" onClick={ask} className="btn btn-danger h-[50px] text-[17px] w-full md:w-auto md:self-start">
+        <button type="button" onClick={ask} className="btn btn-danger h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full md:w-auto md:self-start">
           Delete customer
         </button>
       ) : variant === 'text' ? (

@@ -192,7 +192,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
     <div className={panel ? 'p-5' : ''}>
       {panel ? (
         <div className="mb-4">
-          <h2 className="text-[17px] font-semibold">
+          <h2 className="text-[17px] max-md:text-[15px] font-semibold">
             <Link href={`/dashboard/purchases/orders/${po.id}`} className="hover:underline underline-offset-[3px]">
               {po.po_number}{po.creditor_id || !isDraft ? ` to ${supplierName}` : ''}
             </Link>
@@ -205,7 +205,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
 
       <div className={`flex flex-col gap-4 ${panel ? '' : 'md:max-w-3xl'}`}>
         {isOpenSent && po.creditor_id && (
-          <Link href={`/dashboard/purchases/create?po=${po.id}`} className={`btn btn-primary btn-lg w-full !h-14 ${panel ? '' : 'md:w-auto md:self-start'}`}>
+          <Link href={`/dashboard/purchases/create?po=${po.id}`} className={`btn btn-primary btn-lg w-full !h-14 max-md:!h-[46px] ${panel ? '' : 'md:w-auto md:self-start'}`}>
             Receive goods
           </Link>
         )}
@@ -232,7 +232,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
             ) : (
               groupByType(items).map(([type, group], _, all) => (
                 <div key={type} className="px-4 border-b border-neutral-100 dark:border-neutral-800 last:border-b-0">
-                  {all.length > 1 && <p className="pt-3 text-[15px] font-medium muted">{type}</p>}
+                  {all.length > 1 && <p className="pt-3 text-[15px] max-md:text-[13px] font-medium muted">{type}</p>}
                   <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
                     {group.map(i => (
                       isDraft
@@ -304,7 +304,7 @@ export default function PODetail({ po, items: initialItems, bills, receipts, cre
         {/* Actions */}
         {isDraft && (
           <div className={`flex flex-col gap-4 ${panel ? '' : 'md:flex-row md:flex-wrap md:gap-2.5'}`}>
-            <button type="button" onClick={() => sendPdf({ markSent: true })} disabled={sendDisabled} className="btn btn-primary btn-lg !h-14">
+            <button type="button" onClick={() => sendPdf({ markSent: true })} disabled={sendDisabled} className="btn btn-primary btn-lg !h-14 max-md:!h-[46px]">
               {busy === 'pdf' ? 'Making PDF…' : 'Send PDF on WhatsApp'}
             </button>
             <button type="button" onClick={send} disabled={sendDisabled} className={`${BTN_SOFT} ${panel ? '' : 'md:h-14'}`}>
@@ -404,7 +404,7 @@ function DraftLine({ item, onPatch, onRemoved, onError }) {
   }
 
   return (
-    <li className={`py-2 flex items-center gap-1.5 min-h-[72px] ${item.selected ? '' : 'opacity-60'}`}>
+    <li className={`py-2 flex items-center gap-1.5 min-h-[72px] max-md:min-h-[58px] ${item.selected ? '' : 'opacity-60'}`}>
       <label className="grid place-items-center w-11 h-11 -ml-2.5 shrink-0 cursor-pointer">
         <input
           type="checkbox"
@@ -423,7 +423,7 @@ function DraftLine({ item, onPatch, onRemoved, onError }) {
           disabled={busy}
           title="Remove from this PO"
           aria-label={`Remove ${item.description}`}
-          className="self-start min-h-[32px] -mb-1 text-[15px] font-semibold muted underline underline-offset-[3px] disabled:opacity-50"
+          className="self-start min-h-[32px] -mb-1 text-[15px] max-md:text-[13px] font-semibold muted underline underline-offset-[3px] disabled:opacity-50"
         >
           Remove
         </button>
@@ -454,14 +454,14 @@ function SentLine({ item }) {
   const pending = Math.max(0, item.quantity - item.received)
   const done = pending === 0
   return (
-    <li className="py-2.5 flex items-center gap-3 min-h-[64px]">
+    <li className="py-2.5 flex items-center gap-3 min-h-[64px] max-md:min-h-[54px]">
       <div className="min-w-0 flex-1 flex flex-col gap-px">
         <span className="row-title">{item.description}</span>
         <span className="row-sub tabular-nums"><StockCaption item={item} /></span>
       </div>
       <div className="shrink-0 flex flex-col items-end text-right tabular-nums">
         <span className={`row-value ${done ? 'status-ok' : ''}`}>{formatQty(item.received)} of {formatQty(item.quantity)}</span>
-        {!done && <span className="text-[15px] status-warn">{formatQty(pending)} pending</span>}
+        {!done && <span className="text-[15px] max-md:text-[13px] status-warn">{formatQty(pending)} pending</span>}
       </div>
     </li>
   )
@@ -517,7 +517,7 @@ function AddLine({ poId, hasSupplier, narrow, onAdded }) {
             aria-label="Quantity"
             className={`field flex-1 min-w-0 tabular-nums ${narrow ? '' : 'md:!w-24 md:flex-none'}`}
           />
-          <button type="button" onClick={add} disabled={!pick || parsePOQuantity(qty) === undefined || busy} className="btn btn-secondary h-[54px] shrink-0">
+          <button type="button" onClick={add} disabled={!pick || parsePOQuantity(qty) === undefined || busy} className="btn btn-secondary h-[54px] max-md:h-[46px] shrink-0">
             <Plus size={20} /> {busy ? 'Adding…' : 'Add'}
           </button>
         </div>

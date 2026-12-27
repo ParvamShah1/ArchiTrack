@@ -153,8 +153,8 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
 
   // Computer: card heading
   const cardHead = (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-[56px] px-5 py-2">
-      <h2 className="text-[17px] font-semibold min-w-0 break-words">{title}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-[56px] max-md:min-h-[52px] px-5 py-2">
+      <h2 className="text-[17px] max-md:text-[15px] font-semibold min-w-0 break-words">{title}</h2>
       <div className="flex items-center gap-4 ml-auto">
         {titleAction}
         {editButtons}
@@ -187,7 +187,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
         ) : (
           <span className="shrink-0 flex flex-col items-end text-right">
             <span className="row-value">{data?.quantity || 0}</span>
-            <span className={`text-[15px] ${alert ? STATUS_TEXT[alert.status] : 'font-semibold muted'}`}>{alert ? (alert.status === 'out' ? 'out of stock' : 'running low') : 'in stock'}</span>
+            <span className={`text-[15px] max-md:text-[13px] ${alert ? STATUS_TEXT[alert.status] : 'font-semibold muted'}`}>{alert ? (alert.status === 'out' ? 'out of stock' : 'running low') : 'in stock'}</span>
           </span>
         )}
       </div>
@@ -271,8 +271,8 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                   const data = quantities[val]
                   const alert = data && alertById.get(data.id)
                   return (
-                    <div key={val} title={alert?.title} className="min-w-0 rounded-[14px] border border-neutral-200 dark:border-neutral-800 p-3">
-                      <div className={`text-[15px] muted mb-1 ${many ? 'truncate' : 'break-words'}`}>{val}</div>
+                    <div key={val} title={alert?.title} className="min-w-0 rounded-[14px] max-md:rounded-[12px] border border-neutral-200 dark:border-neutral-800 p-3">
+                      <div className={`text-[15px] max-md:text-[13px] muted mb-1 ${many ? 'truncate' : 'break-words'}`}>{val}</div>
                       {isEditing ? (
                         <input
                           type="number"
@@ -283,7 +283,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                           className="field field-sm tabular-nums"
                         />
                       ) : (
-                        <div className={`text-xl font-semibold tabular-nums ${alert ? STATUS_TEXT[alert.status] : (data?.quantity || 0) > 0 ? '' : 'muted'}`}>{data?.quantity || 0}</div>
+                        <div className={`text-xl max-md:text-[18px] max-md:leading-[1.35] font-semibold tabular-nums ${alert ? STATUS_TEXT[alert.status] : (data?.quantity || 0) > 0 ? '' : 'muted'}`}>{data?.quantity || 0}</div>
                       )}
                     </div>
                   )
@@ -324,7 +324,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
         <div className="list-card">
           {colAxis.values.map(col => phoneRow(`${activeRow}|${col}`, col))}
         </div>
-        <p className="muted text-[15px] mt-2.5 tabular-nums">{activeRow}: {rowTotal(activeRow)} in stock</p>
+        <p className="muted text-[15px] max-md:text-[13px] mt-2.5 tabular-nums">{activeRow}: {rowTotal(activeRow)} in stock</p>
       </div>
 
       {/* Computer */}
@@ -362,7 +362,7 @@ export default function InventoryGrid({ items, measurements, thicknesses, grades
                               className="field field-sm w-20 mx-auto text-center tabular-nums"
                             />
                           ) : (
-                            <span className={`text-lg leading-tight ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'font-semibold' : 'muted'}`}>
+                            <span className={`text-lg max-md:text-[15px] leading-tight ${alert ? STATUS_TEXT[alert.status] : data?.quantity > 0 ? 'font-semibold' : 'muted'}`}>
                               {data?.quantity || 0}
                             </span>
                           )}

@@ -105,7 +105,7 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
     <button
       type="button"
       onClick={() => setShowAllCompanies(v => !v)}
-      className="link text-[15px] text-left min-h-[44px]"
+      className="link text-[15px] max-md:text-[13px] text-left min-h-[44px]"
     >
       {showAllCompanies
         ? `Showing all ${allCompanies.length} companies. Show only companies with stock here`
@@ -127,7 +127,7 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
     </Link>
   )
 
-  const actionClass = 'btn btn-secondary h-[50px] px-2.5 md:h-12 md:px-[22px]'
+  const actionClass = 'btn btn-secondary h-[50px] max-md:h-[44px] px-2.5 md:h-12 md:px-[22px]'
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
@@ -172,8 +172,8 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
 
             {alerts && (
               <section className="card hidden md:flex flex-col md:col-span-2 xl:col-span-1 px-5 pb-5">
-                <div className="flex items-center justify-between gap-3 min-h-[56px]">
-                  <h2 className="text-[17px] font-semibold">Low or out</h2>
+                <div className="flex items-center justify-between gap-3 min-h-[56px] max-md:min-h-[52px]">
+                  <h2 className="text-[17px] max-md:text-[15px] font-semibold">Low or out</h2>
                   {lowItems.length > 0 && <Link href="/dashboard/inventory/stock-alerts" prefetch={false} className="link">View all</Link>}
                 </div>
                 {lowItems.length === 0 ? (
@@ -181,22 +181,22 @@ export default function ProductInventoryView({ warehouses = [], groupedData, mea
                 ) : (
                   <ul className="divide-y divide-neutral-100 dark:divide-neutral-800 mb-5">
                     {lowItems.slice(0, MAX_ALERTS).map(a => (
-                      <li key={a.key} className="row min-h-[70px]">
+                      <li key={a.key} className="row min-h-[70px] max-md:min-h-[58px]">
                         <span className="flex-1 min-w-0 flex flex-col gap-px">
                           <span className="row-title">{a.realName}</span>
                           <span className="row-sub tabular-nums">Keep at least {formatQty(a.lowLevel)}</span>
                         </span>
                         <span className="shrink-0 flex flex-col items-end">
-                          <span className={`text-[17px] tabular-nums ${a.quantity <= 0 ? 'status-bad' : 'status-warn'}`}>{formatQty(a.quantity)}</span>
+                          <span className={`text-[17px] max-md:text-[15px] tabular-nums ${a.quantity <= 0 ? 'status-bad' : 'status-warn'}`}>{formatQty(a.quantity)}</span>
                           <span className="row-sub">left</span>
                         </span>
                       </li>
                     ))}
                   </ul>
                 )}
-                {lowItems.length > MAX_ALERTS && <p className="muted text-[15px] -mt-3 mb-5 tabular-nums">{lowItems.length - MAX_ALERTS} more</p>}
+                {lowItems.length > MAX_ALERTS && <p className="muted text-[15px] max-md:text-[13px] -mt-3 mb-5 tabular-nums">{lowItems.length - MAX_ALERTS} more</p>}
                 {showPurchaseOrders && (
-                  <Link href="/dashboard/purchases/orders" prefetch={false} className="btn mt-auto h-[50px] gap-2.5 text-[17px] bg-[#EFF9CB] text-neutral-950 hover:bg-brand hover:text-brand-contrast dark:bg-white/10 dark:text-neutral-50">
+                  <Link href="/dashboard/purchases/orders" prefetch={false} className="btn mt-auto h-[50px] max-md:h-[44px] gap-2.5 text-[17px] max-md:text-[15px] bg-[#EFF9CB] text-neutral-950 hover:bg-brand hover:text-brand-contrast dark:bg-white/10 dark:text-neutral-50">
                     <Truck size={20} /> Purchase orders
                   </Link>
                 )}
@@ -251,11 +251,11 @@ function CompanyList({ companies, selectedId, onSelect, children }) {
   const shown = companies.filter(c => words.every(w => c.name.toLowerCase().includes(w)))
   return (
     <section className="card hidden md:flex flex-col overflow-hidden pb-3">
-      <h2 className="flex items-center min-h-[56px] px-5 text-[17px] font-semibold">Companies</h2>
+      <h2 className="flex items-center min-h-[56px] max-md:min-h-[52px] px-5 text-[17px] max-md:text-[15px] font-semibold">Companies</h2>
       {companies.length > MAX_COMPANY_CHIPS && (
         <label className="search h-11 mx-2.5 mb-2.5 px-3.5">
           <Search size={18} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company" aria-label="Search company" className="!h-10 !text-base" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company" aria-label="Search company" className="!h-10 !text-base max-md:!text-[14px] max-md:leading-[1.35]" />
         </label>
       )}
       <div className="flex flex-col gap-0.5 px-2.5 max-h-[448px] overflow-y-auto">
@@ -265,7 +265,7 @@ function CompanyList({ companies, selectedId, onSelect, children }) {
             type="button"
             onClick={() => onSelect(c.id)}
             aria-pressed={c.id === selectedId}
-            className={`shrink-0 flex items-center justify-between gap-3 min-h-[62px] px-3 rounded-[14px] text-left font-semibold ${c.id === selectedId ? 'bg-[#EFF9CB] dark:bg-white/10' : 'hover:bg-neutral-50 dark:hover:bg-white/5'}`}
+            className={`shrink-0 flex items-center justify-between gap-3 min-h-[62px] max-md:min-h-[54px] px-3 rounded-[14px] max-md:rounded-[12px] text-left font-semibold ${c.id === selectedId ? 'bg-[#EFF9CB] dark:bg-white/10' : 'hover:bg-neutral-50 dark:hover:bg-white/5'}`}
           >
             <span className="min-w-0 break-words">{c.name}</span>
             <span className="shrink-0 tabular-nums">{pieces(c).toLocaleString('en-IN')}</span>

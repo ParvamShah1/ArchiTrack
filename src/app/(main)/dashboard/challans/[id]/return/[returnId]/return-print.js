@@ -16,7 +16,7 @@ export default function ReturnPrint({ challan, ret, tenant }) {
   return (
     <div>
       <div className="mb-4 print-hidden flex flex-col gap-4 lg:max-w-[420px]">
-        <button onClick={() => window.print()} className="btn btn-primary w-full h-14 text-[19px]">Print</button>
+        <button onClick={() => window.print()} className="btn btn-primary w-full h-14 max-md:h-[46px] text-[19px] max-md:text-[15px]">Print</button>
         <ToggleCard title="Blank rates and amounts" checked={hideRates} onChange={setHideRates} />
       </div>
 
@@ -45,7 +45,7 @@ function ReturnTemplate({ challan, ret, tenant, hideRates }) {
   const adjust = (Number(ret.total_amount) || 0) - beforeAdjust
 
   return (
-    <div className="print-challan w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+    <div className="print-challan text-base w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {showHeader && (
           <div className="text-center mb-4">

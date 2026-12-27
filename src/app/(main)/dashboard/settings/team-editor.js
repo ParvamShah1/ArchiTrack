@@ -115,7 +115,7 @@ export default function TeamEditor({ members = [], loadError = null, tenant = nu
         <SubScreen name={`member-${shown.id}`} title={shown.email.split('@')[0]} sub={shown.email} search>
           {notice && <p role="status" className="status-ok">{notice}</p>}
           {shown.invite_pending && (
-            <div className="card flex items-center justify-between gap-3 px-4 py-2 min-h-[60px]">
+            <div className="card flex items-center justify-between gap-3 px-4 py-2 min-h-[60px] max-md:min-h-[54px]">
               <span className="status-warn">Invite pending</span>
               <button type="button" onClick={() => handleResend(shown)} disabled={busyId === shown.id} className="btn btn-secondary btn-sm h-11">Send again</button>
             </div>

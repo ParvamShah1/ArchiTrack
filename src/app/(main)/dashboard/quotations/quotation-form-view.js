@@ -36,7 +36,7 @@ function firstInvalid(root) {
 
 function SumRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between gap-3 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-3 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="muted">{label}</span>
       <span className="tabular-nums font-semibold text-right">{value}</span>
     </div>
@@ -108,7 +108,7 @@ export default function QuotationFormView({ f, formRef }) {
   return (
     <form ref={formRef} onSubmit={onSubmit} onKeyDown={f.handleEnterNav} noValidate>
       <div data-phone className="md:hidden">
-      <header className="flex items-center gap-2 min-h-[48px] mb-4">
+      <header className="page-top flex items-center gap-2 min-h-[48px] max-md:min-h-[44px] mb-4 max-md:mb-[11px]">
         {step > 1 ? (
           <button type="button" onClick={() => goTo(step - 1)} aria-label="Back" className="btn-icon-plain -ml-3">
             <ChevronLeft size={24} />
@@ -256,7 +256,7 @@ export default function QuotationFormView({ f, formRef }) {
                           className="field field-sm !min-h-[44px] !py-2.5 resize-none overflow-hidden"
                         />
                         {item.maxQuantity != null && (
-                          <p className="text-sm muted mt-1">
+                          <p className="text-sm max-md:text-[13px] max-md:leading-[1.35] muted mt-1">
                             {f.multiWarehouse && item.warehouseName ? `${item.warehouseName}, ` : ''}{item.maxQuantity} in stock
                           </p>
                         )}
@@ -361,7 +361,7 @@ export default function QuotationFormView({ f, formRef }) {
                     <div className="flex items-end justify-between gap-2">
                       <div>
                         <span className="field-label">Amount</span>
-                        <span className="text-[17px] font-semibold tabular-nums">{money(item.amount)}</span>
+                        <span className="text-[17px] max-md:text-[15px] font-semibold tabular-nums">{money(item.amount)}</span>
                       </div>
                       <button
                         type="button"
@@ -418,7 +418,7 @@ export default function QuotationFormView({ f, formRef }) {
           <div className="list-card">
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {f.items.map(item => (
-                <div key={item.id} className="flex items-center justify-between gap-3 min-h-[48px] py-1.5">
+                <div key={item.id} className="flex items-center justify-between gap-3 min-h-[48px] max-md:min-h-[44px] py-1.5">
                   <span className="muted min-w-0 break-words whitespace-pre-line">{item.quantity} × {item.description}</span>
                   <span className="tabular-nums font-semibold shrink-0">{money(item.amount)}</span>
                 </div>
@@ -606,7 +606,7 @@ export default function QuotationFormView({ f, formRef }) {
                     <option key={lh.id} value={lh.id}>{lh.business_name} ({lh.label})</option>
                   ))}
                 </select>
-                <p className="text-[15px] muted mt-1">Shop name printed on this quotation</p>
+                <p className="text-[15px] max-md:text-[13px] muted mt-1">Shop name printed on this quotation</p>
               </div>
             )}
             {!f.isWalkin && (

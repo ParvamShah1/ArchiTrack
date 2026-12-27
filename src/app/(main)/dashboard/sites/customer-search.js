@@ -69,7 +69,7 @@ export default function CustomerSearch({ onSelectCustomer }) {
               key={customer.id}
               type="button"
               onClick={() => handleSelect(customer)}
-              className="w-full min-h-[56px] py-2.5 -mx-1 px-1 rounded-lg text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+              className="w-full min-h-[56px] max-md:min-h-[52px] py-2.5 -mx-1 px-1 rounded-lg text-left hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
             >
               <p className="row-title">{customer.name}</p>
               <p className="row-sub break-words">{[customer.phone, customer.email].filter(Boolean).join(', ')}</p>

@@ -102,7 +102,7 @@ export default async function SalespersonsPage({ searchParams }) {
         <PeriodBar basePath="/dashboard/salespersons" period={period} />
 
         {unmatched > 0 && (
-          <Link href={MATCH} className="card flex items-center gap-3 px-4 py-3 min-h-[64px] hover:bg-neutral-50 dark:hover:bg-white/5">
+          <Link href={MATCH} className="card flex items-center gap-3 px-4 py-3 min-h-[64px] max-md:min-h-[54px] hover:bg-neutral-50 dark:hover:bg-white/5">
             <span className="flex-1 min-w-0 flex flex-col gap-px">
               <span className="row-title">Match old names</span>
               <span className="row-sub">
@@ -150,7 +150,7 @@ export default async function SalespersonsPage({ searchParams }) {
                           </span>
                           <span className="shrink-0 max-w-[46%] flex flex-col items-end text-right">
                             <span className="row-value">{inr(r.sales)}</span>
-                            {due > 0 && <span className="text-[15px] status-bad tabular-nums">{inr(due)} due</span>}
+                            {due > 0 && <span className="text-[15px] max-md:text-[13px] status-bad tabular-nums">{inr(due)} due</span>}
                           </span>
                         </Link>
                       )
@@ -231,7 +231,7 @@ export default async function SalespersonsPage({ searchParams }) {
             />
             {/* Computer: always open. Phone: each person's months, on request */}
             <input type="checkbox" id="by-person" className="peer sr-only" />
-            <label htmlFor="by-person" className="btn btn-secondary h-[50px] md:hidden peer-checked:hidden peer-focus-visible:ring-2 peer-focus-visible:ring-brand">Each salesperson by month</label>
+            <label htmlFor="by-person" className="btn btn-secondary h-[50px] max-md:h-[44px] md:hidden peer-checked:hidden peer-focus-visible:ring-2 peer-focus-visible:ring-brand">Each salesperson by month</label>
             <div className="card overflow-hidden hidden peer-checked:block md:block">
               <div className="overflow-x-auto">
                 <table className="tbl">
@@ -263,7 +263,7 @@ export default async function SalespersonsPage({ searchParams }) {
                 </table>
               </div>
             </div>
-            <p className="muted text-[15px] hidden md:block">Up to the last 6 months of the period.</p>
+            <p className="muted text-[15px] max-md:text-[13px] hidden md:block">Up to the last 6 months of the period.</p>
           </section>
         )}
 
@@ -298,7 +298,7 @@ export default async function SalespersonsPage({ searchParams }) {
                         {r.customers} {r.customers === 1 ? 'customer' : 'customers'}{r.oldest ? `, oldest unpaid bill ${formatDate(r.oldest)}` : ''}
                       </span>
                     </span>
-                    <span className="shrink-0 status-bad tabular-nums text-[17px]">{inr(r.amount)} due</span>
+                    <span className="shrink-0 status-bad tabular-nums text-[17px] max-md:text-[15px]">{inr(r.amount)} due</span>
                   </Link>
                 ))}
                 {pendingUnassigned && pendingUnassigned.amount > 0 && (
@@ -319,8 +319,8 @@ export default async function SalespersonsPage({ searchParams }) {
         )}
 
         <div className="grid grid-cols-2 gap-2.5 md:hidden">
-          <Link href={SETTINGS} className="btn btn-secondary h-[50px] px-2">Salesperson list</Link>
-          <Link href={MATCH} className="btn btn-secondary h-[50px] px-2">Match old names</Link>
+          <Link href={SETTINGS} className="btn btn-secondary h-[50px] max-md:h-[44px] px-2">Salesperson list</Link>
+          <Link href={MATCH} className="btn btn-secondary h-[50px] max-md:h-[44px] px-2">Match old names</Link>
         </div>
       </div>
     </div>

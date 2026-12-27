@@ -15,8 +15,8 @@ const itemsCount = (c) => c.items_count ?? (c.challan_items?.length || 0)
 /** What is known about payment: only receipts paid at the counter carry it. */
 export function PaidWord({ challan }) {
   const due = receiptDue(challan)
-  if (due > 0) return <span className="status-bad text-[15px]">{money(due)} due</span>
-  if (receiptPaid(challan)) return <span className="muted font-semibold text-[15px]">Paid</span>
+  if (due > 0) return <span className="status-bad text-[15px] max-md:text-[13px]">{money(due)} due</span>
+  if (receiptPaid(challan)) return <span className="muted font-semibold text-[15px] max-md:text-[13px]">Paid</span>
   return null
 }
 
@@ -246,7 +246,7 @@ export default function ChallanList({
           </table>
         </div>
       </div>
-      <div className={`hidden lg:block sticky top-[146px] max-h-[calc(100dvh-162px)] overflow-y-auto rounded-2xl transition-opacity ${isOpening ? 'opacity-50' : ''}`}>{panel}</div>
+      <div className={`hidden lg:block sticky top-[146px] max-h-[calc(100dvh-162px)] overflow-y-auto rounded-2xl max-md:rounded-[16px] transition-opacity ${isOpening ? 'opacity-50' : ''}`}>{panel}</div>
       </div>
 
       <Pagination currentPage={currentPage} totalCount={totalCount} pageSize={pageSize} />

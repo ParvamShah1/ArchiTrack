@@ -104,7 +104,7 @@ export default function BusinessInfoDisplay({ tenant }) {
       )}
 
       {/* The form: its own screen on a phone, always open on a computer */}
-      <div className={editing ? 'flex flex-col gap-4' : 'hidden md:block'}>
+      <div data-closed={editing ? undefined : ''} className={editing ? 'flex flex-col gap-4' : 'hidden md:block'}>
         {editing && <SettingsHeader onBack={cancelEdit} title="Business information" />}
         <form ref={formRef} onSubmit={handleSubmit} onChange={() => setSaved(false)} className="flex flex-col gap-4 md:gap-[18px]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -161,7 +161,7 @@ export default function BusinessInfoDisplay({ tenant }) {
             {logo && (
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={logo} alt="Logo" className="w-[72px] h-[72px] shrink-0 rounded-[14px] object-contain bg-white border border-neutral-200 dark:border-neutral-800 p-1" />
+                <img src={logo} alt="Logo" className="w-[72px] h-[72px] shrink-0 rounded-[14px] max-md:rounded-[12px] object-contain bg-white border border-neutral-200 dark:border-neutral-800 p-1" />
                 {tenant.logo_url && !logoPreview && (
                   <button type="button" onClick={() => setRemoveLogo(true)} className="link status-bad min-h-[44px]">Remove logo</button>
                 )}
@@ -195,7 +195,7 @@ export default function BusinessInfoDisplay({ tenant }) {
 
 function Fact({ label, children }) {
   return (
-    <div className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+    <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px] py-1.5">
       <span className="shrink-0 muted">{label}</span>
       <span className="font-semibold text-right leading-[1.35]">{children}</span>
     </div>

@@ -70,7 +70,7 @@ export default async function PaymentsPage({ searchParams }) {
             <label htmlFor="endDate" className="field-label">To</label>
             <input type="date" id="endDate" name="endDate" defaultValue={endDate} className="field" />
           </div>
-          <button type="submit" className="btn btn-secondary h-[54px]">Show</button>
+          <button type="submit" className="btn btn-secondary h-[54px] max-md:h-[46px]">Show</button>
         </form>
       )}
 

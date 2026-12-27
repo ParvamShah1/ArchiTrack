@@ -17,7 +17,7 @@ const cell = 'field field-sm'
 // A cell with an unsaved change
 const changed = 'border-neutral-950 ring-1 ring-neutral-950 dark:border-neutral-50 dark:ring-neutral-50'
 const btnPlain = 'btn btn-secondary'
-const phoneBtn = 'btn btn-secondary h-[50px] px-2.5'
+const phoneBtn = 'btn btn-secondary h-[50px] max-md:h-[44px] px-2.5'
 // Up to this many choices show as chips; more become a list you can search
 const MAX_CHIPS = 12
 
@@ -314,7 +314,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
           searchInPanel
         />
         {!companyOwnSupplier && supplier.typeSupplierId && (
-          <p className="muted text-[15px] mt-1">Same as all {type.name}</p>
+          <p className="muted text-[15px] max-md:text-[13px] mt-1">Same as all {type.name}</p>
         )}
       </div>
     </div>
@@ -332,7 +332,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
     supplier && rowSupplierValue(supplierId) && supplier.creditors.find(c => c.id === supplierId)?.name,
   ].filter(Boolean).join(', ')
   const messageText = message && (
-    <div className={`text-[15px] md:mr-auto ${message.error ? 'status-bad' : 'status-ok'}`}>
+    <div className={`text-[15px] max-md:text-[13px] md:mr-auto ${message.error ? 'status-bad' : 'status-ok'}`}>
       {message.text}
       {message.warnings?.map((w, i) => <p key={i} className="status-warn">{w}</p>)}
     </div>
@@ -440,7 +440,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   onChange={(e) => setFillLevel(e.target.value)}
                   placeholder="Low level"
                   aria-label="Low level for all rows"
-                  className={`${cell} w-28 h-12`}
+                  className={`${cell} w-28 h-12 max-md:h-[44px]`}
                 />
                 <button type="button" onClick={() => applyFillLevel()} className={btnPlain}>Set for all rows</button>
               </div>
@@ -505,7 +505,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                       </td>
                       <td>
                         {row.stock == null ? (
-                          <span className="muted text-[15px]">Not in this warehouse</span>
+                          <span className="muted text-[15px] max-md:text-[13px]">Not in this warehouse</span>
                         ) : (
                           <input inputMode="numeric" aria-label={`Stock of ${row.code}`} value={e.stock ?? str(row.stock)} onChange={(ev) => edit(row, 'stock', ev.target.value)} className={`${cell} ${e.stock !== undefined ? changed : ''}`} />
                         )}
@@ -519,7 +519,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                         <td>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {row.names.filter(n => !removedNames.has(n.id)).map(n => (
-                              <span key={n.id} className="inline-flex items-center h-11 pl-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-[15px] font-semibold whitespace-nowrap">
+                              <span key={n.id} className="inline-flex items-center h-11 pl-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-[15px] max-md:text-[13px] font-semibold whitespace-nowrap">
                                 {n.name}
                                 <button type="button" onClick={() => removeName(n)} aria-label={`Remove ${n.name}`} className="w-10 h-11 inline-grid place-items-center rounded-r-full muted hover:text-red-700 dark:hover:text-red-400"><X size={16} /></button>
                               </span>
@@ -591,7 +591,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
             <Plus size={20} />
             Add row
           </button>
-          <button type="button" onClick={() => { setMessage(null); setOpenItem({ id: addRow() }) }} className="btn btn-secondary w-full h-[50px] mt-4 md:hidden">
+          <button type="button" onClick={() => { setMessage(null); setOpenItem({ id: addRow() }) }} className="btn btn-secondary w-full h-[50px] max-md:h-[44px] mt-4 md:hidden">
             <Plus size={20} />
             Add row
           </button>
@@ -609,7 +609,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
           </div>
 
           {companies.length > 1 && (
-            <p className="muted text-[15px] mt-2">
+            <p className="muted text-[15px] max-md:text-[13px] mt-2">
               A new {axisLabel.toLowerCase()} is added for every {type.name} company (at zero stock for the others).
             </p>
           )}
@@ -643,7 +643,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
             <label htmlFor="level-for-all" className="field-label">Low level</label>
             <input id="level-for-all" inputMode="decimal" value={fillLevel} onChange={(e) => setFillLevel(e.target.value)} className="field tabular-nums" />
           </div>
-          <p className="muted text-[15px]">New rows start with this level too. Nothing is saved until you press Save on the sheet.</p>
+          <p className="muted text-[15px] max-md:text-[13px]">New rows start with this level too. Nothing is saved until you press Save on the sheet.</p>
           {messageText}
         </SheetModal>
       )}
@@ -689,7 +689,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
                   />
                   <div className="grid grid-cols-2 gap-2.5 mt-2.5">
                     <button type="button" onClick={() => setRenaming(null)} disabled={renaming.busy} className={phoneBtn}>Cancel</button>
-                    <button type="button" onClick={saveRename} disabled={renaming.busy} className="btn btn-primary h-[50px] px-2.5">Save {axisLabel.toLowerCase()}</button>
+                    <button type="button" onClick={saveRename} disabled={renaming.busy} className="btn btn-primary h-[50px] max-md:h-[44px] px-2.5">Save {axisLabel.toLowerCase()}</button>
                   </div>
                 </div>
               ) : (
@@ -717,7 +717,7 @@ export default function ItemSheet({ productTypes, type, companies, company, ware
               <button
                 type="button"
                 onClick={() => { setNewRows(prev => prev.filter(x => x.id !== openNew.id)); setOpenItem(null) }}
-                className="btn btn-danger h-[50px] shrink-0"
+                className="btn btn-danger h-[50px] max-md:h-[44px] shrink-0"
               >
                 Remove row
               </button>
@@ -845,7 +845,7 @@ function PasteModal({ axisLabel, levelsOn, namesOn, onClose, onApply }) {
           className="field !h-[104px] md:!h-auto"
         />
       </div>
-      <p className="muted text-[15px]">
+      <p className="muted text-[15px] max-md:text-[13px]">
         {parsed.length} {parsed.length === 1 ? 'row' : 'rows'} read. Only the {axisLabel.toLowerCase()} is needed. A {axisLabel.toLowerCase()} already on the sheet is updated, the rest
         are added. Nothing is saved until you press Save on the sheet.
       </p>

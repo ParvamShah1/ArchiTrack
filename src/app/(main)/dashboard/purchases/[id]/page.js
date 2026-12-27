@@ -48,7 +48,7 @@ export default async function PurchaseViewPage({ params }) {
           note={purchase.rates_pending && <span className="status-warn">Rates pending</span>}
         />
         {canPay && (
-          <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary btn-lg !h-14 w-full md:w-auto md:self-start">
+          <Link href={`/dashboard/creditors/${purchase.creditor.id}/payments`} className="btn btn-primary btn-lg !h-14 max-md:!h-[46px] w-full md:w-auto md:self-start">
             <span className="truncate">Pay {creditorName}</span>
           </Link>
         )}

@@ -9,7 +9,7 @@ export default function Figure({ label, value, bad = false, aside = null }) {
         <span className="muted">{label}</span>
         {aside}
       </span>
-      <span className={`text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words ${bad ? dueText : ''}`}>{value}</span>
+      <span className={`text-[42px] max-md:text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums break-words ${bad ? dueText : ''}`}>{value}</span>
     </div>
   )
 }

@@ -87,7 +87,7 @@ export default function PaymentHistory({ payments, customerName, canDelete = tru
             <span className="shrink-0 flex flex-col items-end text-right">
               <span className="row-value">{money(payment.amount)}</span>
               {canDelete && (
-                <span className={`text-[15px] font-semibold ${dueText}`}>{deletingId === payment.id ? 'Deleting' : 'Delete'}</span>
+                <span className={`text-[15px] max-md:text-[13px] font-semibold ${dueText}`}>{deletingId === payment.id ? 'Deleting' : 'Delete'}</span>
               )}
             </span>
           </>

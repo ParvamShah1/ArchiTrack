@@ -67,21 +67,21 @@ export default function WalkinCustomerFields({
   }
 
   const list = suggestions.length > 0 && (
-    <ul className="absolute z-20 left-0 right-0 mt-1.5 p-1.5 bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg max-h-72 overflow-y-auto">
-      <li className="px-3 pt-1.5 pb-1 text-sm text-neutral-600 dark:text-neutral-400">Saved customers</li>
+    <ul className="absolute z-20 left-0 right-0 mt-1.5 p-1.5 bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-md:rounded-[16px] shadow-lg max-h-72 overflow-y-auto">
+      <li className="px-3 pt-1.5 pb-1 text-sm max-md:text-[13px] max-md:leading-[1.35] text-neutral-600 dark:text-neutral-400">Saved customers</li>
       {suggestions.map(c => (
         <li key={c.id}>
           <button
             type="button"
             // mousedown fires before the input's blur, so the pick isn't lost
             onMouseDown={(e) => { e.preventDefault(); pick(c) }}
-            className="w-full min-h-[48px] px-3 py-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[#EFF9CB] dark:hover:bg-white/15 transition-colors"
+            className="w-full min-h-[48px] max-md:min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[#EFF9CB] dark:hover:bg-white/15 transition-colors"
           >
             <span className="min-w-0">
               <span className="block font-semibold truncate">{c.name}</span>
-              {c.phone && <span className="block text-[15px] text-neutral-600 dark:text-neutral-400 tabular-nums">{c.phone}</span>}
+              {c.phone && <span className="block text-[15px] max-md:text-[13px] text-neutral-600 dark:text-neutral-400 tabular-nums">{c.phone}</span>}
             </span>
-            <span className="shrink-0 text-[15px] text-neutral-600 dark:text-neutral-400">
+            <span className="shrink-0 text-[15px] max-md:text-[13px] text-neutral-600 dark:text-neutral-400">
               {c.is_walkin ? 'Walk-in' : 'Customer'}
             </span>
           </button>
@@ -109,7 +109,7 @@ export default function WalkinCustomerFields({
         </label>
         {openFor === 'name' && list}
         {enabled && selected && (
-          <div className="mt-1.5 flex items-center gap-2 text-[15px]">
+          <div className="mt-1.5 flex items-center gap-2 text-[15px] max-md:text-[13px]">
             <span className="min-w-0 flex-1 status-ok font-normal">Saved customer. This receipt goes in their history.</span>
             <button
               type="button"
@@ -122,7 +122,7 @@ export default function WalkinCustomerFields({
           </div>
         )}
         {enabled && !selected && customerName.trim() && (
-          <p className="mt-1.5 text-[15px] text-neutral-600 dark:text-neutral-400">
+          <p className="mt-1.5 text-[15px] max-md:text-[13px] text-neutral-600 dark:text-neutral-400">
             Not picked from the list. Will be saved as a new customer.
           </p>
         )}

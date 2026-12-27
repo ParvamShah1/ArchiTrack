@@ -38,14 +38,14 @@ export function AddFromStock({ options, disabled, onPick }) {
 export function StockLineNote({ item, skipped = false }) {
   if (skipped) {
     return (
-      <p className="mt-1.5 text-[15px] status-warn">
+      <p className="mt-1.5 text-[15px] max-md:text-[13px] status-warn">
         Not received, left out of this purchase{item.po_item_id ? ', stays pending on the PO' : ''}
       </p>
     )
   }
   if (!item.inventory_id) return null
   return (
-    <p className="mt-1.5 text-[15px] status-ok">
+    <p className="mt-1.5 text-[15px] max-md:text-[13px] status-ok">
       Adds to stock{item.po_item_id ? ', from the PO' : ''}
     </p>
   )

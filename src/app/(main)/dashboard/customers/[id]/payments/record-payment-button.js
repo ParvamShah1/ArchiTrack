@@ -117,7 +117,7 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
       {isOpen && (
         <ScreenDialog title="Take payment" sub={customerName} onClose={handleClose}>
             <div className="list-card mb-4">
-              <div className="flex items-center justify-between gap-4 min-h-[48px]">
+              <div className="flex items-center justify-between gap-4 min-h-[48px] max-md:min-h-[44px]">
                 <span className="muted">{totalPending < 0 ? 'Advance' : 'Pending'}{inPeriod ? ', this period' : ' now'}</span>
                 <span className={`font-semibold tabular-nums ${totalPending > 0 ? dueText : totalPending < 0 ? 'status-ok' : ''}`}>{money(totalPending)}</span>
               </div>
@@ -142,13 +142,13 @@ export default function RecordPaymentButton({ customerId, customerName, totalPen
                   <button
                     type="button"
                     onClick={() => setAmount(String(Math.round(totalPending * 100) / 100))}
-                    className="btn btn-soft h-[50px] text-[17px] w-full mt-4 tabular-nums"
+                    className="btn btn-soft h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full mt-4 tabular-nums"
                   >
                     Full amount, {money(totalPending)}
                   </button>
                 )}
                 {advanceAmount > 0 && (
-                  <p className="text-[15px] status-ok mt-1.5">
+                  <p className="text-[15px] max-md:text-[13px] status-ok mt-1.5">
                     ₹{advanceAmount.toLocaleString('en-IN')} will be kept as advance and set against future orders.
                   </p>
                 )}

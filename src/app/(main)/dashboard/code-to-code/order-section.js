@@ -106,7 +106,7 @@ export default function OrderSection({ open, showroomName, panels, cart, setCart
 
   return (
     <div className={`${open ? 'max-md:fixed max-md:inset-0 max-md:z-40 flex' : 'hidden md:flex'} flex-col bg-neutral-50 dark:bg-[#131315] md:rounded-2xl md:border md:border-neutral-200 md:bg-white dark:md:border-neutral-800 dark:md:bg-neutral-900`}>
-      <div className="max-md:flex-1 max-md:min-h-0 max-md:overflow-y-auto px-[max(1.25rem,calc(50%-260px))] md:px-5 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-0 pb-6 md:pb-4">
+      <div className="max-md:flex-1 max-md:min-h-0 max-md:overflow-y-auto px-[max(1.25rem,calc(50%-260px))] max-md:px-[max(1rem,calc(50%-264px))] md:px-5 pt-[max(1.5rem,env(safe-area-inset-top))] max-md:pt-[calc(8px+env(safe-area-inset-top))] md:pt-0 pb-6 md:pb-4">
         <div className="md:hidden">
           <ScreenHeader back="/dashboard/code-to-code" title="Order panels" sub="One creditor for each order" />
         </div>
@@ -162,7 +162,7 @@ export default function OrderSection({ open, showroomName, panels, cart, setCart
                       aria-label={`Quantity of ${panel.panel_no}`}
                       value={quantity}
                       onChange={e => updateQuantity(panel.id, parseInt(e.target.value) || 1)}
-                      className="field h-12 w-14 md:w-[72px] px-1 text-center text-[19px] tabular-nums"
+                      className="field h-12 max-md:h-[44px] w-14 md:w-[72px] px-1 text-center text-[19px] max-md:text-[15px] tabular-nums"
                     />
                     <button
                       type="button"
@@ -196,11 +196,11 @@ export default function OrderSection({ open, showroomName, panels, cart, setCart
                   const isInCart = cart.some(item => item.panel.id === panel.id)
                   const isDifferentCreditor = lockedCreditorId && panel.creditor?.id !== lockedCreditorId
                   return (
-                    <div key={panel.id} className="row min-h-[72px]">
+                    <div key={panel.id} className="row min-h-[72px] max-md:min-h-[58px]">
                       <span className="flex-1 min-w-0 flex flex-col gap-px">
                         <span className="row-title">{panel.panel_no}</span>
                         <span className="row-sub break-words">{[panel.design_code, panel.creditor?.name].filter(Boolean).join(', ')}</span>
-                        {isDifferentCreditor && <span className="status-warn text-[15px]">Different creditor</span>}
+                        {isDifferentCreditor && <span className="status-warn text-[15px] max-md:text-[13px]">Different creditor</span>}
                       </span>
                       {isInCart ? (
                         <span className="row-sub shrink-0 font-semibold">In order</span>
@@ -230,7 +230,7 @@ export default function OrderSection({ open, showroomName, panels, cart, setCart
         </div>
       </div>
 
-      <div className="shrink-0 flex flex-col gap-3 max-md:flex-row max-md:items-center max-md:gap-4 px-[max(1.25rem,calc(50%-260px))] md:px-5 pt-3 md:pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-5 max-md:bg-white max-md:dark:bg-neutral-900 max-md:border-t border-neutral-200 dark:border-neutral-800">
+      <div className="shrink-0 flex flex-col gap-3 max-md:flex-row max-md:items-center max-md:gap-4 px-[max(1.25rem,calc(50%-260px))] max-md:px-[max(1rem,calc(50%-264px))] md:px-5 pt-3 md:pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-5 max-md:bg-white max-md:dark:bg-neutral-900 max-md:border-t border-neutral-200 dark:border-neutral-800">
         <div className="bar-fact md:hidden">
           <span>{totals.designs}</span>
           <b>{totals.panels}</b>

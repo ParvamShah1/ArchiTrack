@@ -40,7 +40,7 @@ export function ItemPhoto({ item, onChange, size = 'md' }) {
   const src = item.photoPreview || (item.photo_path ? laminatePhotoUrl(item.photo_path) : null)
   const options = item.photoOptions || []
   const canPick = options.length > 1
-  const dims = size === 'sm' ? 'w-12 h-12' : 'w-16 h-16'
+  const dims = size === 'sm' ? 'w-12 h-12 max-md:h-[44px] max-md:w-[44px]' : 'w-16 h-16'
 
   async function handleFile(e) {
     const file = e.target.files?.[0]
@@ -160,7 +160,7 @@ export function ItemPhoto({ item, onChange, size = 'md' }) {
               <X size={18} />
             </button>
           </div>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-3">Tap the photo to use for this line.</p>
+          <p className="text-sm max-md:text-[13px] max-md:leading-[1.35] text-neutral-500 dark:text-neutral-400 mb-3">Tap the photo to use for this line.</p>
           <div className="grid grid-cols-3 gap-3">
             {options.map((path, i) => (
               <button

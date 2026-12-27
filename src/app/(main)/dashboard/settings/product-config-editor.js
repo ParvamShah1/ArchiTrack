@@ -166,10 +166,10 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
       </div>
 
       {error && (
-        <p role="alert" className="text-[15px] status-bad">{error}</p>
+        <p role="alert" className="text-[15px] max-md:text-[13px] status-bad">{error}</p>
       )}
       {notice && (
-        <p role="status" className="text-[15px] status-ok">{notice}</p>
+        <p role="status" className="text-[15px] max-md:text-[13px] status-ok">{notice}</p>
       )}
     </section>
   )

@@ -32,11 +32,11 @@ export default function StockUpdateModal({ item, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-5 md:p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
+    <Modal onClose={onClose} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-md:rounded-[16px] p-5 md:p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
-          <h3 className="text-xl font-semibold">Update stock</h3>
-          <p className="muted text-[15px] tabular-nums">
+          <h3 className="text-xl max-md:text-[18px] max-md:leading-[1.35] font-semibold">Update stock</h3>
+          <p className="muted text-[15px] max-md:text-[13px] tabular-nums">
             {[item.measurement, item.thickness].filter(Boolean).join(' ')}, {item.quantity} in stock
           </p>
         </div>

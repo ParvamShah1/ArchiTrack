@@ -47,7 +47,7 @@ export default function PhoneHome({ tenant, permissions, tabs, figures }) {
   ].filter(Boolean)
 
   return (
-    <div className="md:hidden flex flex-col gap-3.5 -mx-1 mt-[calc(6px+env(safe-area-inset-top)-max(1.5rem,env(safe-area-inset-top)))] text-sm leading-[1.35]">
+    <div className="md:hidden flex flex-col gap-3.5 text-sm leading-[1.35]">
       <header className="flex items-center gap-[9px] min-h-[44px]">
         <span className="grid place-items-center shrink-0 w-[30px] h-[30px] rounded-[9px] overflow-hidden bg-[#131315]">
           {/* eslint-disable-next-line @next/next/no-img-element */}

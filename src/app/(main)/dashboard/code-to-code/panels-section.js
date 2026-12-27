@@ -45,10 +45,10 @@ function RadioChips({ label, name, options, selected }) {
 
 // The panels list and its forms. `children` is the order being built: beside
 // the table on a computer, a screen of its own on a phone (when `orderOpen`).
-export default function PanelsSection({ orderOpen, panels, creditors, categories, canEditCategories, currentPage, totalCount, pageSize, hasSearch, search = '', category = '', cart, onAddToOrder, children }) {
+export default function PanelsSection({ orderOpen, panels, creditors, categories, canEditCategories, currentPage, totalCount, pageSize, hasSearch, search = '', category = '', cart, onAddToOrder, startImport = false, children }) {
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
-  const [showImport, setShowImport] = useState(false)
+  const [showImport, setShowImport] = useState(startImport && creditors.length > 0 && categories.length > 0)
   const [editingPanel, setEditingPanel] = useState(null)
   const [openPanel, setOpenPanel] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -207,8 +207,8 @@ export default function PanelsSection({ orderOpen, panels, creditors, categories
 
           {/* Computer: table */}
           <section className="hidden md:block card overflow-hidden">
-            <div className="flex items-center justify-between gap-5 min-h-[56px] px-5">
-              <h2 className="text-[17px] font-semibold">All panels</h2>
+            <div className="flex items-center justify-between gap-5 min-h-[56px] max-md:min-h-[52px] px-5">
+              <h2 className="text-[17px] max-md:text-[15px] font-semibold">All panels</h2>
               <div className="flex gap-5">
                 {templateBtn('link')}
                 {canEditCategories && <Link href="/dashboard/settings?tab=code" className="link">Categories</Link>}
@@ -305,7 +305,7 @@ export default function PanelsSection({ orderOpen, panels, creditors, categories
                 router.push('/dashboard/code-to-code?view=order')
               }
             }}
-            className="btn btn-primary btn-lg !h-14 w-full"
+            className="btn btn-primary btn-lg !h-14 max-md:!h-[46px] w-full"
           >
             {inOrder(openPanel) ? 'Open the order' : 'Add to order'}
           </button>
@@ -330,7 +330,7 @@ export default function PanelsSection({ orderOpen, panels, creditors, categories
 
       {showImport && (
         <PanelsImportModal
-          onClose={() => setShowImport(false)}
+          onClose={() => { setShowImport(false); if (startImport) window.history.replaceState(null, '', '/dashboard/code-to-code') }}
           onDownloadTemplate={() => downloadPanelsTemplate({ categories, creditors })}
         />
       )}

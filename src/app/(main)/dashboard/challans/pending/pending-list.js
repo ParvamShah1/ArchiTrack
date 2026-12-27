@@ -56,7 +56,7 @@ export default function PendingList({ header, items, canOrder, isViewer, custome
       <ScreenHeader {...header}>
         <span className="contents md:hidden"><SearchButton /></span>
         {!isViewer && (
-          <button type="button" onClick={() => setAddOpen(true)} className="btn btn-primary h-[46px] gap-1.5 pl-3 pr-4">
+          <button type="button" onClick={() => setAddOpen(true)} className="btn btn-primary h-[46px] max-md:h-[44px] gap-1.5 pl-3 pr-4">
             <Plus size={20} /> Add
           </button>
         )}
@@ -129,7 +129,7 @@ export default function PendingList({ header, items, canOrder, isViewer, custome
                       </div>
                       <p className="shrink-0 flex flex-col items-end tabular-nums">
                         <span className="row-value">{formatQty(l.remaining)}</span>
-                        <span className={`text-[15px] ${inStock ? 'font-semibold muted' : 'status-bad'}`}>pending</span>
+                        <span className={`text-[15px] max-md:text-[13px] ${inStock ? 'font-semibold muted' : 'status-bad'}`}>pending</span>
                       </p>
                       {!isViewer && !l.billed && (
                         <button

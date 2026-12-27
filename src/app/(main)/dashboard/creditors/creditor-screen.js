@@ -64,7 +64,7 @@ export default async function CreditorScreen({ id, searchParams = {}, basePath, 
     <div className="flex flex-wrap items-center gap-2.5">
       {edit}
       {recordPurchase}
-      {pay('btn btn-primary min-h-[50px]')}
+      {pay('btn btn-primary min-h-[50px] max-md:min-h-[44px]')}
     </div>
   )
 
@@ -73,7 +73,7 @@ export default async function CreditorScreen({ id, searchParams = {}, basePath, 
       {panel ? (
         <div className="flex flex-wrap items-center justify-between gap-3.5 mb-[18px]">
           <div className="min-w-0">
-            <h2 className="text-2xl font-semibold leading-tight break-words">
+            <h2 className="text-2xl max-md:text-[20px] font-semibold leading-tight break-words">
               <Link href={`/dashboard/creditors/${id}`} className="hover:underline underline-offset-4">{creditor.name}</Link>
             </h2>
             {phone && <p className="page-sub">{phone}</p>}
@@ -93,7 +93,7 @@ export default async function CreditorScreen({ id, searchParams = {}, basePath, 
         {!panel && (
           <div className="flex flex-col gap-4 md:hidden">
             {showLedger && <Figure label={oweLabel} value={owed} due={pending > 0} />}
-            {pay('btn btn-primary btn-lg !h-14 w-full')}
+            {pay('btn btn-primary btn-lg !h-14 max-md:!h-[46px] w-full')}
             {(recordPurchase || edit) && <div className={BTN_GRID}>{recordPurchase}{edit}</div>}
           </div>
         )}
@@ -142,7 +142,7 @@ function Stat({ label, value, className = '' }) {
   return (
     <div className="card px-5 py-4 flex flex-col gap-1">
       <span className="muted">{label}</span>
-      <span className={`text-[27px] font-semibold leading-[1.15] tracking-tight tabular-nums break-words ${className}`}>{value}</span>
+      <span className={`text-[27px] max-md:text-[20px] font-semibold leading-[1.15] tracking-tight tabular-nums break-words ${className}`}>{value}</span>
     </div>
   )
 }

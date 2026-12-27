@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import CustomerSearch from './customer-search'
 
-export const paneRow = 'flex flex-col justify-center min-h-[62px] px-3 py-2 rounded-[14px] text-left transition-colors'
+export const paneRow = 'flex flex-col justify-center min-h-[62px] max-md:min-h-[54px] px-3 py-2 rounded-[14px] max-md:rounded-[12px] text-left transition-colors'
 export const paneRowOn = 'bg-[color-mix(in_srgb,var(--color-brand)_40%,#FAF7FE)] dark:bg-[color-mix(in_srgb,var(--color-brand)_18%,transparent)]'
 export const paneRowOff = 'hover:bg-neutral-50 dark:hover:bg-white/5'
 

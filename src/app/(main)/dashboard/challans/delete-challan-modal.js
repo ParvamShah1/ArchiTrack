@@ -40,10 +40,10 @@ export default function DeleteChallanModal({ id, number, onClose, onDeleted }) {
           disabled={busy}
         />
         {error && <p role="alert" className="status-bad">{error}</p>}
-        <button type="button" onClick={confirmDelete} disabled={busy} className={`${softDangerBtn} h-[50px] text-[17px] w-full`}>
+        <button type="button" onClick={confirmDelete} disabled={busy} className={`${softDangerBtn} h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full`}>
           {busy ? 'Deleting…' : 'Delete'}
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className={`${softBtn} h-[50px] text-[17px] w-full`}>
+        <button type="button" onClick={onClose} disabled={busy} className={`${softBtn} h-[50px] max-md:h-[44px] text-[17px] max-md:text-[15px] w-full`}>
           Keep it
         </button>
       </div>

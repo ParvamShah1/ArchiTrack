@@ -24,13 +24,13 @@ export function SignedCopyRow({ challanId, received, canEdit }) {
 }
 
 /** Opens the delete dialog (needs challans.delete). */
-export function DeleteChallanButton({ challanId, number, backHref, label = 'Delete challan', className = 'h-[50px] w-full' }) {
+export function DeleteChallanButton({ challanId, number, backHref, label = 'Delete challan', className = 'h-[50px] max-md:h-[44px] w-full' }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`${softDangerBtn} text-[17px] ${className}`}>
+      <button type="button" onClick={() => setOpen(true)} className={`${softDangerBtn} text-[17px] max-md:text-[15px] ${className}`}>
         {label}
       </button>
       {open && (

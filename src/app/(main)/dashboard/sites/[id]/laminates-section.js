@@ -64,7 +64,7 @@ export default function LaminatesSection({ site, tenant, backHref, editHref, cha
       {/* Computer: title with the buttons beside it */}
       <div className="hidden md:flex flex-wrap items-center justify-between gap-3.5">
         <div className="min-w-0">
-          <h2 className="text-2xl font-semibold leading-tight break-words">{site.flat_number}</h2>
+          <h2 className="text-2xl max-md:text-[20px] font-semibold leading-tight break-words">{site.flat_number}</h2>
           <p className="page-sub tabular-nums">{[site.customer?.name, counts].filter(Boolean).join(', ')}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">

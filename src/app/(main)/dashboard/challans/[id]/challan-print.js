@@ -288,10 +288,10 @@ export default function ChallanPrint({ challan, tenant, top = null, actions = nu
       <div className="print-hidden min-w-0 flex flex-col gap-4">
         {top}
         {/* Phones share through the phone's own share sheet; computers download */}
-        <button onClick={handleShareWhatsApp} disabled={isSharing} className="btn btn-primary w-full h-14 text-[19px] md:hidden">
+        <button onClick={handleShareWhatsApp} disabled={isSharing} className="btn btn-primary w-full h-14 max-md:h-[46px] text-[19px] max-md:text-[15px] md:hidden">
           {isSharing ? 'Preparing…' : 'Send on WhatsApp'}
         </button>
-        <button onClick={generatePDF} className="btn btn-primary w-full h-14 text-[19px] hidden md:inline-flex">Download PDF</button>
+        <button onClick={generatePDF} className="btn btn-primary w-full h-14 max-md:h-[46px] text-[19px] max-md:text-[15px] hidden md:inline-flex">Download PDF</button>
         <div className={btnGrid}>
           <button onClick={generatePDF} className={`${gridBtn} md:hidden`}>Download PDF</button>
           <button onClick={handlePrint} className={gridBtn}>Print</button>
@@ -359,7 +359,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
 
 
   return (
-    <div className="print-challan w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+    <div className="print-challan text-base w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         {showHeader && (

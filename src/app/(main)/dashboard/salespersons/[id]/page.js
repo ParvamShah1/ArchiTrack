@@ -57,7 +57,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
 
       <div className="lg:grid lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.15fr)] lg:gap-[18px] lg:items-start">
       <div className="hidden lg:block">
-        <Suspense fallback={<div className="h-64 rounded-2xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />}>
+        <Suspense fallback={<div className="h-64 rounded-2xl max-md:rounded-[16px] bg-neutral-100 dark:bg-neutral-800 animate-pulse" />}>
           <PeopleList period={period} currentId={person.id} />
         </Suspense>
       </div>
@@ -107,7 +107,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
                     </span>
                     <span className="shrink-0 flex flex-col items-end text-right">
                       <span className="row-value">{inr(r.pending)}</span>
-                      <span className="text-[15px] status-bad">due</span>
+                      <span className="text-[15px] max-md:text-[13px] status-bad">due</span>
                     </span>
                   </Link>
                 ))}
@@ -160,7 +160,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
                 ))}
               </div>
             )}
-            <p className="muted text-[15px]">Full challan amounts. Shared ones count half in the totals.</p>
+            <p className="muted text-[15px] max-md:text-[13px]">Full challan amounts. Shared ones count half in the totals.</p>
           </section>
         </div>
       </div>

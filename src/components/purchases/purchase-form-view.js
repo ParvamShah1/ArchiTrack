@@ -185,7 +185,7 @@ export default function PurchaseFormView({
             role="switch"
             aria-checked={taxIncludesCharges}
             onClick={() => onTaxIncludesChargesChange(!taxIncludesCharges)}
-            className="card w-full min-h-[60px] px-4 py-2 flex items-center justify-between gap-3.5 text-left"
+            className="card w-full min-h-[60px] max-md:min-h-[54px] px-4 py-2 flex items-center justify-between gap-3.5 text-left"
           >
             <span className="min-w-0 flex flex-col">
               <span className="row-title">Apply GST after transport</span>
@@ -205,7 +205,7 @@ export default function PurchaseFormView({
             <FactRow label={`CGST ${cgstPercentage || 0}%`} value={rupees(cgstAmount)} />
             <FactRow label={`SGST ${sgstPercentage || 0}%`} value={rupees(sgstAmount)} />
             <FactRow label="Transport" value={rupees(transportCharges)} />
-            <FactRow label="Total" value={rupees(total)} className="text-2xl" />
+            <FactRow label="Total" value={rupees(total)} className="text-2xl max-md:text-[20px] max-md:leading-[1.35]" />
           </div>
         )}
       </div>
@@ -274,7 +274,7 @@ function ReceiveLines({ items, onItemChange, onItemRemove, isSkipped, quantityMi
               const isOpen = open[item.id] ?? !item.inventory_id
               return (
                 <div key={item.id} className="py-2">
-                  <div className="flex items-center gap-1.5 min-h-[56px]">
+                  <div className="flex items-center gap-1.5 min-h-[56px] max-md:min-h-[52px]">
                     <button type="button" onClick={() => setOpen(o => ({ ...o, [item.id]: !isOpen }))} aria-expanded={isOpen} className="flex-1 min-w-0 min-h-[44px] flex flex-col justify-center gap-px text-left">
                       <span className="row-title">{item.description || 'New item'}</span>
                       <span className="row-sub">
@@ -310,7 +310,7 @@ function ReceiveLines({ items, onItemChange, onItemRemove, isSkipped, quantityMi
                           onChange={(e) => onItemChange(item.id, 'description', e.target.value)}
                           onInput={autoGrowTextarea}
                           placeholder="Product name"
-                          className="field !min-h-[54px] resize-none overflow-hidden"
+                          className="field !min-h-[54px] max-md:!min-h-[52px] resize-none overflow-hidden"
                           required
                         />
                         {!isSkipped(item) && <StockLineNote item={item} />}
@@ -363,7 +363,7 @@ function BillLines({ items, onItemChange, onItemRemove, isSkipped, quantityMin, 
     <section className="flex flex-col gap-2.5">
       <h2 className="section-title">Items</h2>
       <div className="card px-4 md:px-5">
-        <div className={`hidden md:grid ${lineGrid} gap-3 py-2.5 text-sm font-medium muted border-b border-neutral-100 dark:border-neutral-800`} aria-hidden="true">
+        <div className={`hidden md:grid ${lineGrid} gap-3 py-2.5 text-sm max-md:text-[13px] max-md:leading-[1.35] font-medium muted border-b border-neutral-100 dark:border-neutral-800`} aria-hidden="true">
           <span>Description</span>
           <span className="text-right">Quantity</span>
           <span className="text-right">Rate</span>
@@ -384,7 +384,7 @@ function BillLines({ items, onItemChange, onItemRemove, isSkipped, quantityMin, 
                   onChange={(e) => onItemChange(item.id, 'description', e.target.value)}
                   onInput={autoGrowTextarea}
                   placeholder="Product name"
-                  className="field md:px-3 md:rounded-xl md:text-base !min-h-[54px] md:!min-h-[44px] md:!py-2 resize-none overflow-hidden"
+                  className="field md:px-3 md:rounded-xl md:text-base !min-h-[54px] max-md:!min-h-[52px] md:!min-h-[44px] md:!py-2 resize-none overflow-hidden"
                   required
                 />
                 <StockLineNote item={item} skipped={isSkipped(item)} />

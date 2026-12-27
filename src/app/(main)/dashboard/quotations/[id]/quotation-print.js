@@ -299,7 +299,7 @@ function QuotationTemplate({ quotation, tenant, photoData = {} }) {
   const showNotes = tenant?.show_notes_on_quotation !== false && receiptNotes
 
   return (
-    <div className="print-quotation w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
+    <div className="print-quotation text-base w-max min-w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 mb-6 print:border-0 print:p-0 print:mb-0 print:rounded-none">
       <div className="min-w-[130mm] max-w-[140mm] mx-auto flex flex-col min-h-[188mm]">
         {/* Header */}
         {showHeader && (

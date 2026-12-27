@@ -29,9 +29,9 @@ export function DashboardReportsSkeleton() {
   return (
     <div className="flex flex-col gap-3 pb-8 animate-pulse">
       <div className="h-5 w-32 rounded bg-neutral-100 dark:bg-neutral-800" />
-      <div className="h-24 rounded-[20px] bg-neutral-100 dark:bg-neutral-800" />
+      <div className="h-24 rounded-[20px] max-md:rounded-[16px] bg-neutral-100 dark:bg-neutral-800" />
       <div className="h-11 w-full max-w-md rounded-xl bg-neutral-100 dark:bg-neutral-800" />
-      <div className="h-56 rounded-2xl bg-neutral-100 dark:bg-neutral-800" />
+      <div className="h-56 rounded-2xl max-md:rounded-[16px] bg-neutral-100 dark:bg-neutral-800" />
     </div>
   )
 }

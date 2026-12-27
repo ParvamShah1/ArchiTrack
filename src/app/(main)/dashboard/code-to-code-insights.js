@@ -67,7 +67,7 @@ function CategoryBreakdown({ categories }) {
       <h3 className="section-title">By category</h3>
 
       {allUncategorised && (
-        <p className="status-warn text-[15px]">
+        <p className="status-warn text-[15px] max-md:text-[13px]">
           No panels have a category yet. Set categories on the{' '}
           <Link href="/dashboard/code-to-code" className="link">Panels</Link> tab to see this split.
         </p>
