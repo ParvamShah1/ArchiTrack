@@ -171,3 +171,62 @@ export async function getMoneyOwed({ limit = 4 } = {}) {
     : null
   return { owing, toPay }
 }
+
+/**
+ * Phone Home: the customers with the most recent challans, newest first.
+ * `pending` (owes if above 0, paid in advance if below) comes only with the
+ * ledger permission.
+ */
+export async function getRecentCustomers({ limit = 4 } = {}) {
+  const tenantId = await getTenantId()
+  if (!tenantId) return []
+  const [seeCustomers, seeLedger, supabase] = await Promise.all([can('customers.view'), can('customers.ledger'), createClient()])
+  if (!seeCustomers) return []
+  const { data, error } = await supabase
+    .from('challans')
+    .select('customer:customers(id, name, phone, area, city, station, total_billed, total_paid, total_returned)')
+    .eq('tenant_id', tenantId)
+    .not('customer_id', 'is', null)
+    .not('is_walkin', 'is', true)
+    .order('created_at', { ascending: false })
+    .limit(60)
+  if (error) {
+    console.error('Error fetching recent customers:', error)
+    return []
+  }
+  const seen = new Map()
+  for (const { customer } of data || []) {
+    if (!customer || seen.has(customer.id)) continue
+    const { total_billed, total_paid, total_returned, ...rest } = customer
+    const num = (v) => parseFloat(v) || 0
+    seen.set(customer.id, seeLedger ? { ...rest, pending: num(total_billed) - num(total_returned) - num(total_paid) } : rest)
+    if (seen.size === limit) break
+  }
+  return [...seen.values()]
+}
+
+/** How many challans still wait for their signed copy. */
+export async function getUnsignedCount() {
+  const tenantId = await getTenantId()
+  if (!tenantId || !(await can('challans.view'))) return 0
+  const supabase = await createClient()
+  const { count } = await supabase
+    .from('challans')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('signed_copy_received', false)
+  return count || 0
+}
+
+/** Total customers owe, for members with the ledger but not the dashboard (same rule as getDashboardStats). */
+export async function getToCollect() {
+  const tenantId = await getTenantId()
+  if (!tenantId || !(await can('customers.ledger'))) return 0
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('customers')
+    .select('total_billed, total_paid, total_returned')
+    .eq('tenant_id', tenantId)
+    .gt('total_billed', 0)
+  return (data || []).reduce((sum, c) => sum + Math.max(0, (parseFloat(c.total_billed) || 0) - (parseFloat(c.total_returned) || 0) - (parseFloat(c.total_paid) || 0)), 0)
+}

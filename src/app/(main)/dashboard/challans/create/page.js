@@ -16,6 +16,8 @@ import { productKey } from '@/lib/item-name-key'
 // ?pending=<id>[,<id>] or ?pending_customer=<customer id>: deliver a customer's
 // pending items — the challan starts with the customer and the pending lines
 // that are in stock now.
+// ?customer=<customer id>: start with this customer picked (phone Home); a phone
+// opens at the items step.
 export default async function CreateChallanPage({ searchParams }) {
   const params = await searchParams
   const [nextChallanNumber, inventory, customers, letterheads, tenant, perms] = await Promise.all([
@@ -71,6 +73,20 @@ export default async function CreateChallanPage({ searchParams }) {
     }
   }
 
+  const startCustomer = !prefill && params?.walkin !== 'true' && typeof params?.customer === 'string'
+    ? customers.find(c => c.id === params.customer)
+    : null
+  if (startCustomer) {
+    prefill = {
+      customerId: startCustomer.id,
+      customerName: startCustomer.name,
+      phone: startCustomer.phone || '',
+      salespersonIds: startCustomer.salesperson_ids || [],
+      lines: [],
+      startAtItems: true,
+    }
+  }
+
   return (
     <div>
       <Suspense>
@@ -90,7 +106,7 @@ export default async function CreateChallanPage({ searchParams }) {
           canAddSalesperson={perms['salespersons.manage']}
           pendingEnabled={pendingOn}
           prefill={prefill}
-          notice={prefill && (
+          notice={prefill && !prefill.startAtItems && (
             <>
               <p className="page-sub mb-4">
                 Delivering pending items for {prefill.customerName}. Change the quantities to what is going out now. The rest stays pending.

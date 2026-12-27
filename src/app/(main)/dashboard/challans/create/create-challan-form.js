@@ -30,7 +30,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   const [isWalkin, setIsWalkin] = useState(walkinEnabled && searchParams.get('walkin') === 'true')
 
   // Form fields
-  // `prefill`: delivering a customer's pending items (Pending items → Make challan)
+  // `prefill`: delivering a customer's pending items (Pending items → Make challan),
+  // or just the customer (`startAtItems`, from the phone Home)
   const [selectedCustomerId, setSelectedCustomerId] = useState(prefill?.customerId || '')
   // Walk-in receipts: saved customer picked from the suggestions (if any)
   const [walkinCustomerId, setWalkinCustomerId] = useState('')
@@ -96,7 +97,8 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
   // Self-recalling rates: last rate per item, per customer + global, mined
   // from past challans/quotations. Reloaded when the customer changes.
   const [rateHistory, setRateHistory] = useState(null)
-  useEffect(() => { getRateHistory(null).then(setRateHistory) }, [])
+  const startCustomerId = prefill?.startAtItems ? prefill.customerId : null
+  useEffect(() => { getRateHistory(startCustomerId).then(setRateHistory) }, [startCustomerId])
 
   function normalizeDesc(text) {
     return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -536,7 +538,7 @@ export default function CreateChallanForm({ nextChallanNumber, inventory, custom
       setSelectedSiteId('')
       setSiteAddress('')
     },
-    pendingEnabled,
+    pendingEnabled, startAtItems: !!prefill?.startAtItems,
     isWalkin, customers, saveWalkinCustomers,
     customerName, setCustomerName, phone, setPhone, walkinCustomerId,
     customerId: isWalkin ? walkinCustomerId : selectedCustomerId,

@@ -86,7 +86,7 @@ export default function ChallanFormView({ f }) {
   const can = useCan()
 
   // Phone only: which step is on screen, the item opened for changes, More details
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(f.startAtItems ? 2 : 1)
   const [editingId, setEditingId] = useState(null)
   const [more, setMore] = useState(false)
   // Phone only: the list to pick an item from ('stock' | 'site')

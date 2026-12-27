@@ -34,6 +34,7 @@ export default async function SearchPage({ searchParams }) {
   const { tenant, permissions } = await getNav()
   const customersOn = isFeatureEnabled(tenant, 'customers') && permissions['customers.view']
   const challansOn = isFeatureEnabled(tenant, 'challans') && permissions['challans.view']
+  const canAdd = isFeatureEnabled(tenant, 'customers') && permissions['customers.create']
   const stockOn = isFeatureEnabled(tenant, 'inventory') && permissions['inventory.view']
 
   const [customers, challans] = q
@@ -55,7 +56,12 @@ export default async function SearchPage({ searchParams }) {
       </form>
 
       {!q && <p className="muted mb-4">Finds customers and challans.</p>}
-      {q && found === 0 && <p className="muted mb-4">Nothing found for “{q}”.</p>}
+      {q && found === 0 && (
+        <div className="flex flex-col items-start gap-3 mb-4">
+          <p className="muted">Nothing found for “{q}”.</p>
+          {canAdd && <Link href="/dashboard/customers/new" prefetch={false} className="btn btn-primary">New customer</Link>}
+        </div>
+      )}
 
       <div className="flex flex-col gap-4">
         {customers?.data.length > 0 && (

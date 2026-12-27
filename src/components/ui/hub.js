@@ -46,6 +46,13 @@ export const NAV_ICONS = {
   suppliers: drawn('M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1'),
   overview: drawn('M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z'),
   salespersons: PersonCardIcon,
+  // Screens inside a section (All options)
+  transfers: drawn('M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'),
+  companies: drawn('M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9'),
+  'panel-order': drawn('M4 5h16v11h-9l-4.5 4v-4H4z'),
+  'panel-history': drawn('M12 7.5V12l3 2M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0'),
+  'sales-report': BarsIcon,
+  'panel-demand': drawn('M12 3.5V12h8.5A8.5 8.5 0 1 1 12 3.5zM15.5 3.9a8.5 8.5 0 0 1 4.7 4.7h-4.7z'),
 }
 
 // Settings categories (keys from settings-shell.js, opened with ?tab=)
