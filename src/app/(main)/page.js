@@ -1,4 +1,4 @@
-import { Poppins, Caveat } from 'next/font/google'
+import { Poppins } from 'next/font/google'
 import localFont from 'next/font/local'
 import Landing from '@/app/components/landing'
 
@@ -9,10 +9,12 @@ const poppins = Poppins({
   display: 'swap',
 })
 
-// Handwriting face for the "before" notebook cards only.
-const caveat = Caveat({
-  subsets: ['latin'],
-  weight: ['500', '600'],
+// Handwriting face for the "before" notebook cards only. Caveat (Open Font
+// License), kept here because Google sometimes answers a build with a link
+// format this Next version can't read, which fails the whole build.
+const caveat = localFont({
+  src: '../fonts/caveat-latin.woff2',
+  weight: '500 600',
   variable: '--font-caveat',
   display: 'swap',
 })
