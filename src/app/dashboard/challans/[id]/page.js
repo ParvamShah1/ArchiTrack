@@ -5,7 +5,7 @@ import { getTenant } from '@/lib/tenant'
 import Link from 'next/link'
 import { ArrowLeft, Printer, Edit, StickyNote, Undo2 } from 'lucide-react'
 import DeliverPending from '@/components/deliver-pending'
-import { deliveredQty } from '@/lib/pending-items'
+import { deliveredQty, printedLines } from '@/lib/pending-items'
 import { formatQty } from '@/lib/stock-levels'
 import ReturnsList from '@/components/returns/returns-list'
 import ChallanPrint from './challan-print'
@@ -92,7 +92,9 @@ export default async function ChallanViewPage({ params, searchParams }) {
         <div className="mb-8 print:hidden bg-white dark:bg-neutral-900 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-5">
           <h2 className="text-lg font-bold text-brand">Still to deliver</h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Billed on this challan. The copy below shows what is delivered and what is pending.
+            {printedLines(lines).full
+              ? 'Billed on this challan. The copy below shows what is delivered and what is pending.'
+              : 'The copy below shows only what is delivered.'}
           </p>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {pending.map(l => (

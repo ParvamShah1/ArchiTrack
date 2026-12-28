@@ -315,6 +315,40 @@ export async function updatePendingReceiptHighlight(enabled) {
   return { success: true }
 }
 
+// Per-tenant opt-in: Print and Download PDF give 2 copies of every challan.
+export async function updateTwoChallanCopies(enabled) {
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No active tenant' }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data: membership } = await supabase
+    .from('tenant_members')
+    .select('role')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', user.id)
+    .single()
+
+  if (!membership || membership.role !== 'owner') {
+    return { error: 'Only owners can change feature settings' }
+  }
+
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const { error } = await supabase
+    .from('tenants')
+    .update({ print_two_challan_copies: enabled })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/settings')
+  revalidatePath('/dashboard/challans', 'layout')
+  return { success: true }
+}
+
 // Per-tenant opt-in: link walk-in receipts to customer records (see
 // lib/walkin-customers.js). Owner-only, like the other feature switches.
 export async function updateWalkinCustomerSaving(enabled) {

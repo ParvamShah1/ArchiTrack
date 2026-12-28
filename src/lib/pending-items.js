@@ -27,6 +27,21 @@ export function deliveredQty(line) {
 }
 
 /**
+ * The lines a printed challan shows. Without prices it lists only what was
+ * delivered. Once a pending line has an amount, the bill covers the full order,
+ * so every line stays with its ordered / delivered / pending note (`full`). The
+ * same when nothing is delivered yet, as the paper would be empty.
+ */
+export function printedLines(lines) {
+  const all = lines || []
+  const waiting = all.filter(l => num(l.pending_quantity) > 0)
+  const delivered = all.filter(l => num(l.pending_quantity) <= 0 || deliveredQty(l) > 0)
+  const full = waiting.some(l => num(l.amount) > 0) || delivered.length === 0
+  if (full || !waiting.length) return { full, lines: all }
+  return { full, lines: delivered.map(l => ({ ...l, quantity: deliveredQty(l), pending_quantity: 0 })) }
+}
+
+/**
  * Posted challan lines: keep pending_quantity between 0 and the quantity, and
  * only on stock lines of a business with pending items. Mutates `items`.
  */

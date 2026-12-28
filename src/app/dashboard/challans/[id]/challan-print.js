@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
 import { discountedRate, rateUnitSuffix } from '@/lib/units'
 import { resolveLetterhead } from '@/lib/utils'
-import { deliveredQty } from '@/lib/pending-items'
+import { deliveredQty, printedLines } from '@/lib/pending-items'
+import { formatQty } from '@/lib/stock-levels'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -88,6 +89,9 @@ export default function ChallanPrint({ challan, tenant }) {
   // Print, PDF and Share all render from the live template, so this one flag
   // covers all three outputs.
   const [hideRates, setHideRates] = useState(false)
+
+  // Settings → "Print 2 copies of every challan"
+  const twoCopies = tenant?.print_two_challan_copies === true && !challan.is_walkin
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -175,6 +179,8 @@ export default function ChallanPrint({ challan, tenant }) {
       // JPEG at quality 0.92 keeps text crisp and shrinks the file from ~10MB to ~1MB
       const JPEG_QUALITY = 0.92
 
+      for (let copy = 0; copy < (twoCopies ? 2 : 1); copy += 1) {
+      if (copy > 0) pdf.addPage()
       if (fullImgHeight <= pageContentHeight) {
         pdf.addImage(canvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, fullImgHeight)
       } else {
@@ -202,6 +208,7 @@ export default function ChallanPrint({ challan, tenant }) {
           sourceYPx += thisSlicePx
           isFirst = false
         }
+      }
       }
 
       // Use a hyphen-based filename — Chrome's filename canonicalisation seems
@@ -337,6 +344,11 @@ export default function ChallanPrint({ challan, tenant }) {
       {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
       <div className="overflow-x-auto print:overflow-visible">
         <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+        {twoCopies && (
+          <div className="hidden print:block break-before-page">
+            <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -361,6 +373,10 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
     : tenant?.show_notes_on_challan !== false
   const receiptNotes = tenant?.receipt_notes?.trim()
   const showNotes = notesEnabled && receiptNotes
+
+  const { lines } = printedLines(challan.challan_items)
+  const totalQty = lines.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
+  const showTotalQty = !challan.is_walkin && lines.length > 0
 
   // Only show the discount column when at least one item actually has a discount.
   const hasAnyDiscount = (challan.challan_items || []).some(it => Number(it.discount_value) > 0)
@@ -486,7 +502,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             </tr>
           </thead>
           <tbody>
-            {challan.challan_items.map((item) => {
+            {lines.map((item) => {
               const discLabel = Number(item.discount_value) > 0
                 ? (item.discount_type === 'percentage'
                     ? `${Number(item.discount_value).toFixed(2)}%`
@@ -538,7 +554,13 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             </tr>
             {/* Subtotal */}
             <tr>
-              <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
+              {showTotalQty && (
+                <>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">Total Qty</td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center font-bold">{formatQty(totalQty)}</td>
+                </>
+              )}
+              <td colSpan={showTotalQty ? labelSpan - 2 : labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
                 Subtotal
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
