@@ -6,6 +6,8 @@ import { getSalespersonDetail } from '@/app/actions/salespersons'
 import { formatDate } from '@/lib/utils'
 import PeriodBar from '../period-bar'
 import PendingNote from '../pending-note'
+import PendingList from './pending-list'
+import QuotationList from './quotation-list'
 import { resolvePeriod, periodQuery, inr } from '../periods'
 
 // One salesperson: numbers for the period, all their sites, and their
@@ -21,7 +23,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
     return <p className="text-red-600 dark:text-red-400">{result.error}</p>
   }
 
-  const { person, sites, challans, stats, pending } = result
+  const { person, sites, challans, stats, pending, quotations } = result
   const pendingTotal = (pending || []).reduce((n, r) => n + r.pending, 0)
   const s = stats || { sales: 0, challans: 0, customers: 0, sites: 0, collected: 0, quotations: 0, quotations_converted: 0 }
 
@@ -53,7 +55,7 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
         <Stat label="Sales" value={inr(s.sales)} sub={`${s.challans} challans`} />
         <Stat label="Avg challan" value={s.challans ? inr(s.sales / s.challans) : '—'} />
         <Stat label="Customers · Sites" value={`${s.customers} · ${s.sites}`} sub="in this period" />
-        <Stat label="Collected" value={inr(s.collected)} sub={s.quotations ? `${s.quotations} quotations · ${Math.round((s.quotations_converted / s.quotations) * 100)}% converted` : 'Payments tied to their challans/sites'} />
+        <Stat label="Collected" value={inr(s.collected)} sub={s.quotations ? <QuotationCount stats={s} link={!!quotations} /> : 'Payments tied to their challans/sites'} />
       </div>
 
       {/* Pending payments, as of today */}
@@ -69,26 +71,13 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
           {pending.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-neutral-500">Nothing pending.</p>
           ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-white/5">
-              {pending.map(r => (
-                <li key={r.customer_id}>
-                  <Link href={`/dashboard/customers/${r.customer_id}/payments`}
-                    className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-neutral-50 dark:hover:bg-white/5">
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-medium truncate text-neutral-800 dark:text-neutral-200">{r.customer_name}</span>
-                      <span className="block text-xs text-neutral-500 mt-0.5">
-                        {r.unpaid_challans} unpaid {r.unpaid_challans === 1 ? 'challan' : 'challans'}{r.oldest_unpaid ? ` · oldest ${formatDate(r.oldest_unpaid)}` : ''}
-                      </span>
-                    </span>
-                    <span className="font-semibold tabular-nums">{inr(r.pending)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <PendingList rows={pending} />
           )}
           <PendingNote />
         </section>
       )}
+
+      {quotations && <QuotationList quotations={quotations} />}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Sites */}
@@ -157,6 +146,11 @@ export default async function SalespersonDetailPage({ params, searchParams }) {
       </div>
     </div>
   )
+}
+
+function QuotationCount({ stats, link }) {
+  const text = `${stats.quotations} quotations · ${Math.round((stats.quotations_converted / stats.quotations) * 100)}% converted`
+  return link ? <a href="#quotations" className="underline underline-offset-2 hover:text-neutral-900 dark:hover:text-white">{text}</a> : text
 }
 
 function Stat({ label, value, sub = '' }) {

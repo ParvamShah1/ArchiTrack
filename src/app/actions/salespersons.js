@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { getUserRole } from './auth'
-import { permissionError } from '@/lib/permission-guard'
+import { can, permissionError } from '@/lib/permission-guard'
 import { revalidatePath } from 'next/cache'
 import { featureOffError } from '@/lib/feature-guard'
 import { attachSalespersonNames } from '@/lib/salespersons'
@@ -172,7 +172,10 @@ export async function getSalespersonDetail(id, { from, to }) {
   const ctx = await context({ permission: 'salespersons.view' })
   if (ctx.error) return { error: ctx.error }
 
-  const [person, sites, challans, stats, pending] = await Promise.all([
+  // Their quotations open the quotation itself, so they need that section
+  const quotationsOn = !(await featureOffError('quotations')) && await can('quotations.view')
+
+  const [person, sites, challans, stats, pending, quotations] = await Promise.all([
     ctx.supabase.from('salespersons').select('id, name, is_active').eq('tenant_id', ctx.tenantId).eq('id', id).maybeSingle(),
     ctx.supabase
       .from('sites')
@@ -192,16 +195,31 @@ export async function getSalespersonDetail(id, { from, to }) {
       .limit(200),
     ctx.supabase.rpc('salesperson_stats', { p_tenant: ctx.tenantId, p_from: from, p_to: to }),
     ctx.supabase.rpc('salesperson_pending', { p_tenant: ctx.tenantId }),
+    quotationsOn
+      ? ctx.supabase
+        .from('quotations')
+        .select('id, quotation_number, date, customer_name, phone, total_amount, is_walkin, salesperson_ids, converted_to_challan_id, challan:challans!quotations_converted_to_challan_id_fkey(challan_number)')
+        .eq('tenant_id', ctx.tenantId)
+        .contains('salesperson_ids', [id])
+        .gte('date', from)
+        .lte('date', to)
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(500)
+      : Promise.resolve({ data: null }),
   ])
   if (!person.data) return { error: 'Salesperson not found' }
+  if (quotations.error) console.error('salesperson quotations:', quotations.error.message)
 
   // Partners on shared records, for the "with X" hint
-  await attachSalespersonNames(ctx.supabase, ctx.tenantId, [...(sites.data || []), ...(challans.data || [])])
+  await attachSalespersonNames(ctx.supabase, ctx.tenantId, [...(sites.data || []), ...(challans.data || []), ...(quotations.data || [])])
 
   return {
     person: person.data,
     sites: sites.data || [],
     challans: challans.data || [],
+    // null when this member can't see quotations, or they couldn't be loaded
+    quotations: quotations.data || null,
     stats: (stats.data || []).find(s => s.salesperson_id === id) || null,
     // Customers owing through this salesperson, largest first; null if unavailable
     pending: pending.error ? null : (pending.data || [])

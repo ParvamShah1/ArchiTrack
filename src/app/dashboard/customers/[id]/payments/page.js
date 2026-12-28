@@ -89,6 +89,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPaid={total_paid}
               totalPending={total_pending}
               site={selectedSite}
+              sites={Array.isArray(sites) ? sites : []}
               tenant={tenant}
               openingBalance={opening_balance ?? null}
               periodStart={period_start ?? null}
