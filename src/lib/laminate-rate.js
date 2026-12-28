@@ -20,6 +20,17 @@ export function rateInputValue(laminate) {
 }
 
 /**
+ * Discount for display/PDF, or null if none. Typed freely; a bare number is a
+ * percentage ("10" → "10%").
+ */
+export function formatLaminateDiscount(laminate, currency = '₹') {
+  const text = laminate?.discount?.trim()
+  if (!text) return null
+  if (/^\d+(\.\d+)?$/.test(text)) return `${text}%`
+  return currency === '₹' ? text : text.replace(/₹\s*/g, currency)
+}
+
+/**
  * Rate for display/PDF, or null if none. Starts with a digit → currency
  * prefixed ("120/sqft" → "₹120/sqft"); otherwise shown as typed.
  * `currency` is 'Rs ' for the PDF (its font has no ₹).

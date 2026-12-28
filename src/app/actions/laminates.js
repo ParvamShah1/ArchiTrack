@@ -16,6 +16,14 @@ function rateFields(formData) {
   return { rate: parseRateNumber(text), rate_text: text || null }
 }
 
+// Discount as typed ("10%"). Sent only when there is one to save or to clear, so
+// entries without a discount never depend on the column.
+function discountFields(formData, existing = null) {
+  if (!formData.has('discount')) return {}
+  const text = String(formData.get('discount') ?? '').trim().slice(0, 40)
+  return text || existing?.discount ? { discount: text || null } : {}
+}
+
 const PHOTO_BUCKET = 'laminate-photos'
 
 // Upload laminate photos (already compressed client-side) and return their
@@ -101,6 +109,7 @@ export async function createLaminate(siteId, formData) {
     notes: formData.get('notes') || null,
     date: formData.get('date'),
     ...rateFields(formData),
+    ...discountFields(formData),
     photo_paths: photoPaths.length > 0 ? photoPaths : null,
     photo_path: photoPaths[0] || null,
   }
@@ -131,10 +140,10 @@ export async function updateLaminate(id, siteId, formData) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
-  // Current photos (to clean up removed ones)
+  // Current photos (to clean up removed ones) and discount
   const { data: existing } = await supabase
     .from('laminate_entries')
-    .select('photo_path, photo_paths')
+    .select('*')
     .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
@@ -147,6 +156,7 @@ export async function updateLaminate(id, siteId, formData) {
     notes: formData.get('notes') || null,
     date: formData.get('date'),
     ...rateFields(formData),
+    ...discountFields(formData, existing),
   }
 
   // keep_photo_paths: existing photos the user kept (JSON array). Absent →

@@ -2,12 +2,12 @@
 
 import { deleteLaminate } from '@/app/actions/laminates'
 import { formatDate } from '@/lib/utils'
-import { Trash2, Edit, ChevronDown, Plus, Camera } from 'lucide-react'
+import { Trash2, Edit, ChevronDown, Plus, Camera, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import EditLaminateModal from './edit-laminate-modal'
 import { PhotoViewer, laminatePhotoPaths } from './laminate-photo'
-import { formatLaminateRate } from '@/lib/laminate-rate'
+import { formatLaminateDiscount, formatLaminateRate } from '@/lib/laminate-rate'
 import { groupLaminatesByRoom } from '@/lib/laminate-rooms'
 import { useCan } from '@/components/permissions-context'
 
@@ -20,6 +20,20 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
 
   // Rooms in the order they were added, entries in the order added (same as the PDF)
   const roomGroups = groupLaminatesByRoom(laminates)
+  const hasAnyDiscount = laminates.some(l => formatLaminateDiscount(l))
+
+  // Every typed word has to appear somewhere in the entry
+  const [search, setSearch] = useState('')
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  const shownGroups = !words.length ? roomGroups : roomGroups
+    .map(g => ({
+      ...g,
+      entries: g.entries.filter(l => {
+        const text = [g.room, l.model_name, l.description, l.notes].filter(Boolean).join(' ').toLowerCase()
+        return words.every(w => text.includes(w))
+      }),
+    }))
+    .filter(g => g.entries.length > 0)
 
   // Rooms are collapsible; a single-room site starts expanded
   const [openRooms, setOpenRooms] = useState(() =>
@@ -62,9 +76,30 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
 
   return (
     <>
+      {laminates.length > 1 && (
+        <div className="relative mb-4">
+          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search model, room or description"
+            aria-label="Search selections"
+            className="w-full pl-11 pr-4 py-3 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+          />
+        </div>
+      )}
+
+      {words.length > 0 && shownGroups.length === 0 && (
+        <p className="text-center py-8 text-neutral-600 dark:text-neutral-400">
+          Nothing matches &quot;{search.trim()}&quot;.
+        </p>
+      )}
+
       <div className="space-y-3">
-        {roomGroups.map((group) => {
-          const isOpen = openRooms.has(group.room)
+        {shownGroups.map((group) => {
+          // Rooms with a match stay open while searching
+          const isOpen = words.length > 0 || openRooms.has(group.room)
           return (
             <div key={group.room} className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
               {/* Room header — tap to expand/collapse */}
@@ -129,6 +164,7 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                           <p className="text-xs text-neutral-500 dark:text-neutral-400">
                             {formatDate(laminate.date)}
                             {formatLaminateRate(laminate) && <span> · Rate {formatLaminateRate(laminate)}</span>}
+                            {formatLaminateDiscount(laminate) && <span> · Discount {formatLaminateDiscount(laminate)}</span>}
                           </p>
                           {laminatePhotoPaths(laminate).length > 0 && (
                             <button
@@ -154,6 +190,9 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                           <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Description</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Date</th>
                           <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Rate</th>
+                          {hasAnyDiscount && (
+                            <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Discount</th>
+                          )}
                           <th className="text-left px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Notes</th>
                           <th className="text-right px-4 py-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 whitespace-nowrap">Actions</th>
                         </tr>
@@ -179,6 +218,13 @@ export default function LaminateTable({ siteId, laminates, onAddToRoom }) {
                                 {formatLaminateRate(laminate) || '—'}
                               </p>
                             </td>
+                            {hasAnyDiscount && (
+                              <td className="px-4 py-3 text-right">
+                                <p className="text-sm text-neutral-600 dark:text-neutral-400 tabular-nums">
+                                  {formatLaminateDiscount(laminate) || '—'}
+                                </p>
+                              </td>
+                            )}
                             <td className="px-4 py-3">
                               <p className="text-sm text-neutral-500 dark:text-neutral-400">{laminate.notes || '—'}</p>
                             </td>

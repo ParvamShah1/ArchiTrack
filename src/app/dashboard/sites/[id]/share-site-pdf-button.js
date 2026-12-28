@@ -5,7 +5,7 @@ import { Download, Share2, FileText, X, ChevronDown, ChevronUp, Search } from 'l
 import Modal from '@/components/modal'
 import { formatDate } from '@/lib/utils'
 import { laminatePhotoUrl, laminatePhotoPaths } from './laminate-photo'
-import { formatLaminateRate } from '@/lib/laminate-rate'
+import { formatLaminateDiscount, formatLaminateRate } from '@/lib/laminate-rate'
 import { groupLaminatesByRoom, orderLaminates } from '@/lib/laminate-rooms'
 
 const COLUMNS = [
@@ -13,6 +13,7 @@ const COLUMNS = [
   { key: 'model_name', label: 'Model', weight: 1.3 },
   { key: 'description', label: 'Description', weight: 1.8 },
   { key: 'rate', label: 'Rate', weight: 1 },
+  { key: 'discount', label: 'Discount', weight: 0.9 },
   { key: 'date', label: 'Date', weight: 0.9 },
   { key: 'notes', label: 'Notes', weight: 1.6 },
 ]
@@ -71,6 +72,8 @@ export default function ShareSitePdfButton({ site, tenant }) {
 
   const allEntries = useMemo(() => site.laminate_entries || [], [site.laminate_entries])
   const chosenEntries = useMemo(() => allEntries.filter(l => !deselected.has(l.id)), [allEntries, deselected])
+  // Discount is offered only when a chosen entry has one
+  const columns = COLUMNS.filter(c => c.key !== 'discount' || chosenEntries.some(l => formatLaminateDiscount(l)))
   const isSubset = chosenEntries.length < allEntries.length
   const noneChosen = allEntries.length > 0 && chosenEntries.length === 0
   const visibleEntries = useMemo(() => {
@@ -97,7 +100,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
     setSelected(prev => {
       const next = new Set(prev)
       if (next.has(key)) {
-        if (next.size === 1) return next // keep at least one column
+        if (columns.filter(c => next.has(c.key)).length === 1) return next // keep at least one column
         next.delete(key)
       } else {
         next.add(key)
@@ -110,6 +113,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
     if (key === 'date') return laminate.date ? formatDate(laminate.date) : '—'
     // "Rs" instead of ₹ — jsPDF's built-in fonts have no rupee glyph
     if (key === 'rate') return formatLaminateRate(laminate, 'Rs ') || '—'
+    if (key === 'discount') return formatLaminateDiscount(laminate, 'Rs ') || '—'
     return laminate[key] ? String(laminate[key]) : '—'
   }
 
@@ -177,7 +181,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
     const showRooms = selected.has('room')
     const cols = [
       { key: '#', label: '#', weight: 0.35 },
-      ...COLUMNS.filter(c => selected.has(c.key) && c.key !== 'room'),
+      ...columns.filter(c => selected.has(c.key) && c.key !== 'room'),
     ]
     const totalWeight = cols.reduce((sum, c) => sum + c.weight, 0)
     let x = margin
@@ -393,7 +397,7 @@ export default function ShareSitePdfButton({ site, tenant }) {
             </p>
 
             <div className="space-y-2 mb-6">
-              {COLUMNS.map(col => (
+              {columns.map(col => (
                 <label
                   key={col.key}
                   className="flex items-center gap-3 px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-xl cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
