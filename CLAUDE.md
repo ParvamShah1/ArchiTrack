@@ -77,7 +77,7 @@ SQL migrations live in `database/`. Core tables (all with `tenant_id`):
 - `product_config` — per-tenant measurement/thickness/grade options
 - `companies`, `inventory`, `customers`, `challans`, `challan_items`, `payments`, `sites`, `laminate_entries`
 
-All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe). It continues the run of numbers in the shop's last 50 challans and passes over single odd ones (`database/challan_number_follows_shop_series.sql`).
+All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe). 999 opens the next letter book; a shop already counting past 999 in plain numbers carries on from its latest run (`database/challan_number_follows_shop_series.sql`).
 
 ### Warehouses
 Tenants can split stock across multiple warehouses (`warehouses` table, `inventory.warehouse_id`). The catalog (product config, companies) is shared; only quantities differ per warehouse. Every tenant has one default warehouse (seeded as "Main"); a DB trigger fills `warehouse_id` on inserts that omit it, so older code paths keep working. `inventory-generator.js` fills the config cross product for every warehouse × company. Stock moves between warehouses go through `transferStock` in `warehouses.js` and are logged in `stock_transfers`. Warehouse UI (selector, Transfer button) only appears when a tenant has more than one warehouse. Challan/quotation items reference the warehouse-specific inventory row; nothing warehouse-related is stored on them.
