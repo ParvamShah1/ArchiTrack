@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { logout } from '@/app/actions/auth'
 import { isSuperAdmin } from '@/app/actions/admin'
-import { Shield, LayoutDashboard, Building2, Users, LogOut, ListTodo } from 'lucide-react'
+import { Shield, LayoutDashboard, Building2, Users, LogOut, ListTodo, Activity } from 'lucide-react'
 
 // Same lime palette as the rest of the marketing/login UI. Super-admins don't
 // have a tenant, so we hard-code the brand vars instead of pulling from tenants.
@@ -44,6 +44,12 @@ export default async function AdminLayout({ children }) {
                 className="px-3 py-1.5 rounded-lg text-sm text-[#C9C7C7] hover:bg-white/5 hover:text-white transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5"><Building2 size={14}/>Tenants</span>
+              </Link>
+              <Link
+                href="/admin/usage"
+                className="px-3 py-1.5 rounded-lg text-sm text-[#C9C7C7] hover:bg-white/5 hover:text-white transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5"><Activity size={14}/>Usage</span>
               </Link>
               <Link
                 href="/admin/tasks"
