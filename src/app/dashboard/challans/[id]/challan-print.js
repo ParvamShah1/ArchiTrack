@@ -376,7 +376,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
 
   const { lines } = printedLines(challan.challan_items)
   const totalQty = lines.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
-  const showTotalQty = !challan.is_walkin && lines.length > 0
+  const showTotalQty = lines.length > 0
 
   // Only show the discount column when at least one item actually has a discount.
   const hasAnyDiscount = (challan.challan_items || []).some(it => Number(it.discount_value) > 0)

@@ -19,6 +19,26 @@ export function rateInputValue(laminate) {
   return num == null ? '' : String(num)
 }
 
+const NUMBER = '\\d[\\d,]*(?:\\.\\d+)?'
+
+/** Saved discount text → the form's { value, unit: 'percent' | 'sheet' }. */
+export function splitDiscount(text) {
+  const t = String(text ?? '').trim()
+  const sheet = t.match(new RegExp(`^(?:₹|Rs\\.?)?\\s*(${NUMBER})\\s*(?:/|per)\\s*sheet$`, 'i'))
+  if (sheet) return { value: sheet[1], unit: 'sheet' }
+  const percent = t.match(new RegExp(`^(${NUMBER})\\s*%$`))
+  return { value: percent ? percent[1] : t, unit: 'percent' }
+}
+
+/** The form's number and unit → the text to save. Other text stays as typed. */
+export function joinDiscount(value, unit) {
+  const t = String(value ?? '').trim()
+  const number = t.match(new RegExp(`^(?:₹\\s*)?(${NUMBER})$`))
+  if (!number) return t
+  if (unit === 'sheet') return `₹${number[1]} per sheet`
+  return t.startsWith('₹') ? t : `${number[1]}%`
+}
+
 /**
  * Discount for display/PDF, or null if none. Typed freely; a bare number is a
  * percentage ("10" → "10%").

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import Modal from '@/components/modal'
+import DiscountInput from './discount-input'
 import { PhotoInput, laminatePhotoPaths } from './laminate-photo'
 import { rateInputValue } from '@/lib/laminate-rate'
 
@@ -115,16 +116,7 @@ export default function EditLaminateModal({ laminate, siteId, onClose }) {
               <label htmlFor="discount" className="block text-sm font-medium mb-2">
                 Discount <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
               </label>
-              <input
-                type="text"
-                id="discount"
-                name="discount"
-                maxLength={40}
-                autoComplete="off"
-                defaultValue={laminate.discount || ''}
-                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-                placeholder="e.g., 10%"
-              />
+              <DiscountInput defaultValue={laminate.discount || ''} className="bg-neutral-50 dark:bg-neutral-900" />
             </div>
           </div>
 

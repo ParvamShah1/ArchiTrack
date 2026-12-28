@@ -116,7 +116,7 @@ export default async function SalespersonsPage({ searchParams }) {
       <div className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1a1a1d] overflow-hidden mb-6">
         <div className="px-5 py-4 border-b border-neutral-200 dark:border-white/5">
           <p className="text-sm font-semibold text-neutral-900 dark:text-white">Leaderboard</p>
-          <p className="text-xs text-neutral-500 mt-0.5">A challan with two salespersons gives each half of its amount.</p>
+          <p className="text-xs text-neutral-500 mt-0.5">Open a name to see their sites, challans, quotations and pending payments. A challan with two salespersons gives each half of its amount.</p>
         </div>
 
         {/* Phone: cards */}
@@ -167,11 +167,13 @@ export default async function SalespersonsPage({ searchParams }) {
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-white/5">
               {rows.map((r, i) => (
-                <tr key={r.id} className="hover:bg-neutral-50 dark:hover:bg-white/[0.03]">
+                <tr key={r.id} className="group hover:bg-neutral-50 dark:hover:bg-white/[0.03]">
                   <td className="px-5 py-3 text-neutral-400 tabular-nums">{i + 1}</td>
                   <td className="px-3 py-3">
-                    <Link href={`/dashboard/salespersons/${r.id}?${q}`} className="font-medium hover:underline">
+                    <Link href={`/dashboard/salespersons/${r.id}?${q}`}
+                      className="inline-flex items-center gap-1 -my-2 py-2 font-medium underline decoration-neutral-400 dark:decoration-neutral-500 underline-offset-4 hover:decoration-current">
                       {r.name}
+                      <ChevronRight size={16} className="flex-shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5" />
                     </Link>
                     {r.inactive && <span className="text-xs text-neutral-400"> (inactive)</span>}
                   </td>

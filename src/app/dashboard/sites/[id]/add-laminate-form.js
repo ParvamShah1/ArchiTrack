@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { todayLocal } from '@/lib/utils'
 import SearchableSelect from '@/components/searchable-select'
+import DiscountInput from './discount-input'
 import { PhotoInput } from './laminate-photo'
 
 const NEW_ROOM = '__new__'
@@ -226,15 +227,7 @@ export default function AddLaminateForm({ siteId, existingRooms = [], openWithRo
             <label htmlFor="discount" className="block text-sm font-medium mb-2">
               Discount <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
-            <input
-              type="text"
-              id="discount"
-              name="discount"
-              maxLength={40}
-              autoComplete="off"
-              className="w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
-              placeholder="e.g., 10%"
-            />
+            <DiscountInput className="bg-white dark:bg-neutral-900" />
           </div>
         </div>
 

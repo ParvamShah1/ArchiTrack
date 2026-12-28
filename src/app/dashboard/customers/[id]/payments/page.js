@@ -27,6 +27,8 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   const startDate = resolvedSearchParams?.startDate
   const endDate = resolvedSearchParams?.endDate
   const siteId = resolvedSearchParams?.site
+  // All sites, with the ledger PDF also split by site
+  const siteWise = !siteId && resolvedSearchParams?.sitewise === '1'
 
   // The ledger is owner-only unless the owner gave this member access
   const perms = await getPermissions()
@@ -90,6 +92,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPending={total_pending}
               site={selectedSite}
               sites={Array.isArray(sites) ? sites : []}
+              siteWise={siteWise}
               tenant={tenant}
               openingBalance={opening_balance ?? null}
               periodStart={period_start ?? null}

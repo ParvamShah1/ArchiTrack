@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { groupLedgerBySite, siteName } from '@/lib/site-ledger'
 
-export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], siteWise = false, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
   const [loading, setLoading] = useState(null) // 'download' | 'share' | null
   // File sharing (WhatsApp etc. via the OS share sheet) exists only on some
   // devices — mostly phones. Detected after mount so SSR and hydration match.
@@ -13,10 +13,9 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
     setCanShareFiles(typeof navigator !== 'undefined' && !!navigator.canShare)
   }, [])
 
-  // With All Sites picked, the PDF can also list every site with its own balance
+  // "All Sites (total + site-wise)" also lists every site with its own balance
   const siteGroups = site ? [] : groupLedgerBySite({ sites, challans, returns, payments })
   const canSplit = siteGroups.some(g => g.isSite)
-  const [siteWise, setSiteWise] = useState(false)
 
   const generateLedger = async (mode) => {
     const splitBySite = canSplit && siteWise
@@ -407,17 +406,6 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
 
   return (
     <>
-      {canSplit && (
-        <select
-          aria-label="What the ledger PDF shows"
-          value={siteWise ? 'sites' : 'total'}
-          onChange={(e) => setSiteWise(e.target.value === 'sites')}
-          className="w-full sm:w-auto px-3 py-2.5 border border-neutral-300 dark:border-neutral-700 dark:bg-neutral-900 rounded-xl text-base sm:text-sm"
-        >
-          <option value="total">Total only</option>
-          <option value="sites">Total + site-wise</option>
-        </select>
-      )}
       <button
         onClick={() => generateLedger('download')}
         disabled={!!loading}

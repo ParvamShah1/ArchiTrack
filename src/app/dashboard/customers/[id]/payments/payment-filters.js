@@ -3,12 +3,15 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
+// "All Sites" where the ledger PDF also lists each site
+const SITE_WISE = 'sitewise'
+
 export default function PaymentFilters({ customerId, sites = [] }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const currentFilter = searchParams.get('filter') || 'all'
   const currentYear = searchParams.get('year')
-  const currentSite = searchParams.get('site') || ''
+  const currentSite = searchParams.get('site') || (searchParams.get('sitewise') === '1' ? SITE_WISE : '')
   
   const [selectedYear, setSelectedYear] = useState(currentYear || new Date().getFullYear().toString())
   const [startDate, setStartDate] = useState(searchParams.get('startDate') || '')
@@ -63,11 +66,10 @@ export default function PaymentFilters({ customerId, sites = [] }) {
 
   const handleSiteChange = (siteId) => {
     const params = new URLSearchParams(searchParams)
-    if (siteId) {
-      params.set('site', siteId)
-    } else {
-      params.delete('site')
-    }
+    params.delete('site')
+    params.delete('sitewise')
+    if (siteId === SITE_WISE) params.set('sitewise', '1')
+    else if (siteId) params.set('site', siteId)
     router.push(`/dashboard/customers/${customerId}/payments?${params.toString()}`)
   }
 
@@ -92,7 +94,8 @@ export default function PaymentFilters({ customerId, sites = [] }) {
           onChange={(e) => handleSiteChange(e.target.value)}
           className="w-full sm:w-auto px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-base sm:text-sm focus:ring-2 focus:ring-brand focus:border-transparent"
         >
-          <option value="">All Sites</option>
+          <option value="">All Sites (total only)</option>
+          <option value={SITE_WISE}>All Sites (total + site-wise)</option>
           {sites.map((site) => (
             <option key={site.id} value={site.id}>
               {site.address}{site.flat_number ? `, ${site.flat_number}` : ''}
