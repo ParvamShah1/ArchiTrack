@@ -10,6 +10,8 @@ import { getSalespersons } from '@/app/actions/salespersons'
 import SalespersonPicker from '@/components/salesperson-picker'
 import { GSTIN_INPUT_PATTERN } from '@/lib/gstin'
 import AddressFields from '../address-fields'
+import SubmitButton from '@/components/submit-button'
+import { randomUUID } from 'crypto'
 
 export default async function NewCustomerPage() {
   const [tenant, perms] = await Promise.all([getTenant(), getPermissions()])
@@ -36,6 +38,9 @@ export default async function NewCustomerPage() {
       {/* Form */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-8 max-w-2xl">
         <form action={createCustomer} className="space-y-6">
+          {/* Becomes the customer's id, so sending this form twice saves it once */}
+          <input type="hidden" name="new_customer_id" value={randomUUID()} />
+
           {/* Name */}
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-2">
@@ -124,12 +129,9 @@ export default async function NewCustomerPage() {
 
           {/* Actions */}
           <div className="flex gap-3 pt-4">
-            <button
-              type="submit"
-              className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-            >
+            <SubmitButton className="flex-1 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors">
               Add Customer
-            </button>
+            </SubmitButton>
             <Link
               href="/dashboard/customers"
               className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"

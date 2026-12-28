@@ -150,11 +150,28 @@ export async function createCustomer(formData) {
   if (sp.error) return { error: sp.error }
   if (sp.salesperson_ids?.length) customerData.salesperson_ids = sp.salesperson_ids
 
-  const { data: customer, error } = await supabase
-    .from('customers')
-    .insert([customerData])
-    .select()
-    .single()
+  // The form carries the id its customer will get. A second click on Save sends
+  // the same id, which the database refuses, so the customer is saved once.
+  const formId = String(formData.get('new_customer_id') || '')
+  const newId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(formId) ? formId : null
+  const insertCustomer = (row) => supabase.from('customers').insert([row]).select().single()
+
+  let { data: customer, error } = await insertCustomer(newId ? { ...customerData, id: newId } : customerData)
+
+  if (error?.code === '23505' && newId) {
+    const { data: saved } = await supabase
+      .from('customers')
+      .select('name, phone')
+      .eq('tenant_id', tenantId)
+      .eq('id', newId)
+      .maybeSingle()
+    if (saved && saved.name === customerData.name && saved.phone === customerData.phone) {
+      revalidatePath('/dashboard/customers')
+      redirect('/dashboard/customers')
+    }
+    // Someone went back to an old copy of the form and typed another customer
+    ;({ data: customer, error } = await insertCustomer(customerData))
+  }
 
   if (error) {
     return { error: error.message }
