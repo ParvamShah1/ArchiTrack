@@ -1,43 +1,48 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { INDIAN_STATES, stateCodeFromGstin } from '@/lib/gst'
 import { Calculator } from 'lucide-react'
 
 /**
  * GST party details for the accounting module. Rendered only for tenants that
- * have the module. The toggle marks the customer for accounting use — when on,
- * every field here is mandatory (client `required` + server-side validation).
+ * have the module. The GSTIN and city come from the main part of the form, so
+ * they are typed once. With a GSTIN or PAN the full address is needed; a buyer
+ * who is not registered needs only a state.
  */
 export default function CustomerAccountingFields({ customer = null, openingBalance = null, todayStr }) {
+  const rootRef = useRef(null)
   const [isAccounting, setIsAccounting] = useState(!!customer?.is_accounting)
-  // A party has ONE tax identifier: GSTIN (registered) or PAN (unregistered)
-  const [idType, setIdType] = useState(customer?.pan && !customer?.gstin ? 'pan' : 'gstin')
-  const [idValue, setIdValue] = useState(customer?.gstin || customer?.pan || '')
-  const [stateCode, setStateCode] = useState(customer?.state_code || '')
+  // What is typed in the form's GSTIN box
+  const [gstin, setGstin] = useState(customer?.gstin || '')
+  // Without a GSTIN: 'pan' or 'none' (not registered)
+  const [idType, setIdType] = useState(customer?.pan ? 'pan' : 'none')
+  const [stateCode, setStateCode] = useState(customer?.state_code || stateCodeFromGstin(customer?.gstin) || '')
   // Accounting-ledger opening balance (separate from the operational one)
   const [obType, setObType] = useState(openingBalance?.balance_type || '')
 
-  // A GSTIN carries the state code — fill it in for the user
-  function handleIdChange(value) {
-    const v = value.toUpperCase()
-    setIdValue(v)
-    if (idType === 'gstin') {
-      const derivedState = stateCodeFromGstin(v)
-      if (derivedState) setStateCode(derivedState)
+  useEffect(() => {
+    const box = rootRef.current?.closest('form')?.elements.namedItem('gstin')
+    if (!box) return
+    const read = () => {
+      const v = box.value.toUpperCase().trim()
+      setGstin(v)
+      // A GSTIN carries the state code
+      const state = stateCodeFromGstin(v)
+      if (state) setStateCode(state)
     }
-  }
+    box.addEventListener('input', read)
+    return () => box.removeEventListener('input', read)
+  }, [])
 
-  function switchIdType(next) {
-    setIdType(next)
-    setIdValue('')
-  }
+  const needsAddress = !!gstin || idType === 'pan'
 
   const inputClass = 'w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all'
   const req = <span className="text-red-500">*</span>
+  const mark = needsAddress ? req : <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
 
   return (
-    <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5">
+    <div ref={rootRef} className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5">
       {/* Tells the action this form has the accounting section */}
       <input type="hidden" name="accounting_section" value="1" />
       <label className="flex items-start gap-3 cursor-pointer">
@@ -55,17 +60,62 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
             Use this customer for Accounting (GST)
           </span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Required to raise GST invoices for this customer. Firm name, GSTIN/PAN and full address become mandatory.
+            Needed to make tax invoices for this customer.
           </span>
         </span>
       </label>
 
       {isAccounting && (
         <div className="mt-5 space-y-4">
+          {gstin ? (
+            <p className="text-sm">
+              GSTIN: <span className="font-mono">{gstin}</span>
+              <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                Taken from the GSTIN box above. Change it there.
+              </span>
+            </p>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium mb-2">No GSTIN entered above</label>
+              <input type="hidden" name="tax_id_type" value={idType} />
+              <div className="grid grid-cols-2 gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+                {[{ k: 'none', l: 'Not registered' }, { k: 'pan', l: 'Has a PAN' }].map(o => (
+                  <button
+                    key={o.k}
+                    type="button"
+                    aria-pressed={idType === o.k}
+                    onClick={() => setIdType(o.k)}
+                    className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      idType === o.k
+                        ? 'bg-brand text-brand-contrast shadow-sm'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+                    }`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+              {idType === 'pan' ? (
+                <input
+                  type="text" name="pan" aria-label="PAN" required
+                  defaultValue={customer?.pan || ''}
+                  maxLength={10}
+                  autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                  className={`${inputClass} mt-2 font-mono uppercase`}
+                  placeholder="AAAAA0000A"
+                />
+              ) : (
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
+                  Only the state is needed. For an invoice of ₹50,000 or more, add the address, city and pincode too.
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
-            <label htmlFor="firm_name" className="block text-sm font-medium mb-2">Firm Name {req}</label>
+            <label htmlFor="firm_name" className="block text-sm font-medium mb-2">Firm Name {mark}</label>
             <input
-              type="text" id="firm_name" name="firm_name" required
+              type="text" id="firm_name" name="firm_name" required={needsAddress}
               defaultValue={customer?.firm_name || ''}
               className={inputClass}
               placeholder="Registered business name"
@@ -73,44 +123,9 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">Tax Identifier {req}</label>
-            <input type="hidden" name="tax_id_type" value={idType} />
-            <div className="grid grid-cols-2 gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl mb-2">
-              {[{ k: 'gstin', l: 'GSTIN' }, { k: 'pan', l: 'PAN' }].map(o => (
-                <button
-                  key={o.k}
-                  type="button"
-                  onClick={() => switchIdType(o.k)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    idType === o.k
-                      ? 'bg-brand text-brand-contrast shadow-sm'
-                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-                  }`}
-                >
-                  {o.l}
-                </button>
-              ))}
-            </div>
+            <label htmlFor="address_line1" className="block text-sm font-medium mb-2">Address Line 1 {mark}</label>
             <input
-              type="text"
-              id="tax_id_value"
-              name="tax_id_value"
-              required
-              value={idValue}
-              onChange={(e) => handleIdChange(e.target.value)}
-              maxLength={idType === 'gstin' ? 15 : 10}
-              className={`${inputClass} font-mono uppercase`}
-              placeholder={idType === 'gstin' ? '27AAAAA0000A1Z5' : 'AAAAA0000A'}
-            />
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-              {idType === 'gstin' ? 'GST-registered party' : 'Unregistered party (PAN only)'}
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="address_line1" className="block text-sm font-medium mb-2">Address Line 1 {req}</label>
-            <input
-              type="text" id="address_line1" name="address_line1" required
+              type="text" id="address_line1" name="address_line1" required={needsAddress}
               defaultValue={customer?.address_line1 || ''}
               className={inputClass}
               placeholder="Building, street"
@@ -129,16 +144,7 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="accounting_city" className="block text-sm font-medium mb-2">City {req}</label>
-              <input
-                type="text" id="accounting_city" name="accounting_city" required
-                defaultValue={customer?.city || ''}
-                className={inputClass}
-                placeholder="Mumbai"
-              />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="state_code" className="block text-sm font-medium mb-2">State {req}</label>
               <select
@@ -154,9 +160,9 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
               </select>
             </div>
             <div>
-              <label htmlFor="pincode" className="block text-sm font-medium mb-2">Pincode {req}</label>
+              <label htmlFor="pincode" className="block text-sm font-medium mb-2">Pincode {mark}</label>
               <input
-                type="text" id="pincode" name="pincode" required
+                type="text" id="pincode" name="pincode" required={needsAddress}
                 inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
                 defaultValue={customer?.pincode || ''}
                 className={inputClass}
@@ -172,7 +178,7 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
               Accounting Opening Balance <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
-              Starting balance for this customer&rsquo;s GST ledger — carried over from your previous accounting system.
+              Starting balance for this customer&rsquo;s GST ledger, carried over from your previous accounting system.
               Tracked separately from the operational opening balance.
             </p>
 

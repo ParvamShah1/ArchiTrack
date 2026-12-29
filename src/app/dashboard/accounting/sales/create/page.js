@@ -3,6 +3,7 @@ import { MODULES } from '@/lib/modules'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getAccountingCustomers } from '@/app/actions/sales-invoices'
 import { getAccountingProducts } from '@/app/actions/accounting-products'
+import { getBankAccounts } from '@/app/actions/bank-accounts'
 import { getTenant } from '@/lib/tenant'
 import { stateCodeFromGstin } from '@/lib/gst'
 import Link from 'next/link'
@@ -13,9 +14,10 @@ export default async function CreateSalesInvoicePage() {
   await requireModule(MODULES.ACCOUNTING)
   await requirePermissionPage('accounting.create', '/dashboard/accounting/sales')
 
-  const [customers, products, tenant] = await Promise.all([
+  const [customers, products, banks, tenant] = await Promise.all([
     getAccountingCustomers(),
     getAccountingProducts(),
+    getBankAccounts(),
     getTenant(),
   ])
 
@@ -49,6 +51,7 @@ export default async function CreateSalesInvoicePage() {
       <CreateInvoiceForm
         customers={customers}
         products={products}
+        banks={banks}
         sellerStateCode={sellerStateCode}
       />
     </div>

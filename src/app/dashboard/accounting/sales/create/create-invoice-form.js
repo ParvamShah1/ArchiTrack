@@ -25,8 +25,10 @@ const MORE_FIELDS = [
 ]
 const EXTRA_FIELDS = MORE_FIELDS.map(([name]) => name)
 
+const bankLabel = (b) => `${b.bank_name} ••${String(b.account_number).slice(-4)}`
+
 /** New tax invoice, or with `invoice` a change to that one (its customer and challans stay). */
-export default function CreateInvoiceForm({ customers, products, sellerStateCode, invoice = null }) {
+export default function CreateInvoiceForm({ customers, products, banks = [], sellerStateCode, invoice = null }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -48,6 +50,8 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
     saved: true,
   })))
   const [extra, setExtra] = useState(() => Object.fromEntries(EXTRA_FIELDS.map(k => [k, invoice?.[k] || ''])))
+  // Bank details to print: an account, 'keep' (already on this invoice) or '' for none
+  const [bankId, setBankId] = useState(invoice ? (invoice.bank_details ? 'keep' : '') : (banks[0]?.id || ''))
   // Challan → invoice
   const [challans, setChallans] = useState([])
   const [loadingChallans, setLoadingChallans] = useState(false)
@@ -165,6 +169,7 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       // Nothing left from the challans = not made from them
       source_challan_ids: items.some(it => it.from_challan) ? loadedChallans : [],
       ...extra,
+      bank_account_id: bankId,
     }
     const result = invoice ? await updateSalesInvoice(invoice.id, payload) : await createSalesInvoice(payload)
     setSaving(false)
@@ -209,11 +214,14 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
           )}
           {customer && (
             <div className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-              {customer.address_line1}{customer.address_line2 ? `, ${customer.address_line2}` : ''}
-              {customer.city ? `, ${customer.city}` : ''}
-              {customer.pincode ? ` - ${customer.pincode}` : ''}
-              <br />
-              {customer.gstin ? <>GSTIN: <span className="font-mono">{customer.gstin}</span></> : <>PAN: <span className="font-mono">{customer.pan}</span></>}
+              {(customer.address_line1 || customer.city) && (
+                <>
+                  {[customer.address_line1, customer.address_line2, customer.city].filter(Boolean).join(', ')}
+                  {customer.pincode ? ` - ${customer.pincode}` : ''}
+                  <br />
+                </>
+              )}
+              {customer.gstin ? <>GSTIN: <span className="font-mono">{customer.gstin}</span></> : customer.pan ? <>PAN: <span className="font-mono">{customer.pan}</span></> : 'Not registered'}
               {customer.state ? ` · ${customer.state}` : ''}
             </div>
           )}
@@ -442,6 +450,20 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
             <span>Total</span><span className="tabular-nums">₹{totals.total_amount.toFixed(2)}</span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 pt-1">{amountInWords(totals.total_amount)}</p>
+        </div>
+      )}
+
+      {/* Bank details to print */}
+      {(banks.length > 0 || invoice?.bank_details) && (
+        <div className="mb-6 sm:max-w-md">
+          <label htmlFor="bank_account" className="block text-sm font-medium mb-2">Bank details on the invoice</label>
+          <select id="bank_account" value={bankId} onChange={e => setBankId(e.target.value)} className={bigInput}>
+            {invoice?.bank_details && <option value="keep">{bankLabel(invoice.bank_details)}</option>}
+            {banks.filter(b => b.id !== invoice?.bank_details?.id).map(b => (
+              <option key={b.id} value={b.id}>{bankLabel(b)}</option>
+            ))}
+            <option value="">Don&apos;t show</option>
+          </select>
         </div>
       )}
 

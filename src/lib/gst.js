@@ -75,26 +75,32 @@ export function stateNameFromCode(code) {
  * Validates the accounting-party fields of a customer/supplier.
  * Returns an error string, or null when valid.
  * Only called when the record is marked for the accounting module.
+ * A party has a GSTIN, or a PAN, or neither (not registered): then only the
+ * state is needed, to tell CGST + SGST from IGST.
  */
 export function validateAccountingParty({ firm_name, gstin, pan, address_line1, city, state_code, pincode }) {
-  if (!firm_name?.trim()) return 'Firm name is required for accounting customers'
-  if (!address_line1?.trim()) return 'Address is required for accounting customers'
-  if (!city?.trim()) return 'City is required for accounting customers'
-  if (!state_code) return 'State is required for accounting customers'
-  if (!/^[0-9]{6}$/.test(String(pincode || '').trim())) return 'A valid 6-digit pincode is required'
-
-  // Exactly one tax identifier per party: GSTIN (registered) or PAN (unregistered)
   const g = String(gstin || '').toUpperCase().trim()
   const p = String(pan || '').toUpperCase().trim()
-  if (!g && !p) return 'A GSTIN or PAN is required for accounting customers'
+  const pin = String(pincode || '').trim()
   if (g && p) return 'Enter either a GSTIN or a PAN, not both'
   if (g && !isValidGstin(g)) return 'Invalid GSTIN format (e.g. 27AAAAA0000A1Z5)'
   if (p && !isValidPan(p)) return 'Invalid PAN format (e.g. AAAAA0000A)'
+  if (!state_code) return 'State is required for accounting customers'
   if (g && stateCodeFromGstin(g) !== state_code) {
     return "GSTIN's state code does not match the selected state"
   }
+  if (g || p) {
+    if (!firm_name?.trim()) return 'Firm name is required for accounting customers'
+    if (!address_line1?.trim()) return 'Address is required for accounting customers'
+    if (!city?.trim()) return 'Enter the city in the address part of the form. Tax invoices need it.'
+    if (!pin) return 'A valid 6-digit pincode is required'
+  }
+  if (pin && !/^[0-9]{6}$/.test(pin)) return 'A valid 6-digit pincode is required'
   return null
 }
+
+// From this invoice total, a buyer without a GSTIN needs a full address on it
+export const UNREGISTERED_ADDRESS_LIMIT = 50000
 
 // ---------------------------------------------------------------------------
 // Units of measure (UQC codes used in GST returns)

@@ -147,6 +147,7 @@ export default function InvoicePrint({ invoice, tenant }) {
 function InvoiceTemplate({ invoice, tenant }) {
   const items = invoice.sales_invoice_items || []
   const igst = invoice.is_igst
+  const bank = invoice.bank_details
 
   // HSN/SAC summary rows, grouped by code + rate
   const byHsn = new Map()
@@ -235,11 +236,12 @@ function InvoiceTemplate({ invoice, tenant }) {
                   <p className="font-bold text-[11px]">{invoice.buyer_firm_name || invoice.buyer_name}</p>
                   {invoice.buyer_address_line1 && <p>{invoice.buyer_address_line1}</p>}
                   {invoice.buyer_address_line2 && <p>{invoice.buyer_address_line2}</p>}
-                  <p>
-                    {[invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(' - ')}
-                  </p>
+                  {(invoice.buyer_city || invoice.buyer_pincode) && (
+                    <p>{[invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(' - ')}</p>
+                  )}
                   {invoice.buyer_gstin && <p>GSTIN/UIN : {invoice.buyer_gstin}</p>}
                   {!invoice.buyer_gstin && invoice.buyer_pan && <p>PAN : {invoice.buyer_pan}</p>}
+                  {!invoice.buyer_gstin && !invoice.buyer_pan && <p>GSTIN/UIN : Unregistered</p>}
                   <p>
                     State Name : {invoice.buyer_state || stateNameFromCode(invoice.buyer_state_code) || ''}
                     {invoice.buyer_state_code ? `, Code : ${invoice.buyer_state_code}` : ''}
@@ -408,6 +410,16 @@ function InvoiceTemplate({ invoice, tenant }) {
           <span className={label}>Tax Amount (in words) : </span>
           <span className="font-bold">{amountInWords(totalTax)}</span>
         </div>
+
+        {/* Bank details */}
+        {bank && (
+          <div className="border border-black border-t-0 px-1.5 py-1">
+            <p className={label}>Bank Details</p>
+            {bank.account_holder && <p>A/c Holder : <span className="font-semibold">{bank.account_holder}</span></p>}
+            <p>Bank : <span className="font-semibold">{bank.bank_name}</span>, Branch : <span className="font-semibold">{bank.branch}</span></p>
+            <p>A/c No. : <span className="font-semibold">{bank.account_number}</span>, IFSC : <span className="font-semibold">{bank.ifsc}</span></p>
+          </div>
+        )}
 
         {/* Declaration + signatory */}
         <div className="border border-black border-t-0 flex">

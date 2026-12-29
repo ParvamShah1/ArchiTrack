@@ -73,38 +73,28 @@ async function accountingFieldsFrom(formData) {
     return { error: 'The accounting module is not enabled for your business' }
   }
 
-  // One identifier per party: GSTIN (registered) or PAN (unregistered)
-  const idType = formData.get('tax_id_type') === 'pan' ? 'pan' : 'gstin'
-  const idValue = formData.get('tax_id_value')?.toUpperCase().trim() || null
+  // GSTIN and city are the ones on the main part of the form: one box each, used
+  // by challans, quotations and tax invoices alike. With no GSTIN, the party has
+  // a PAN or is not registered at all.
+  const gstin = cleanGstin(formData.get('gstin')) || null
+  const pan = !gstin && formData.get('tax_id_type') === 'pan'
+    ? String(formData.get('pan') || '').toUpperCase().trim() || null
+    : null
+  if (!gstin && !pan && formData.get('tax_id_type') === 'pan') return { error: 'Enter the PAN, or pick Not registered' }
 
   const fields = {
     is_accounting: true,
     firm_name: formData.get('firm_name')?.trim() || null,
-    gstin: idType === 'gstin' ? idValue : null,
-    pan: idType === 'pan' ? idValue : null,
+    pan,
     address_line1: formData.get('address_line1')?.trim() || null,
     address_line2: formData.get('address_line2')?.trim() || null,
-    city: formData.get('accounting_city')?.trim() || null,
     state_code: formData.get('state_code') || null,
     pincode: formData.get('pincode')?.trim() || null,
   }
   fields.state = stateNameFromCode(fields.state_code)
 
-  const invalid = validateAccountingParty(fields)
+  const invalid = validateAccountingParty({ ...fields, gstin, city: String(formData.get('city') || '') })
   if (invalid) return { error: invalid }
-
-  // GSTIN and city are also on the main part of the form and share the same
-  // columns, so two different values can't both be kept.
-  const mainGstin = cleanGstin(formData.get('gstin'))
-  if (mainGstin && mainGstin !== fields.gstin) {
-    return { error: fields.pan
-      ? 'This customer has a GSTIN above but PAN under Accounting. Use the GSTIN in both places, or clear it above.'
-      : 'The GSTIN above and the one under Accounting are different. Enter the same GSTIN in both.' }
-  }
-  const mainCity = String(formData.get('city') ?? '').trim().replace(/\s+/g, ' ')
-  if (mainCity && mainCity.toLowerCase() !== fields.city.toLowerCase()) {
-    return { error: 'The city under Address and the one under Accounting are different. Enter the same city in both.' }
-  }
 
   return { fields }
 }

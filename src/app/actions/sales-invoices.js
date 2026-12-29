@@ -8,6 +8,7 @@ import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
 import {
   financialYearOf, isInterState, computeInvoiceLine, summariseInvoice, stateCodeFromGstin, isGstRate,
+  UNREGISTERED_ADDRESS_LIMIT,
 } from '@/lib/gst'
 
 // Module on, and this member may do `permission` (lib/permissions.js)
@@ -144,7 +145,7 @@ const text = (v) => String(v ?? '').trim() || null
  * Everything saved for an invoice, worked out here from what was typed: never
  * trust totals from the browser. Returns { header, items } or { error }.
  */
-async function buildInvoice(supabase, tenantId, payload) {
+async function buildInvoice(supabase, tenantId, payload, current = null) {
   const items = Array.isArray(payload?.items) ? payload.items : []
   if (items.length === 0) return { error: 'Add at least one item' }
   if (!payload?.customer_id) return { error: 'Select a customer' }
@@ -207,6 +208,27 @@ async function buildInvoice(supabase, tenantId, payload) {
 
   const totals = summariseInvoice(cleanItems, igst)
   if (totals.total_amount <= 0) return { error: 'The invoice total must be above zero. Enter the rates.' }
+  if (!customer.gstin && totals.total_amount >= UNREGISTERED_ADDRESS_LIMIT
+    && !(customer.address_line1 && customer.city && customer.pincode)) {
+    return { error: `This invoice is ₹${UNREGISTERED_ADDRESS_LIMIT.toLocaleString('en-IN')} or more and the customer has no GSTIN, so it needs their address, city and pincode. Add them in Edit customer.` }
+  }
+
+  // Bank details are copied onto the invoice, so removing the account later
+  // doesn't change it. 'keep' = the ones already on the invoice being edited.
+  let bank_details = null
+  if (payload.bank_account_id === 'keep') {
+    bank_details = current?.bank_details || null
+  } else if (payload.bank_account_id) {
+    const { data: bank, error } = await supabase
+      .from('tenant_bank_accounts')
+      .select('id, account_holder, bank_name, account_number, ifsc, branch')
+      .eq('id', payload.bank_account_id)
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
+    if (error) return { error: error.message }
+    if (!bank) return { error: 'That bank account is no longer in Settings. Pick another one.' }
+    bank_details = bank
+  }
 
   return {
     header: {
@@ -246,6 +268,7 @@ async function buildInvoice(supabase, tenantId, payload) {
       round_off: totals.round_off,
       total_amount: totals.total_amount,
       notes: text(payload.notes),
+      bank_details,
       source_challan_ids: sourceIds.length ? sourceIds : null,
     },
     items: cleanItems.map(i => ({ ...i, ...computeInvoiceLine(i, igst) })),
@@ -254,12 +277,12 @@ async function buildInvoice(supabase, tenantId, payload) {
 
 // Invoice and lines are saved together in the database, which also gives a new
 // invoice its number (database/sales_invoice_edit_cancel.sql).
-async function saveInvoice(id, payload) {
+async function saveInvoice(id, payload, current = null) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
-  const built = await buildInvoice(supabase, tenantId, payload)
+  const built = await buildInvoice(supabase, tenantId, payload, current)
   if (built.error) return { error: built.error }
 
   const { data, error } = await supabase.rpc('save_sales_invoice', {
@@ -287,7 +310,7 @@ export async function updateSalesInvoice(id, payload) {
   if (denied) return denied
   const current = await getSalesInvoice(id)
   if (!current) return { error: 'Invoice not found' }
-  return saveInvoice(id, { ...payload, customer_id: current.customer_id, source_challan_ids: [] })
+  return saveInvoice(id, { ...payload, customer_id: current.customer_id, source_challan_ids: [] }, current)
 }
 
 /** Cancel an invoice. It stays in the list with its number, so no number goes missing or is used twice. */

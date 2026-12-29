@@ -3,6 +3,7 @@ import { MODULES } from '@/lib/modules'
 import { requirePermissionPage } from '@/lib/permission-guard'
 import { getAccountingCustomers, getSalesInvoice } from '@/app/actions/sales-invoices'
 import { getAccountingProducts } from '@/app/actions/accounting-products'
+import { getBankAccounts } from '@/app/actions/bank-accounts'
 import { getTenant } from '@/lib/tenant'
 import { stateCodeFromGstin } from '@/lib/gst'
 import { notFound, redirect } from 'next/navigation'
@@ -15,10 +16,11 @@ export default async function EditSalesInvoicePage({ params }) {
   await requireModule(MODULES.ACCOUNTING)
   await requirePermissionPage('accounting.edit', `/dashboard/accounting/sales/${id}`)
 
-  const [invoice, customers, products, tenant] = await Promise.all([
+  const [invoice, customers, products, banks, tenant] = await Promise.all([
     getSalesInvoice(id),
     getAccountingCustomers(),
     getAccountingProducts(),
+    getBankAccounts(),
     getTenant(),
   ])
   if (!invoice) notFound()
@@ -43,6 +45,7 @@ export default async function EditSalesInvoicePage({ params }) {
       <CreateInvoiceForm
         customers={customers}
         products={products}
+        banks={banks}
         sellerStateCode={stateCodeFromGstin(tenant?.gstin)}
         invoice={invoice}
       />
