@@ -165,7 +165,7 @@ export default function ReturnForm({ challan, lines, backHref, invoiceNumber = n
         </dl>
         <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
           {invoiceNumber
-            ? `Kept on this return only. Tax invoice ${invoiceNumber} and the customer’s balance stay the same.`
+            ? `Tax invoice ${invoiceNumber} and the customer’s balance stay the same until a credit note is made for this return in Accounting.`
             : onLedger
             ? 'This amount is credited on the customer’s ledger and lowers their pending balance. Transport and labour charges are not refunded.'
             : 'This receipt has no saved customer, so no ledger is changed. Settle any refund at the counter.'}

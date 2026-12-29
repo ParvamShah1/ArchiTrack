@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache'
 import { permissionError } from '@/lib/permission-guard'
 import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
-import { buildAccountingLedger, paidByInvoice, paymentStatus, money } from '@/lib/accounting-ledger'
+import { buildAccountingLedger, paidByInvoice, creditedByInvoice, paymentStatus, money } from '@/lib/accounting-ledger'
+import { activeCreditNotes } from '@/lib/return-credit-notes'
 
 // Money received in accounting (database/accounting_separate_ledgers.sql). A
 // payment is in one ledger only: `payments` is operations, receipts are accounting.
@@ -30,7 +31,7 @@ function refresh(customerId) {
 
 // Everything in the books for one customer
 async function loadBook(supabase, tenantId, customerId) {
-  const [invoices, receipts, opening, challans] = await Promise.all([
+  const [invoices, receipts, opening, challans, creditNotes] = await Promise.all([
     supabase.from('sales_invoices')
       .select('id, invoice_number, invoice_date, total_amount, source_challan_ids')
       .eq('tenant_id', tenantId).eq('customer_id', customerId).eq('status', 'active')
@@ -45,12 +46,14 @@ async function loadBook(supabase, tenantId, customerId) {
     supabase.from('challans')
       .select('id, site_id')
       .eq('tenant_id', tenantId).eq('customer_id', customerId).not('site_id', 'is', null),
+    activeCreditNotes(supabase, tenantId, { customerId }),
   ])
-  const error = invoices.error || receipts.error || opening.error || challans.error
+  const error = invoices.error || receipts.error || opening.error || challans.error || creditNotes.error
   if (error) return { error: error.message }
   return {
     invoices: invoices.data,
     receipts: receipts.data,
+    creditNotes: creditNotes.data,
     opening: opening.data,
     siteOfChallan: new Map(challans.data.map(c => [c.id, c.site_id])),
   }
@@ -98,7 +101,7 @@ const cleanAllocations = (rows) => (Array.isArray(rows) ? rows : [])
  * Record money in accounting: a new payment ({ customer_id, payment }), or one
  * moved out of the operations ledger ({ payment_id }).
  */
-export async function saveReceipt({ customer_id, payment, payment_id, reference_no, bank_account_id, allocations } = {}) {
+export async function saveReceipt({ customer_id, payment, payment_id, reference_no, instrument_date, party_bank, bank_account_id, allocations } = {}) {
   const denied = await guard('accounting.receipts')
   if (denied) return denied
 
@@ -126,6 +129,8 @@ export async function saveReceipt({ customer_id, payment, payment_id, reference_
     if (notAllowed) return { error: notAllowed }
   }
 
+  if (instrument_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(instrument_date))) return { error: 'Check the cheque date' }
+
   let bank = null
   if (bank_account_id) {
     const { data, error } = await supabase.from('tenant_bank_accounts')
@@ -140,6 +145,8 @@ export async function saveReceipt({ customer_id, payment, payment_id, reference_
     p_receipt: {
       payment_id: payment_id || null,
       reference_no: text(reference_no, 60),
+      instrument_date: instrument_date || null,
+      party_bank: text(party_bank, 100),
       bank_account_id: bank?.id || null,
       bank_label: bank ? bankLabel(bank) : null,
     },
@@ -219,24 +226,30 @@ export async function getReceipt(id) {
 }
 
 /**
- * Paid, due and receipts for these invoices: { [invoice id]: { status, paid, due, receipts } }.
+ * Paid, due and receipts for these invoices: { [invoice id]: { status, paid, credited, due, receipts } }.
  * null when this member may not see it.
  */
 export async function getInvoicePayments(invoices) {
   if (!invoices.length || (await guard())) return null
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.from('accounting_receipt_allocations')
-    .select('invoice_id, amount, receipt:accounting_receipts(id, receipt_number, receipt_date, payment_method)')
-    .eq('tenant_id', tenantId)
-    .in('invoice_id', invoices.map(i => i.id))
+  const invoiceIds = invoices.map(i => i.id)
+  const [{ data, error: receiptError }, notes] = await Promise.all([
+    supabase.from('accounting_receipt_allocations')
+      .select('invoice_id, amount, receipt:accounting_receipts(id, receipt_number, receipt_date, payment_method)')
+      .eq('tenant_id', tenantId)
+      .in('invoice_id', invoiceIds),
+    activeCreditNotes(supabase, tenantId, { invoiceIds }),
+  ])
+  const error = receiptError || notes.error
   if (error) {
     console.error('Error fetching invoice payments:', error)
     return null
   }
   const paid = paidByInvoice([{ allocations: data }])
+  const credited = creditedByInvoice(notes.data)
   return Object.fromEntries(invoices.map(i => [i.id, {
-    ...paymentStatus(i.total_amount, paid.get(i.id)),
+    ...paymentStatus(i.total_amount, paid.get(i.id), credited.get(i.id)),
     receipts: data.filter(a => a.invoice_id === i.id).map(a => ({ ...a.receipt, matched: Number(a.amount) })),
   }]))
 }

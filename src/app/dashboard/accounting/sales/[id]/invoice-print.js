@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
+import { CREDIT_REASONS } from '@/lib/credit-note'
 import { amountInWords, stateNameFromCode } from '@/lib/gst'
 
 async function loadCanvasLibs() {
@@ -12,7 +13,8 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
-export default function InvoicePrint({ invoice, tenant }) {
+// `creditNote`: print that credit note instead, with its lines and amounts in `invoice`
+export default function InvoicePrint({ invoice, tenant, creditNote = null }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
 
@@ -90,7 +92,7 @@ export default function InvoicePrint({ invoice, tenant }) {
     }
   }
 
-  const fileName = `Invoice-${String(invoice.invoice_number).replace(/\//g, '-')}.pdf`
+  const fileName = `${creditNote ? 'Credit-Note' : 'Invoice'}-${String(creditNote?.note_number || invoice.invoice_number).replace(/\//g, '-')}.pdf`
 
   async function handleDownload() {
     const pdf = await buildPdf()
@@ -137,14 +139,14 @@ export default function InvoicePrint({ invoice, tenant }) {
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <InvoiceTemplate invoice={invoice} tenant={tenant} />
+        <InvoiceTemplate invoice={invoice} tenant={tenant} creditNote={creditNote} />
       </div>
     </div>
   )
 }
 
 // Black & white Tally-style tax invoice — no colours, no backgrounds.
-function InvoiceTemplate({ invoice, tenant }) {
+function InvoiceTemplate({ invoice, tenant, creditNote }) {
   const items = invoice.sales_invoice_items || []
   const igst = invoice.is_igst
   const bank = invoice.bank_details
@@ -166,7 +168,7 @@ function InvoiceTemplate({ invoice, tenant }) {
   const hsnRows = [...byHsn.values()]
   const totalTax = Number(invoice.cgst_amount) + Number(invoice.sgst_amount) + Number(invoice.igst_amount)
   // Adding sq.ft to pieces means nothing: total only when every line has one unit
-  const totalQty = new Set(items.map(i => i.unit)).size === 1
+  const totalQty = new Set(items.map(i => i.unit)).size === 1 && items[0].quantity !== null
     ? `${Math.round(items.reduce((s, i) => s + (Number(i.quantity) || 0), 0) * 1000) / 1000} ${items[0].unit}`
     : ''
   const hasDiscount = items.some(i => Number(i.discount_percent) > 0)
@@ -180,7 +182,11 @@ function InvoiceTemplate({ invoice, tenant }) {
   const label = 'text-[8px] leading-tight'
 
   // Header info pairs (right block), Tally layout
-  const headerPairs = [
+  const headerPairs = creditNote ? [
+    ['Credit Note No.', creditNote.note_number, 'Dated', dt(creditNote.note_date)],
+    ['Against Invoice No.', invoice.invoice_number, 'Invoice Date', dt(invoice.invoice_date)],
+    ['Reason', CREDIT_REASONS[creditNote.reason_code], "Buyer's Debit Note No.", creditNote.buyer_debit_note_no],
+  ] : [
     ['Invoice No.', invoice.invoice_number, 'Dated', dt(invoice.invoice_date)],
     ['Delivery Note', invoice.delivery_note, 'Mode/Terms of Payment', invoice.payment_terms],
     ["Supplier's Ref.", invoice.supplier_ref, 'Other Reference(s)', invoice.other_references],
@@ -194,7 +200,7 @@ function InvoiceTemplate({ invoice, tenant }) {
     <div className="print-invoice w-max min-w-full bg-white text-black p-4 print:p-0">
       <div className="min-w-[180mm] max-w-[190mm] mx-auto text-[10px] leading-snug">
         <p className="text-center font-bold text-[13px] mb-1">
-          Tax Invoice{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
+          {creditNote ? 'Credit Note' : 'Tax Invoice'}{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
         </p>
 
         <table className="w-full border-collapse border border-black">
@@ -246,6 +252,9 @@ function InvoiceTemplate({ invoice, tenant }) {
                     State Name : {invoice.buyer_state || stateNameFromCode(invoice.buyer_state_code) || ''}
                     {invoice.buyer_state_code ? `, Code : ${invoice.buyer_state_code}` : ''}
                   </p>
+                  {creditNote && !invoice.buyer_gstin && (
+                    <p>Delivery Address : {invoice.destination || [invoice.buyer_address_line1, invoice.buyer_address_line2, invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(', ')}</p>
+                  )}
                   <p>Place of Supply : {stateNameFromCode(invoice.place_of_supply_code) || ''}</p>
                 </div>
               </td>
@@ -273,8 +282,8 @@ function InvoiceTemplate({ invoice, tenant }) {
                 <td className={`${cell} text-center`}>{it.sl_no}</td>
                 <td className={`${cell} font-semibold`}>{it.description}</td>
                 <td className={`${cell} text-center`}>{it.hsn_sac}</td>
-                <td className={`${cell} text-right`}>{Number(it.quantity)} {it.unit}</td>
-                <td className={`${cell} text-right`}>{fmtRate(it.rate)}</td>
+                <td className={`${cell} text-right`}>{it.quantity !== null && `${Number(it.quantity)} ${it.unit}`}</td>
+                <td className={`${cell} text-right`}>{it.rate !== null && fmtRate(it.rate)}</td>
                 <td className={`${cell} text-center`}>{it.unit}</td>
                 {hasDiscount && <td className={`${cell} text-right`}>{Number(it.discount_percent) > 0 ? fmt(it.discount_percent) : ''}</td>}
                 <td className={`${cell} text-right font-semibold`}>{fmt(it.taxable_value)}</td>
@@ -329,7 +338,7 @@ function InvoiceTemplate({ invoice, tenant }) {
 
         {/* Amount in words */}
         <div className="border border-black border-t-0 px-1.5 py-1">
-          <span className={label}>Amount Chargeable (in words)</span>
+          <span className={label}>{creditNote ? 'Amount Credited (in words)' : 'Amount Chargeable (in words)'}</span>
           <span className="float-right text-[8px] italic">E. &amp; O.E</span>
           <p className="font-bold">{amountInWords(invoice.total_amount)}</p>
         </div>
@@ -411,6 +420,13 @@ function InvoiceTemplate({ invoice, tenant }) {
           <span className="font-bold">{amountInWords(totalTax)}</span>
         </div>
 
+        {creditNote?.notes && (
+          <div className="border border-black border-t-0 px-1.5 py-1">
+            <span className={label}>Remarks : </span>
+            <span className="font-semibold">{creditNote.notes}</span>
+          </div>
+        )}
+
         {/* Bank details */}
         {bank && (
           <div className="border border-black border-t-0 px-1.5 py-1">
@@ -426,8 +442,9 @@ function InvoiceTemplate({ invoice, tenant }) {
           <div className="w-1/2 px-1.5 py-1 border-r border-black">
             <p className={`${label} underline`}>Declaration</p>
             <p className="text-[8px] leading-tight mt-0.5">
-              We declare that this invoice shows the actual price of the goods described and that all
-              particulars are true and correct.
+              {creditNote
+                ? 'We declare that all particulars of this credit note are true and correct.'
+                : 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.'}
             </p>
             {invoice.terms_of_delivery && (
               <p className="text-[8px] mt-1">Terms of Delivery: {invoice.terms_of_delivery}</p>
@@ -439,7 +456,7 @@ function InvoiceTemplate({ invoice, tenant }) {
           </div>
         </div>
 
-        <p className="text-center text-[8px] mt-1">This is a Computer Generated Invoice</p>
+        <p className="text-center text-[8px] mt-1">This is a Computer Generated {creditNote ? 'Credit Note' : 'Invoice'}</p>
       </div>
     </div>
   )

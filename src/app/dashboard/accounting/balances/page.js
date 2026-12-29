@@ -20,7 +20,7 @@ export default async function BalancesPage({ searchParams }) {
       </Link>
       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{picking ? 'Who paid?' : 'Balances'}</h1>
       <p className="text-neutral-600 dark:text-neutral-400 mt-1 mb-6">
-        {picking ? 'Pick the customer to record the payment.' : 'Opening balance + tax invoices − receipts, for each GST customer.'}
+        {picking ? 'Pick the customer to record the payment.' : 'Opening balance + tax invoices − credit notes − receipts, for each GST customer.'}
       </p>
       {error ? <p className="text-red-600 dark:text-red-400">{error}</p> : <BalancesList rows={data} picking={picking} />}
     </div>

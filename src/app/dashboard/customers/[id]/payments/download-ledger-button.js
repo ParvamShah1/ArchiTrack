@@ -3,11 +3,12 @@
 import { useState, useEffect } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { groupLedgerBySite, siteName } from '@/lib/site-ledger'
+import { CREDIT_REASONS } from '@/lib/credit-note'
 
 // The accounting ledger is the same PDF with invoices and receipts in it
 const BOOKS = {
-  operations: { title: 'Customer Ledger', bill: 'Challan', bills: 'Challans', payments: 'Payments', history: 'Payment History', noSite: undefined, file: 'Ledger' },
-  accounting: { title: 'Accounting Ledger', bill: 'Invoice', bills: 'Tax Invoices', payments: 'Receipts', history: 'Receipts',
+  operations: { title: 'Customer Ledger', bill: 'Challan', bills: 'Challans', returns: 'Goods Returned', returned: 'Returned', returnNo: 'Return #', payments: 'Payments', history: 'Payment History', noSite: undefined, file: 'Ledger' },
+  accounting: { title: 'Accounting Ledger', bill: 'Invoice', bills: 'Tax Invoices', returns: 'Credit Notes', returned: 'Credited', returnNo: 'Credit note', payments: 'Receipts', history: 'Receipts',
     noSite: { none: 'Invoices without one site', account: 'Receipts not tied to one site' }, file: 'Accounting_Ledger' },
 }
 
@@ -171,10 +172,10 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         y += 8
 
         const retCols = [
-          { label: 'Return #', x: margin },
-          { label: 'Date', x: margin + 25 },
-          { label: 'Challan #', x: margin + 60 },
-          { label: 'Items', x: margin + 85 },
+          { label: words.returnNo, x: margin },
+          { label: 'Date', x: margin + (book === 'accounting' ? 40 : 25) },
+          { label: `${words.bill} #`, x: margin + (book === 'accounting' ? 75 : 60) },
+          { label: book === 'accounting' ? 'Reason' : 'Items', x: margin + (book === 'accounting' ? 105 : 85) },
         ]
         pdf.setFontSize(10)
         pdf.setFillColor(245, 245, 245)
@@ -187,7 +188,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         const chronologicalReturns = [...returns].sort((a, b) => String(a.return_date).localeCompare(String(b.return_date)))
         chronologicalReturns.forEach((ret) => {
           checkPageBreak(8)
-          const items = (ret.challan_return_items || [])
+          const items = CREDIT_REASONS[ret.reason_code] || (ret.challan_return_items || [])
             .map(it => `${Number(it.quantity).toLocaleString('en-IN')} x ${it.description}`)
             .join(', ')
           const truncated = items.length > 45 ? items.substring(0, 42) + '...' : items
@@ -264,7 +265,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         pdf.rect(margin, y - 4, contentWidth, 7, 'F')
         pdf.text('Site', margin + 2, y)
         pdf.text('Billed', edge.billed, y, { align: 'right' })
-        if (anyReturned) pdf.text('Returned', edge.returned, y, { align: 'right' })
+        if (anyReturned) pdf.text(words.returned, edge.returned, y, { align: 'right' })
         pdf.text('Paid', edge.paid, y, { align: 'right' })
         pdf.text('Balance', edge.balance, y, { align: 'right' })
         y += 8
@@ -314,7 +315,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         if (showBalance) pdf.text(balanceText, pageWidth - margin - 2, y, { align: 'right' })
         y += height + 3
         drawChallans(g.challans, words.bills, 11)
-        drawReturns(g.returns, 'Goods Returned', 11)
+        drawReturns(g.returns, words.returns, 11)
         drawPayments(g.payments, words.payments, 11)
         y += 6
       }
@@ -324,7 +325,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         siteGroups.forEach(drawSite)
       } else {
         drawChallans(challans, siteLabel ? `${words.bills} (This Site)` : words.bills)
-        drawReturns(returns, siteLabel ? 'Goods Returned (This Site)' : 'Goods Returned')
+        drawReturns(returns, siteLabel ? `${words.returns} (This Site)` : words.returns)
         drawPayments(payments, siteLabel ? `${words.payments} (This Site)` : words.history)
       }
 
@@ -368,7 +369,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
       y += 7
 
       if (totalReturned > 0) {
-        pdf.text(siteLabel ? 'Returned (This Site):' : hasOpening ? 'Returned (This Period):' : 'Goods Returned:', labelX, y)
+        pdf.text(siteLabel ? `${words.returned} (This Site):` : hasOpening ? `${words.returned} (This Period):` : `${words.returns}:`, labelX, y)
         pdf.text(`- ${formatAmt(totalReturned)}`, rightX, y, { align: 'right' })
         y += 7
       }

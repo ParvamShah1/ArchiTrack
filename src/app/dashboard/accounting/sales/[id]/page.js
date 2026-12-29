@@ -3,12 +3,14 @@ import { MODULES } from '@/lib/modules'
 import { getPermissions } from '@/lib/permission-guard'
 import { getSalesInvoice } from '@/app/actions/sales-invoices'
 import { getInvoicePayments } from '@/app/actions/receipts'
+import { getInvoiceCreditNotes } from '@/app/actions/credit-notes'
+import { CREDIT_REASONS } from '@/lib/credit-note'
 import PaymentStatus from '../payment-status'
 import { getTenant } from '@/lib/tenant'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { formatDate } from '@/lib/utils'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, FileMinus, Pencil } from 'lucide-react'
 import InvoicePrint from './invoice-print'
 import CancelInvoiceButton from './cancel-invoice-button'
 
@@ -20,7 +22,10 @@ export default async function SalesInvoiceViewPage({ params }) {
 
   if (!invoice) notFound()
   const cancelled = invoice.status === 'cancelled'
-  const payment = cancelled ? null : (await getInvoicePayments([invoice]))?.[invoice.id]
+  const [payments, creditNotes] = await Promise.all([cancelled ? null : getInvoicePayments([invoice]), getInvoiceCreditNotes(id)])
+  const payment = payments?.[invoice.id]
+  // Its credit notes are made from the invoice as it is, so it can't change under them
+  const activeNote = creditNotes.find(n => n.status === 'active')
 
   return (
     <div>
@@ -45,9 +50,17 @@ export default async function SalesInvoiceViewPage({ params }) {
             <p className="font-semibold">Cancelled on {formatDate(invoice.cancelled_at)}</p>
             {invoice.cancel_reason && <p className="mt-0.5">{invoice.cancel_reason}</p>}
           </div>
-        ) : (perms['accounting.edit'] || perms['accounting.cancel']) && (
+        ) : (perms['accounting.edit'] || perms['accounting.cancel'] || perms['accounting.credit_notes']) && (
           <div className="mt-4 flex flex-wrap gap-3">
-            {perms['accounting.edit'] && (
+            {perms['accounting.credit_notes'] && (
+              <Link
+                href={`/dashboard/accounting/credit-notes/create?invoice=${invoice.id}`}
+                className="flex items-center gap-2 px-5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
+              >
+                <FileMinus size={18} /> Make credit note
+              </Link>
+            )}
+            {perms['accounting.edit'] && !activeNote && (
               <Link
                 href={`/dashboard/accounting/sales/${invoice.id}/edit`}
                 className="flex items-center gap-2 px-5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
@@ -55,12 +68,27 @@ export default async function SalesInvoiceViewPage({ params }) {
                 <Pencil size={18} /> Edit
               </Link>
             )}
-            {perms['accounting.cancel'] && (
+            {perms['accounting.cancel'] && !activeNote && (
               <CancelInvoiceButton id={invoice.id} invoiceNumber={invoice.invoice_number} />
             )}
           </div>
         )}
       </div>
+
+      {creditNotes.length > 0 && (
+        <div className="mb-6 print-hidden border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 max-w-xl">
+          <h2 className="font-semibold">Credit notes</h2>
+          {creditNotes.map(n => (
+            <Link key={n.id} href={`/dashboard/accounting/credit-notes/${n.id}`} className="flex items-center justify-between gap-3 mt-2 py-2 text-sm hover:text-brand">
+              <span><span className="font-mono font-medium">{n.note_number}</span> · {formatDate(n.note_date)} · {n.status === 'cancelled' ? 'Cancelled' : CREDIT_REASONS[n.reason_code]}</span>
+              <span className={`font-semibold tabular-nums ${n.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>₹{Number(n.total_amount).toLocaleString('en-IN')}</span>
+            </Link>
+          ))}
+          {activeNote && !cancelled && (perms['accounting.edit'] || perms['accounting.cancel']) && (
+            <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">To edit or cancel this invoice, cancel its credit notes first.</p>
+          )}
+        </div>
+      )}
 
       {payment && (
         <div className="mb-6 print-hidden border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 max-w-xl">

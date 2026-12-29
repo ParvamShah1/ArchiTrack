@@ -19,7 +19,7 @@ export default async function AccountingPage() {
     { href: '/dashboard/accounting/receipts', label: 'Receipts', icon: ArrowDownCircle, desc: 'Money received from customers', permission: 'accounting.ledger' },
     { href: '/dashboard/accounting/balances', label: 'Balances', icon: Scale, desc: 'What each customer owes on invoices', permission: 'accounting.ledger' },
     { href: '/dashboard/accounting/payments', label: 'Payments', icon: ArrowUpCircle, desc: 'Money paid to suppliers' },
-    { href: '/dashboard/accounting/credit-notes', label: 'Credit Notes', icon: FileMinus, desc: 'Sales returns & reductions' },
+    { href: '/dashboard/accounting/credit-notes', label: 'Credit Notes', icon: FileMinus, desc: 'Goods returned and discounts on invoices' },
     { href: '/dashboard/accounting/debit-notes', label: 'Debit Notes', icon: FilePlus, desc: 'Upward revisions' },
     { href: '/dashboard/accounting/eway-bills', label: 'E-Way Bills', icon: Truck, desc: 'Consignment e-way bills' },
   ]

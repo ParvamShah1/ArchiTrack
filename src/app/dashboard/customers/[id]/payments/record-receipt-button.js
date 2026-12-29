@@ -7,7 +7,7 @@ import Modal from '@/components/modal'
 import { saveReceipt } from '@/app/actions/receipts'
 import { siteName } from '@/lib/site-ledger'
 import { todayLocal } from '@/lib/utils'
-import { InvoiceMatch, ReceiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
+import { InvoiceMatch, ReceiptDetails, receiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
 
 const FIELD = 'w-full px-4 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900'
 const METHODS = ['Cash', 'Cheque', 'Bank Transfer', 'UPI', 'Card', 'Other']
@@ -18,7 +18,7 @@ export default function RecordReceiptButton({ customerId, customerName, options,
   const router = useRouter()
   const blank = () => ({
     amount: '', date: todayLocal(), method: '', notes: '', site: '',
-    bank: options.banks.length === 1 ? options.banks[0].id : '', reference: '',
+    bank: options.banks.length === 1 ? options.banks[0].id : '', reference: '', instrumentDate: '', partyBank: '',
   })
   const [open, setOpen] = useState(startOpen)
   const [form, setForm] = useState(blank)
@@ -53,12 +53,10 @@ export default function RecordReceiptButton({ customerId, customerName, options,
     setSaving(true)
     setError('')
     try {
-      const cash = form.method === 'Cash'
       const result = await saveReceipt({
         customer_id: customerId,
         payment: { amount, date: form.date, method: form.method, notes: form.notes, site_id: form.site || null },
-        bank_account_id: cash ? null : form.bank,
-        reference_no: cash ? null : form.reference,
+        ...receiptDetails(form, form.method),
         allocations: toAllocations(match),
       })
       if (result?.error) return setError(result.error)

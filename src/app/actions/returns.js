@@ -9,6 +9,7 @@ import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { permissionError } from '@/lib/permission-guard'
+import { creditNotesOfReturns } from '@/lib/return-credit-notes'
 import { returnableLines, returnLineKey, returnTotals } from '@/lib/returns'
 
 const RETURN_SELECT = '*, challan_return_items(*)'
@@ -18,6 +19,7 @@ function revalidateReturnPaths(challanId, customerId) {
   revalidatePath(`/dashboard/challans/${challanId}`)
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/inventory', 'layout')
+  revalidatePath('/dashboard/accounting', 'layout')
   if (customerId) {
     revalidatePath('/dashboard/customers')
     revalidatePath(`/dashboard/customers/${customerId}/payments`)
@@ -210,6 +212,9 @@ export async function deleteChallanReturn(returnId) {
     .eq('tenant_id', tenantId)
     .single()
   if (error || !ret) return { error: 'Return not found' }
+
+  const creditNote = (await creditNotesOfReturns(supabase, tenantId, [ret.id]))[ret.id]
+  if (creditNote) return { error: `This return is on credit note ${creditNote.note_number}. Cancel that credit note first.` }
 
   if (ret.restocked) {
     const stockErr = await adjustStock(supabase, tenantId, ret.challan_return_items || [], -1)

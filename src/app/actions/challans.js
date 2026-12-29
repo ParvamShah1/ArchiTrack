@@ -51,7 +51,7 @@ export async function getChallansPage({ page = 1, pageSize = CHALLANS_PAGE_SIZE,
   let query = supabase
     .from('challans')
     .select(
-      'id, challan_number, customer_name, salesperson, customer_id, date, total_amount, advance_paid, is_walkin, signed_copy_received, created_at, challan_items(count)',
+      'id, challan_number, customer_name, salesperson, customer_id, date, total_amount, advance_paid, is_walkin, signed_copy_received, created_at, challan_items(count), tax_invoice:sales_invoices!challans_tax_invoice_id_fkey(id, invoice_number)',
       { count: 'estimated' }
     )
     .eq('tenant_id', tenantId)

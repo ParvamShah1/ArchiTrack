@@ -30,6 +30,8 @@ export default async function ReceiptPage({ params }) {
     ['Date', formatDate(receipt.receipt_date)],
     ['Method', receipt.payment_method],
     receipt.reference_no && [receipt.payment_method === 'Cheque' ? 'Cheque number' : 'Reference', receipt.reference_no],
+    receipt.instrument_date && ['Cheque date', formatDate(receipt.instrument_date)],
+    receipt.party_bank && ['Customer’s bank', receipt.party_bank],
     receipt.bank_label && ['Received in', receipt.bank_label],
     receipt.party_gstin && ['GSTIN', receipt.party_gstin],
     receipt.notes && ['Notes', receipt.notes],

@@ -333,6 +333,8 @@ async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperation
             customer={customer}
             challans={ledger.invoices}
             payments={ledger.receipts.map(r => ({ ...r, notes: [r.receipt_number, r.notes].filter(Boolean).join(' ') }))}
+            returns={ledger.credit_notes}
+            totalReturned={ledger.total_credited}
             totalBilled={ledger.total_billed}
             totalPaid={ledger.total_paid}
             totalPending={ledger.total_pending}

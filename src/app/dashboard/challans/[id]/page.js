@@ -1,4 +1,5 @@
 import { getChallan } from '@/app/actions/challans'
+import { getReturnCreditNotes } from '@/app/actions/credit-notes'
 import { getChallanPending } from '@/app/actions/pending-items'
 import { getPermissions } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
@@ -27,6 +28,8 @@ export default async function ChallanViewPage({ params, searchParams }) {
   const lines = challan?.challan_items || []
   // Goods billed here and still to be delivered
   const pending = lines.some(l => Number(l.pending_quantity) > 0) ? await getChallanPending(id) : []
+  // On an invoiced challan the money side of a return is its credit note
+  const creditNotes = challan?.tax_invoice && returns.length ? await getReturnCreditNotes(returns.map(r => r.id)) : null
   const canRecordReturn = perms['challans.returns'] && (!pending.length || lines.some(l => deliveredQty(l) > 0))
   const returnedTotal = returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
 
@@ -129,10 +132,10 @@ export default async function ChallanViewPage({ params, searchParams }) {
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
             <h2 className="text-lg font-bold text-brand">Goods Returned</h2>
             <p className="text-sm font-semibold text-violet-600 dark:text-violet-400">
-              ₹{returnedTotal.toLocaleString('en-IN')} credited
+              ₹{returnedTotal.toLocaleString('en-IN')} {creditNotes ? 'returned' : 'credited'}
             </p>
           </div>
-          <ReturnsList returns={returns} canDelete={perms['challans.returns_delete']} />
+          <ReturnsList returns={returns} creditNotes={creditNotes} canDelete={perms['challans.returns_delete']} />
         </div>
       )}
 

@@ -9,6 +9,7 @@ import { money } from '@/lib/accounting-ledger'
 // The PDF's built-in font has no ₹ sign
 const rs = (n) => `Rs. ${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+// Laid out like Tally's formal receipt, plus GSTIN and the invoices it is for
 async function buildPdf(receipt, tenant) {
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' })
@@ -16,40 +17,66 @@ async function buildPdf(receipt, tenant) {
   const height = pdf.internal.pageSize.getHeight()
   const left = 14
   const right = width - 14
-  let y = 16
-  const line = (label, value) => {
-    const lines = pdf.splitTextToSize(String(value), right - left - 42)
-    if (y + lines.length * 5 > height - 28) { pdf.addPage(); y = 16 }
-    pdf.setFont('helvetica', 'normal').text(label, left, y)
-    pdf.setFont('helvetica', 'bold').text(lines, left + 42, y)
-    y += lines.length * 5 + 2
-  }
+  const cancelled = receipt.status === 'cancelled'
+  const cheque = receipt.payment_method === 'Cheque'
+  let y = 12
 
-  pdf.setFont('helvetica', 'bold').setFontSize(14)
-  pdf.text(tenant?.business_name || tenant?.name || '', left, y)
-  pdf.setFontSize(12).text(receipt.status === 'cancelled' ? 'RECEIPT (CANCELLED)' : 'RECEIPT', right, y, { align: 'right' })
-  y += 5
-  pdf.setFont('helvetica', 'normal').setFontSize(9)
-  if (tenant?.gstin) { pdf.text(`GSTIN: ${tenant.gstin}`, left, y); y += 4 }
-  pdf.line(left, y, right, y)
+  pdf.setFont('helvetica', 'normal').setFontSize(10)
+  pdf.text(`No.: ${receipt.receipt_number}`, left, y)
+  pdf.text(`Dated: ${formatDate(receipt.receipt_date)}`, right, y, { align: 'right' })
   y += 7
 
-  pdf.setFontSize(10)
-  line('Receipt no.', receipt.receipt_number)
-  line('Date', formatDate(receipt.receipt_date))
-  line('Received from', [receipt.party_firm_name || receipt.party_name, receipt.party_gstin && `GSTIN ${receipt.party_gstin}`].filter(Boolean).join(', '))
-  line('Amount', rs(receipt.amount))
-  line('In words', amountInWords(Number(receipt.amount)))
-  line('Paid by', [receipt.payment_method, receipt.reference_no].filter(Boolean).join(', '))
-  const matched = receipt.allocations.reduce((s, a) => s + Number(a.amount), 0)
-  const onAccount = money(Number(receipt.amount) - matched)
-  if (receipt.status !== 'cancelled') {
-    line('For', [
-      ...receipt.allocations.map(a => `Invoice ${a.invoice?.invoice_number} (${rs(a.amount)})`),
+  const centred = (text, size, bold = false) => {
+    if (!text) return
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size)
+    for (const part of pdf.splitTextToSize(String(text).replace(/\s*\n\s*/g, ', '), right - left)) {
+      pdf.text(part, width / 2, y, { align: 'center' })
+      y += size * 0.45
+    }
+  }
+  centred(tenant?.business_name || tenant?.name, 14, true)
+  centred(tenant?.address, 9)
+  centred([tenant?.gstin && `GSTIN: ${tenant.gstin}`, tenant?.phone && `Tel.: ${tenant.phone}`, tenant?.email && `E-Mail: ${tenant.email}`].filter(Boolean).join('   '), 9)
+  y += 3
+  centred(cancelled ? 'RECEIPT (CANCELLED)' : 'RECEIPT', 12, true)
+  y += 3
+
+  const line = (label, value) => {
+    if (!value) return
+    pdf.setFontSize(10)
+    const lines = pdf.splitTextToSize(String(value), right - left - 48)
+    if (y + lines.length * 5 > height - 24) { pdf.addPage(); y = 16 }
+    pdf.setFont('helvetica', 'normal').text(label, left, y)
+    pdf.setFont('helvetica', 'bold').text(lines, left + 48, y)
+    y += lines.length * 5 + 1.5
+  }
+  line('Received with thanks from', [
+    receipt.party_firm_name || receipt.party_name,
+    receipt.party_address,
+    receipt.party_gstin && `GSTIN: ${receipt.party_gstin}`,
+  ].filter(Boolean).join('\n'))
+  line('The sum of', amountInWords(Number(receipt.amount)))
+  line('By', [
+    receipt.payment_method,
+    receipt.reference_no && `no. ${receipt.reference_no}`,
+    receipt.instrument_date && `dated ${formatDate(receipt.instrument_date)}`,
+    receipt.party_bank && `drawn on ${receipt.party_bank}`,
+  ].filter(Boolean).join(' '))
+  line('Received in', receipt.bank_label && receipt.bank_label.replace('••', 'A/c ending '))
+  const onAccount = money(Number(receipt.amount) - receipt.allocations.reduce((s, a) => s + Number(a.amount), 0))
+  if (!cancelled) {
+    line('Towards', [
+      ...receipt.allocations.map(a => `Invoice ${a.invoice?.invoice_number} dated ${formatDate(a.invoice?.invoice_date)} (${rs(a.amount)})`),
       onAccount > 0 && `On account (${rs(onAccount)})`,
     ].filter(Boolean).join(', '))
   }
-  pdf.setFont('helvetica', 'normal').text('Authorised signatory', right, height - 12, { align: 'right' })
+  line('Remarks', receipt.notes)
+
+  pdf.setFont('helvetica', 'bold').setFontSize(12).text(rs(receipt.amount), left, height - 16)
+  pdf.setFont('helvetica', 'normal').setFontSize(9)
+  if (cheque && !cancelled) pdf.text('Subject to realisation', left, height - 10)
+  pdf.text(`for ${tenant?.business_name || tenant?.name || ''}`, right, height - 20, { align: 'right' })
+  pdf.text('Authorised Signatory', right, height - 10, { align: 'right' })
   return pdf
 }
 

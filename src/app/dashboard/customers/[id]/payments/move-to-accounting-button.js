@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Modal from '@/components/modal'
 import { saveReceipt } from '@/app/actions/receipts'
 import { formatDate } from '@/lib/utils'
-import { InvoiceMatch, ReceiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
+import { InvoiceMatch, ReceiptDetails, receiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
 
 // Moves a payment out of the operations ledger and into accounting
 export default function MoveToAccountingButton({ payment, customerId, options }) {
@@ -25,12 +25,10 @@ export default function MoveToAccountingButton({ payment, customerId, options })
     setSaving(true)
     setError('')
     try {
-      const cash = payment.payment_method === 'Cash'
       const result = await saveReceipt({
         customer_id: customerId,
         payment_id: payment.id,
-        bank_account_id: cash ? null : details.bank,
-        reference_no: cash ? null : details.reference,
+        ...receiptDetails(details, payment.payment_method),
         allocations: toAllocations(match),
       })
       if (result?.error) return setError(result.error)

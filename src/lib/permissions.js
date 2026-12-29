@@ -128,6 +128,8 @@ export const PERMISSION_MODULES = [
       { key: 'accounting.ledger', label: 'See receipts and accounting balances', roles: OWNER_ONLY },
       { key: 'accounting.receipts', label: 'Record accounting payments', hint: 'Makes a receipt and matches it to invoices', roles: OWNER_ONLY, needs: 'accounting.ledger' },
       { key: 'accounting.receipts_cancel', label: 'Cancel receipts', roles: OWNER_ONLY, needs: 'accounting.ledger' },
+      { key: 'accounting.credit_notes', label: 'Make credit notes', hint: 'Lower a tax invoice for returned goods or a discount', roles: OWNER_ONLY },
+      { key: 'accounting.credit_notes_cancel', label: 'Cancel credit notes', roles: OWNER_ONLY },
     ],
   },
   {

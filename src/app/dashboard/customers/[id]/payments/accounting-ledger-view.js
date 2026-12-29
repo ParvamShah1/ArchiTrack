@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { formatDate } from '@/lib/utils'
+import { CREDIT_REASONS } from '@/lib/credit-note'
 
 const rupees = (n) => `₹${Math.abs(Number(n)).toLocaleString('en-IN')}`
 const STATUS = {
   Paid: 'text-green-600 dark:text-green-400',
   'Part paid': 'text-amber-600 dark:text-amber-400',
+  Credited: 'text-neutral-600 dark:text-neutral-400',
   Unpaid: 'text-red-600 dark:text-red-400',
 }
 const CARD = 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6'
@@ -18,9 +20,9 @@ function Figure({ label, value, tone = '' }) {
   )
 }
 
-/** The Accounting side of a customer's ledger: balance, tax invoices and receipts. */
+/** The Accounting side of a customer's ledger: balance, tax invoices, credit notes and receipts. */
 export default function AccountingLedgerView({ ledger, filters, siteName }) {
-  const { invoices, receipts, total_billed, total_paid, total_pending, opening_balance, period_start } = ledger
+  const { invoices, receipts, credit_notes, total_billed, total_paid, total_credited, total_pending, opening_balance, period_start } = ledger
   return (
     <>
       <div className={`${CARD} mb-8`}>
@@ -36,11 +38,12 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
         )}
         {siteName && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
-            Only invoices and receipts for {siteName}. An invoice covering several sites shows under All Sites.
+            Only invoices, credit notes and receipts for {siteName}. An invoice covering several sites shows under All Sites.
           </p>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-6">
+        <div className={`grid grid-cols-1 gap-3 sm:gap-6 ${total_credited > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
           <Figure label="Invoiced" value={total_billed} />
+          {total_credited > 0 && <Figure label="Credited" value={total_credited} tone="text-violet-600 dark:text-violet-400" />}
           <Figure label="Received" value={total_paid} tone="text-green-600 dark:text-green-400" />
           <Figure label={total_pending < 0 ? 'Advance' : 'Balance due'} value={total_pending}
             tone={total_pending < 0 ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'} />
@@ -63,7 +66,7 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
                   <span className="text-right">
                     <span className="block font-semibold tabular-nums">{rupees(i.total_amount)}</span>
                     <span className={`block text-sm ${STATUS[i.status]}`}>
-                      {i.status}{i.status === 'Part paid' && `, ${rupees(i.due)} due`}
+                      {i.status}{i.due > 0 && (i.status === 'Part paid' || i.credited > 0) && `, ${rupees(i.due)} due`}
                     </span>
                   </span>
                 </Link>
@@ -72,6 +75,28 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
           </ul>
         )}
       </div>
+
+      {credit_notes.length > 0 && (
+        <div className={`${CARD} mb-8`}>
+          <h2 className="text-xl font-bold text-brand mb-4">Credit notes</h2>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {credit_notes.map(n => (
+              <li key={n.id}>
+                <Link href={`/dashboard/accounting/credit-notes/${n.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
+                  <span className="min-w-0">
+                    <span className="block font-mono font-semibold">{n.return_number}</span>
+                    <span className="block text-sm text-neutral-600 dark:text-neutral-400">{formatDate(n.return_date)} · {CREDIT_REASONS[n.reason_code]}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-semibold tabular-nums text-violet-600 dark:text-violet-400">{rupees(n.total_amount)}</span>
+                    <span className="block text-sm font-mono text-neutral-600 dark:text-neutral-400">{n.challan.challan_number}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className={CARD}>
         <h2 className="text-xl font-bold text-brand mb-4">Receipts</h2>

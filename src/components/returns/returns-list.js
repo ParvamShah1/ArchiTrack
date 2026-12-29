@@ -13,15 +13,16 @@ const qty = (n) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDig
 /**
  * Goods returns, newest first. Used on the challan page and the customer ledger.
  *   showChallan — link each return to its challan (ledger view)
+ *   creditNotes — on an invoiced challan: { [return id]: { id, note_number } }
  *   canDelete   — owner only (the server checks too)
  */
-export default function ReturnsList({ returns, showChallan = false, canDelete = false, fromPath = null }) {
+export default function ReturnsList({ returns, showChallan = false, creditNotes = null, canDelete = false, fromPath = null }) {
   const [deletingId, setDeletingId] = useState(null)
   const router = useRouter()
 
   async function handleDelete(ret) {
     const stockNote = ret.restocked ? ' The returned quantities will be taken back out of stock.' : ''
-    if (!confirm(`Delete return ${ret.return_number}? The credit of ${money(ret.total_amount)} will be removed from the customer's ledger.${stockNote}`)) return
+    if (!confirm(`Delete return ${ret.return_number}? ${creditNotes ? '' : `The credit of ${money(ret.total_amount)} will be removed from the customer's ledger.`}${stockNote}`)) return
     setDeletingId(ret.id)
     const result = await deleteChallanReturn(ret.id)
     if (result.error) {
@@ -44,13 +45,20 @@ export default function ReturnsList({ returns, showChallan = false, canDelete = 
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-semibold text-neutral-900 dark:text-neutral-100">{ret.return_number}</span>
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(ret.return_date)}</span>
-                <span className="font-semibold text-violet-600 dark:text-violet-400">{money(ret.total_amount)} credit</span>
+                <span className="font-semibold text-violet-600 dark:text-violet-400">{money(ret.total_amount)}{!creditNotes && ' credit'}</span>
                 {showChallan && ret.challan?.challan_number && (
                   <Link href={challanHref} className="text-sm font-medium text-brand hover:underline">
                     Challan #{ret.challan.challan_number}
                   </Link>
                 )}
               </div>
+              {creditNotes && (
+                <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                  {creditNotes[ret.id]
+                    ? <>Credit note <Link href={`/dashboard/accounting/credit-notes/${creditNotes[ret.id].id}`} className="font-mono font-medium text-brand hover:underline">{creditNotes[ret.id].note_number}</Link></>
+                    : 'No credit note for this return'}
+                </p>
+              )}
               {items.length > 0 && (
                 <ul className="mt-1 text-sm text-neutral-700 dark:text-neutral-300">
                   {items.map((it, i) => (

@@ -127,7 +127,14 @@ export function InvoiceMatch({ match, onChange, invoices, received }) {
 
 const FIELD = 'w-full px-4 py-2.5 text-base border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900'
 
-/** Bank account and cheque/UPI number of a receipt. */
+/** What to save from ReceiptDetails for this payment method. */
+export const receiptDetails = (value, method) => (method === 'Cash' ? {} : {
+  bank_account_id: value.bank,
+  reference_no: value.reference,
+  ...(method === 'Cheque' ? { instrument_date: value.instrumentDate || null, party_bank: value.partyBank } : {}),
+})
+
+/** Bank account and cheque/UPI details of a receipt. */
 export function ReceiptDetails({ value, onChange, banks, method }) {
   const cash = method === 'Cash'
   return (
@@ -148,6 +155,20 @@ export function ReceiptDetails({ value, onChange, banks, method }) {
           </label>
           <input id="receipt_ref" value={value.reference} maxLength={60}
             onChange={e => onChange({ ...value, reference: e.target.value })} className={FIELD} />
+        </div>
+      )}
+      {method === 'Cheque' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="receipt_cheque_date" className="block text-sm font-medium mb-2">Cheque date (optional)</label>
+            <input id="receipt_cheque_date" type="date" value={value.instrumentDate || ''}
+              onChange={e => onChange({ ...value, instrumentDate: e.target.value })} className={FIELD} />
+          </div>
+          <div>
+            <label htmlFor="receipt_party_bank" className="block text-sm font-medium mb-2">Customer&apos;s bank (optional)</label>
+            <input id="receipt_party_bank" value={value.partyBank || ''} maxLength={100}
+              onChange={e => onChange({ ...value, partyBank: e.target.value })} className={FIELD} />
+          </div>
         </div>
       )}
     </div>

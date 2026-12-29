@@ -24,6 +24,16 @@ function PendingStar({ challan }) {
   )
 }
 
+// On a tax invoice: it counts in accounting and can't be edited
+function InvoiceTag({ challan }) {
+  if (!challan.tax_invoice) return null
+  return (
+    <span className="mt-1 block w-fit font-sans text-xs bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 px-2 py-0.5 rounded-full font-medium">
+      Tax invoice {challan.tax_invoice.invoice_number}
+    </span>
+  )
+}
+
 export default function ChallanList({ challans, canEdit = false, canDelete = false, currentPage, totalCount, pageSize, trackSignedChallans, highlightPendingReceipts, hasSearch }) {
   const router = useRouter()
   const [togglingId, setTogglingId] = useState(null)
@@ -72,6 +82,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-mono font-semibold">#{challan.challan_number}{highlightPendingReceipts && <PendingStar challan={challan} />}</p>
+                  <InvoiceTag challan={challan} />
                   <p className="text-neutral-900 dark:text-neutral-100 truncate">
                     {challan.customer_name}
                     {challan.is_walkin && (
@@ -114,7 +125,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                   >
                     <Eye size={19} />
                   </Link>
-                  {canEdit && (
+                  {canEdit && !challan.tax_invoice && (
                     <Link
                       prefetch={false}
                       href={`/dashboard/challans/${challan.id}/edit`}
@@ -166,7 +177,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
             ) : (
             challans.map((challan) => (
               <tr key={challan.id} className="hover:bg-neutral-50 dark:hover:bg-white/5">
-                <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}{highlightPendingReceipts && <PendingStar challan={challan} />}</td>
+                <td className="px-6 py-4 font-mono font-semibold whitespace-nowrap">#{challan.challan_number}{highlightPendingReceipts && <PendingStar challan={challan} />}<InvoiceTag challan={challan} /></td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   {challan.customer_name}
                   {challan.is_walkin && (
@@ -220,7 +231,7 @@ export default function ChallanList({ challans, canEdit = false, canDelete = fal
                     >
                       <Eye size={18} />
                     </Link>
-                    {canEdit && (
+                    {canEdit && !challan.tax_invoice && (
                       <Link
                         prefetch={false}
                         href={`/dashboard/challans/${challan.id}/edit`}
