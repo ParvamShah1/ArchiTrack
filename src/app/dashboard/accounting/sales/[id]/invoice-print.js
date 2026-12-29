@@ -160,6 +160,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
   const items = invoice.sales_invoice_items || []
   const igst = invoice.is_igst
   const bank = invoice.bank_details
+  const ship = invoice.ship_to
 
   // HSN/SAC summary rows, grouped by code + rate
   const byHsn = new Map()
@@ -218,7 +219,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
           <tbody>
             {/* Seller + header pairs */}
             <tr>
-              <td className={`${cell} w-1/2`} rowSpan={2}>
+              <td className={`${cell} w-1/2`} rowSpan={ship ? 1 : 2}>
                 <p className="font-bold text-[11px]">{tenant?.business_name || tenant?.name || ''}</p>
                 {tenant?.address && <p className="whitespace-pre-line">{tenant.address}</p>}
                 {tenant?.gstin && <p>GSTIN/UIN: {tenant.gstin}</p>}
@@ -248,8 +249,18 @@ function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
               </td>
             </tr>
 
-            {/* Buyer */}
+            {/* Ship to + buyer */}
             <tr>
+              {ship && (
+                <td className={`${cell} w-1/2`}>
+                  <div className={label}>Consignee (Ship to)</div>
+                  <p className="font-bold text-[11px]">{ship.name}</p>
+                  <p>{ship.address}</p>
+                  {(ship.city || ship.pincode) && <p>{[ship.city, ship.pincode].filter(Boolean).join(' - ')}</p>}
+                  {ship.gstin && <p>GSTIN/UIN : {ship.gstin}</p>}
+                  <p>State Name : {stateNameFromCode(ship.state_code)}, Code : {ship.state_code}</p>
+                </td>
+              )}
               <td className={`${cell} p-0`} colSpan={2}>
                 <div className="px-1.5 py-1 min-h-[22mm]">
                   <div className={label}>Buyer (Bill to)</div>
@@ -266,7 +277,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
                     State Name : {invoice.buyer_state || stateNameFromCode(invoice.buyer_state_code) || ''}
                     {invoice.buyer_state_code ? `, Code : ${invoice.buyer_state_code}` : ''}
                   </p>
-                  {!invoice.buyer_gstin && (
+                  {!ship && !invoice.buyer_gstin && (
                     <p>Delivery Address : {invoice.destination || [invoice.buyer_address_line1, invoice.buyer_address_line2, invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(', ')}</p>
                   )}
                   <p>Place of Supply : {stateNameFromCode(invoice.place_of_supply_code) || ''}</p>

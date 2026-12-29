@@ -8,7 +8,7 @@ import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
 import {
   financialYearOf, isInterState, computeInvoiceLine, summariseInvoice, stateCodeFromGstin, isGstRate,
-  UNREGISTERED_ADDRESS_LIMIT,
+  UNREGISTERED_ADDRESS_LIMIT, cleanShipTo,
 } from '@/lib/gst'
 
 // Module on, and this member may do `permission` (lib/permissions.js)
@@ -139,6 +139,29 @@ export async function getCustomerChallansForInvoice(customerId) {
     .map(c => ({ ...c, invoiced_on: usedBy.get(c.id) || null }))
 }
 
+/** A customer's sites, to fill "Ship to" from. */
+export async function getShipToSites(customerId) {
+  if (await guard()) return []
+
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId || !customerId) return []
+
+  const { data, error } = await supabase
+    .from('sites')
+    .select('id, address, flat_number')
+    .eq('tenant_id', tenantId)
+    .eq('customer_id', customerId)
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.error('Error fetching sites for ship to:', error)
+    return []
+  }
+  return (data || [])
+    .map(s => ({ id: s.id, address: [s.flat_number, s.address].map(v => String(v || '').trim()).filter(Boolean).join(', ') }))
+    .filter(s => s.address)
+}
+
 const text = (v) => String(v ?? '').trim() || null
 
 /**
@@ -213,6 +236,9 @@ async function buildInvoice(supabase, tenantId, payload, current = null) {
     return { error: `This invoice is ₹${UNREGISTERED_ADDRESS_LIMIT.toLocaleString('en-IN')} or more and the customer has no GSTIN, so it needs their address, city and pincode. Add them in Edit customer.` }
   }
 
+  const { shipTo, error: shipError } = cleanShipTo(payload.ship_to)
+  if (shipError) return { error: shipError }
+
   // Bank details are copied onto the invoice, so removing the account later
   // doesn't change it. 'keep' = the ones already on the invoice being edited.
   let bank_details = null
@@ -269,6 +295,7 @@ async function buildInvoice(supabase, tenantId, payload, current = null) {
       total_amount: totals.total_amount,
       notes: text(payload.notes),
       bank_details,
+      ship_to: shipTo,
       source_challan_ids: sourceIds.length ? sourceIds : null,
     },
     items: cleanItems.map(i => ({ ...i, ...computeInvoiceLine(i, igst) })),

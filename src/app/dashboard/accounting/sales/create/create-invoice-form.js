@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createSalesInvoice, updateSalesInvoice, getCustomerChallansForInvoice } from '@/app/actions/sales-invoices'
+import { createSalesInvoice, updateSalesInvoice, getCustomerChallansForInvoice, getShipToSites } from '@/app/actions/sales-invoices'
 import { INDIAN_STATES, GST_UNITS, gstRateOptions, summariseInvoice, isInterState, amountInWords } from '@/lib/gst'
 import { invoiceLinesFromChallans } from '@/lib/challan-invoice'
 import { todayLocal } from '@/lib/utils'
@@ -52,6 +52,9 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
   const [extra, setExtra] = useState(() => Object.fromEntries(EXTRA_FIELDS.map(k => [k, invoice?.[k] || ''])))
   // Bank details to print: an account, 'keep' (already on this invoice) or '' for none
   const [bankId, setBankId] = useState(invoice ? (invoice.bank_details ? 'keep' : '') : (banks[0]?.id || ''))
+  // Where the goods go; null = the buyer's own address
+  const [shipTo, setShipTo] = useState(invoice?.ship_to || null)
+  const [shipSites, setShipSites] = useState([])
   // Challan → invoice
   const [challans, setChallans] = useState([])
   const [loadingChallans, setLoadingChallans] = useState(false)
@@ -73,6 +76,8 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
     setSelectedChallans([])
     setLoadedChallans([])
     setRateConflicts([])
+    setShipTo(null)
+    setShipSites([])
     // Another customer's challan items don't belong here
     setItems(prev => prev.filter(it => !it.from_challan))
     if (!id) return
@@ -81,6 +86,14 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
     setChallans(Array.isArray(rows) ? rows : [])
     setLoadingChallans(false)
   }
+
+  async function toggleShipTo(on) {
+    if (!on) return setShipTo(null)
+    setShipTo({ name: customer?.firm_name || customer?.name || '', address: '', city: '', pincode: '', state_code: customer?.state_code || '', gstin: '' })
+    setShipSites(await getShipToSites(customerId))
+  }
+
+  const setShip = (field, value) => setShipTo(prev => ({ ...prev, [field]: value }))
 
   function toggleChallan(id) {
     setSelectedChallans(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -170,6 +183,7 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
       source_challan_ids: items.some(it => it.from_challan) ? loadedChallans : [],
       ...extra,
       bank_account_id: bankId,
+      ship_to: shipTo,
     }
     const result = invoice ? await updateSalesInvoice(invoice.id, payload) : await createSalesInvoice(payload)
     setSaving(false)
@@ -242,6 +256,62 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
           )}
         </div>
       </div>
+
+      {/* Ship to */}
+      {customerId && (
+        <div className="mb-6 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4">
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" checked={!!shipTo} onChange={e => toggleShipTo(e.target.checked)} className="w-5 h-5 shrink-0 accent-brand" />
+            <span className="font-medium">Ship to a different address</span>
+          </label>
+          {shipTo && (
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {shipSites.length > 0 && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="ship_site" className="block text-sm font-medium mb-2">Fill from a site</label>
+                  <select id="ship_site" value="" className={bigInput}
+                    onChange={e => { const s = shipSites.find(x => x.id === e.target.value); if (s) setShip('address', s.address) }}>
+                    <option value="">Select site</option>
+                    {shipSites.map(s => <option key={s.id} value={s.id}>{s.address}</option>)}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label htmlFor="ship_name" className="block text-sm font-medium mb-2">Name <span className="text-red-500">*</span></label>
+                <input id="ship_name" required maxLength={150} value={shipTo.name} onChange={e => setShip('name', e.target.value)} className={bigInput} />
+              </div>
+              <div>
+                <label htmlFor="ship_gstin" className="block text-sm font-medium mb-2">GSTIN (optional)</label>
+                <input id="ship_gstin" maxLength={15} value={shipTo.gstin} onChange={e => setShip('gstin', e.target.value.toUpperCase())} className={`${bigInput} font-mono`} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="ship_address" className="block text-sm font-medium mb-2">Address <span className="text-red-500">*</span></label>
+                <input id="ship_address" required maxLength={300} value={shipTo.address} onChange={e => setShip('address', e.target.value)} className={bigInput} />
+              </div>
+              <div>
+                <label htmlFor="ship_city" className="block text-sm font-medium mb-2">City</label>
+                <input id="ship_city" maxLength={80} value={shipTo.city} onChange={e => setShip('city', e.target.value)} className={bigInput} />
+              </div>
+              <div>
+                <label htmlFor="ship_pincode" className="block text-sm font-medium mb-2">Pincode</label>
+                <input id="ship_pincode" inputMode="numeric" maxLength={6} value={shipTo.pincode} onChange={e => setShip('pincode', e.target.value)} className={bigInput} />
+              </div>
+              <div>
+                <label htmlFor="ship_state" className="block text-sm font-medium mb-2">State <span className="text-red-500">*</span></label>
+                <select id="ship_state" required value={shipTo.state_code} onChange={e => setShip('state_code', e.target.value)} className={bigInput}>
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}
+                </select>
+              </div>
+              {shipTo.state_code && placeOfSupply && shipTo.state_code !== placeOfSupply && (
+                <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-400">
+                  This state is different from the place of supply above. The place of supply decides CGST + SGST or IGST, so check it.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Build from challans */}
       {customerId && !invoice && (

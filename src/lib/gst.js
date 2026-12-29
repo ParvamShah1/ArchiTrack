@@ -99,6 +99,30 @@ export function validateAccountingParty({ firm_name, gstin, pan, address_line1, 
   return null
 }
 
+/**
+ * "Ship to" on an invoice, cleaned for saving: { shipTo } or { error }.
+ * Nothing given = the goods go to the buyer's own address.
+ */
+export function cleanShipTo(value) {
+  if (!value) return { shipTo: null }
+  const t = (v) => String(v ?? '').trim()
+  const s = {
+    name: t(value.name).slice(0, 150),
+    address: t(value.address).slice(0, 300),
+    city: t(value.city).slice(0, 80),
+    pincode: t(value.pincode),
+    state_code: t(value.state_code),
+    gstin: t(value.gstin).toUpperCase(),
+  }
+  if (!s.name) return { error: 'Ship to: enter the name' }
+  if (!s.address) return { error: 'Ship to: enter the address' }
+  if (!stateNameFromCode(s.state_code)) return { error: 'Ship to: select the state' }
+  if (s.pincode && !/^[0-9]{6}$/.test(s.pincode)) return { error: 'Ship to: the pincode must be 6 digits' }
+  if (s.gstin && !isValidGstin(s.gstin)) return { error: 'Ship to: invalid GSTIN format (e.g. 27AAAAA0000A1Z5)' }
+  if (s.gstin && stateCodeFromGstin(s.gstin) !== s.state_code) return { error: "Ship to: the GSTIN's state code does not match the state" }
+  return { shipTo: s }
+}
+
 // From this invoice total, a buyer without a GSTIN needs a full address on it
 export const UNREGISTERED_ADDRESS_LIMIT = 50000
 
