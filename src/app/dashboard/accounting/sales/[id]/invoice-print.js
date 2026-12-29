@@ -13,10 +13,14 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
+// The three copies CGST Rule 48 asks for when goods are sold
+const COPIES = ['Original for Recipient', 'Duplicate for Transporter', 'Triplicate for Supplier']
+
 // `creditNote`: print that credit note instead, with its lines and amounts in `invoice`
 export default function InvoicePrint({ invoice, tenant, creditNote = null }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
+  const [copy, setCopy] = useState(COPIES[0])
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -122,6 +126,12 @@ export default function InvoicePrint({ invoice, tenant, creditNote = null }) {
   return (
     <div>
       <div className="mb-6 print-hidden flex gap-3 flex-wrap">
+        {!creditNote && (
+          <select value={copy} onChange={e => setCopy(e.target.value)} aria-label="Copy to print"
+            className="px-4 py-2.5 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/10 rounded-xl">
+            {COPIES.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
         <button onClick={handleDownload}
           className="flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors">
           <Printer size={20} /> Download PDF
@@ -139,14 +149,14 @@ export default function InvoicePrint({ invoice, tenant, creditNote = null }) {
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <InvoiceTemplate invoice={invoice} tenant={tenant} creditNote={creditNote} />
+        <InvoiceTemplate invoice={invoice} tenant={tenant} creditNote={creditNote} copy={copy} />
       </div>
     </div>
   )
 }
 
 // Black & white Tally-style tax invoice — no colours, no backgrounds.
-function InvoiceTemplate({ invoice, tenant, creditNote }) {
+function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
   const items = invoice.sales_invoice_items || []
   const igst = invoice.is_igst
   const bank = invoice.bank_details
@@ -202,6 +212,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote }) {
         <p className="text-center font-bold text-[13px] mb-1">
           {creditNote ? 'Credit Note' : 'Tax Invoice'}{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
         </p>
+        {!creditNote && <p className="text-right italic text-[9px] mb-0.5">({copy.toUpperCase()})</p>}
 
         <table className="w-full border-collapse border border-black">
           <tbody>
@@ -211,6 +222,9 @@ function InvoiceTemplate({ invoice, tenant, creditNote }) {
                 <p className="font-bold text-[11px]">{tenant?.business_name || tenant?.name || ''}</p>
                 {tenant?.address && <p className="whitespace-pre-line">{tenant.address}</p>}
                 {tenant?.gstin && <p>GSTIN/UIN: {tenant.gstin}</p>}
+                {stateNameFromCode(tenant?.gstin?.slice(0, 2)) && (
+                  <p>State Name : {stateNameFromCode(tenant.gstin.slice(0, 2))}, Code : {tenant.gstin.slice(0, 2)}</p>
+                )}
                 {tenant?.phone && <p>Tel.: {tenant.phone}</p>}
                 {tenant?.email && <p>E-Mail: {tenant.email}</p>}
               </td>
@@ -252,7 +266,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote }) {
                     State Name : {invoice.buyer_state || stateNameFromCode(invoice.buyer_state_code) || ''}
                     {invoice.buyer_state_code ? `, Code : ${invoice.buyer_state_code}` : ''}
                   </p>
-                  {creditNote && !invoice.buyer_gstin && (
+                  {!invoice.buyer_gstin && (
                     <p>Delivery Address : {invoice.destination || [invoice.buyer_address_line1, invoice.buyer_address_line2, invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(', ')}</p>
                   )}
                   <p>Place of Supply : {stateNameFromCode(invoice.place_of_supply_code) || ''}</p>
@@ -419,6 +433,13 @@ function InvoiceTemplate({ invoice, tenant, creditNote }) {
           <span className={label}>Tax Amount (in words) : </span>
           <span className="font-bold">{amountInWords(totalTax)}</span>
         </div>
+
+        {!creditNote && (
+          <div className="border border-black border-t-0 px-1.5 py-1">
+            <span className={label}>Tax payable on reverse charge : </span>
+            <span className="font-semibold">No</span>
+          </div>
+        )}
 
         {creditNote?.notes && (
           <div className="border border-black border-t-0 px-1.5 py-1">
