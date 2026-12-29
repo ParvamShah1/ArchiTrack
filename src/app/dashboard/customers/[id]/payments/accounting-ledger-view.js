@@ -77,7 +77,7 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
         <h2 className="text-xl font-bold text-brand mb-4">Receipts</h2>
         {receipts.length === 0 ? (
           <p className="text-neutral-600 dark:text-neutral-400 text-center py-6">
-            No receipts here. Use Record Payment, or add an earlier payment from the Operations tab.
+            No receipts here. Use Record Payment, or move an earlier payment here from the Operations tab.
           </p>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">

@@ -45,7 +45,7 @@ export default function CancelInvoiceButton({ id, invoiceNumber }) {
           <form onSubmit={handleSubmit}>
             <h2 className="text-lg font-semibold mb-1">Cancel invoice {invoiceNumber}?</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
-              It stays in the list marked Cancelled, and its number is not used again. This can&apos;t be undone.
+              It stays in the list marked Cancelled, and its number is not used again. Its challans go back to the operations ledger, with the payments that moved along with them. This can&apos;t be undone.
             </p>
             <label htmlFor="cancel_reason" className="block text-sm font-medium mb-2">Reason</label>
             <input

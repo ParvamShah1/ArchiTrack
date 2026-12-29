@@ -30,6 +30,7 @@ export default async function EditChallanPage({ params }) {
   if (!challan) {
     notFound()
   }
+  if (challan.tax_invoice) redirect(`/dashboard/challans/${id}`)
 
   // Sites depend on the challan's customer_id, which we only know after the challan loads —
   // can't be lifted into the Promise.all above

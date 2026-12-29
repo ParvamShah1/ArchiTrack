@@ -72,7 +72,7 @@ export async function getDashboardStats() {
       .gte('date', startOfPrevMonth)
       .lte('date', endOfPrevMonth),
     isManager
-      ? supabase.from('challans').select('customer_id, total_amount').eq('tenant_id', tenantId)
+      ? supabase.from('challans').select('customer_id, total_amount').eq('tenant_id', tenantId).is('tax_invoice_id', null)
       : noop,
     isManager
       ? supabase.from('payments').select('customer_id, amount').eq('tenant_id', tenantId)

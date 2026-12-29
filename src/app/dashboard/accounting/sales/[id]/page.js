@@ -74,7 +74,7 @@ export default async function SalesInvoiceViewPage({ params }) {
               <span className="font-semibold tabular-nums">₹{r.matched.toLocaleString('en-IN')}</span>
             </Link>
           ))}
-          {payment.due > 0 && invoice.customer_id && perms['accounting.receipts'] && perms['customers.payments'] && (
+          {payment.due > 0 && invoice.customer_id && perms['accounting.receipts'] && (
             <Link href={`/dashboard/customers/${invoice.customer_id}/payments?book=accounting&record=1`} className="inline-block mt-2 py-2 text-sm font-medium text-brand hover:underline">
               Record payment
             </Link>

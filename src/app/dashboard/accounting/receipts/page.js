@@ -23,9 +23,9 @@ export default async function ReceiptsPage({ searchParams }) {
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-8">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Receipts</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mt-1">Payments that are included in accounting</p>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-1">Money received in accounting</p>
         </div>
-        {perms['accounting.receipts'] && perms['customers.payments'] && (
+        {perms['accounting.receipts'] && (
           <Link href="/dashboard/accounting/balances?pick=1"
             className="flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors">
             <Plus size={20} /> New Receipt

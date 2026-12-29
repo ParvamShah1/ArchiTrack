@@ -15,7 +15,7 @@ export default async function ChallanReturnPage({ params, searchParams }) {
   if (!context) notFound()
   if (!allowed) redirect(challanHref)
 
-  const { challan, lines } = context
+  const { challan, lines, taxInvoice } = context
   const canReturnAnything = lines.some(l => l.returnable > 0)
 
   return (
@@ -36,6 +36,12 @@ export default async function ChallanReturnPage({ params, searchParams }) {
           {challan.customer_name} • {new Date(challan.date).toLocaleDateString('en-IN')}
         </p>
       </div>
+
+      {taxInvoice && (
+        <p className="mb-6 p-4 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-sm text-amber-800 dark:text-amber-300">
+          This challan is on tax invoice {taxInvoice.invoice_number}. A return here puts the goods back in stock but doesn&apos;t lower the invoice.
+        </p>
+      )}
 
       {canReturnAnything ? (
         <ReturnForm

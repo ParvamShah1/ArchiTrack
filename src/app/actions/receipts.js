@@ -3,14 +3,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { revalidatePath } from 'next/cache'
-import { featureOffError } from '@/lib/feature-guard'
 import { permissionError } from '@/lib/permission-guard'
 import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
 import { buildAccountingLedger, paidByInvoice, paymentStatus, money } from '@/lib/accounting-ledger'
 
-// Money received, in the books (database/accounting_receipts.sql). The payment
-// itself is one row in `payments`; a receipt marks it as also in accounting.
+// Money received in accounting (database/accounting_separate_ledgers.sql). A
+// payment is in one ledger only: `payments` is operations, receipts are accounting.
 
 async function guard(permission = 'accounting.ledger') {
   if (!(await hasModule(MODULES.ACCOUNTING))) {
@@ -37,7 +36,7 @@ async function loadBook(supabase, tenantId, customerId) {
       .eq('tenant_id', tenantId).eq('customer_id', customerId).eq('status', 'active')
       .order('invoice_date').order('invoice_number'),
     supabase.from('accounting_receipts')
-      .select('id, receipt_number, receipt_date, amount, payment_method, reference_no, notes, allocations:accounting_receipt_allocations(invoice_id, amount), payment:payments(site_id, challan_id, challan_ids)')
+      .select('id, receipt_number, receipt_date, amount, payment_method, reference_no, notes, site_id, allocations:accounting_receipt_allocations(invoice_id, amount)')
       .eq('tenant_id', tenantId).eq('customer_id', customerId).eq('status', 'active')
       .order('receipt_date'),
     supabase.from('party_opening_balances')
@@ -68,7 +67,7 @@ export async function getAccountingLedger(customerId, filters = {}) {
   return book.error ? book : buildAccountingLedger(book, filters)
 }
 
-/** What the "Also include in accounting" part of the payment form needs. */
+/** What the accounting payment form needs. */
 export async function getReceiptOptions(customerId) {
   const denied = await guard('accounting.receipts')
   if (denied) return denied
@@ -85,7 +84,7 @@ export async function getReceiptOptions(customerId) {
   return {
     balance: ledger.total_pending,
     invoices: ledger.invoices.filter(i => i.due > 0).reverse()
-      .map(i => ({ id: i.id, number: i.challan_number, date: i.date, due: i.due, challan_ids: i.source_challan_ids })),
+      .map(i => ({ id: i.id, number: i.challan_number, date: i.date, due: i.due })),
     banks: banks.data.map(b => ({ id: b.id, label: bankLabel(b) })),
   }
 }
@@ -96,8 +95,8 @@ const cleanAllocations = (rows) => (Array.isArray(rows) ? rows : [])
   .map(a => ({ invoice_id: a.invoice_id, amount: money(a.amount) }))
 
 /**
- * Put a payment in accounting. Either a new one ({ customer_id, payment }),
- * which is also saved in the operations ledger, or one already there ({ payment_id }).
+ * Record money in accounting: a new payment ({ customer_id, payment }), or one
+ * moved out of the operations ledger ({ payment_id }).
  */
 export async function saveReceipt({ customer_id, payment, payment_id, reference_no, bank_account_id, allocations } = {}) {
   const denied = await guard('accounting.receipts')
@@ -109,25 +108,22 @@ export async function saveReceipt({ customer_id, payment, payment_id, reference_
 
   let newPayment = null
   if (!payment_id) {
-    const off = await featureOffError('customers')
-    if (off) return { error: off }
-    const notAllowed = await permissionError('customers.payments')
-    if (notAllowed) return { error: notAllowed }
     const amount = money(payment?.amount)
     if (!(amount > 0)) return { error: 'Enter the amount received' }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(payment?.date || ''))) return { error: 'Choose the payment date' }
     if (!text(payment?.method)) return { error: 'Select the payment method' }
-    const challanIds = (Array.isArray(payment.challan_ids) ? payment.challan_ids : []).filter(Boolean)
     newPayment = {
       customer_id,
       amount,
       payment_date: payment.date,
       payment_method: text(payment.method),
       notes: text(payment.notes, 1000),
-      challan_id: challanIds[0] || null,
-      challan_ids: challanIds.length ? challanIds : null,
       site_id: payment.site_id || null,
     }
+  } else {
+    // It leaves the operations ledger
+    const notAllowed = await permissionError('customers.payments')
+    if (notAllowed) return { error: notAllowed }
   }
 
   let bank = null
@@ -171,11 +167,12 @@ export async function matchReceipt(id, allocations) {
   return { success: true }
 }
 
-export async function cancelReceipt(id, reason, removePayment = false) {
+/** Cancel a receipt. toOperations: the money did come, so move it to the operations ledger. */
+export async function cancelReceipt(id, reason, toOperations = false) {
   const denied = await guard('accounting.receipts_cancel')
   if (denied) return denied
-  if (removePayment) {
-    const notAllowed = await permissionError('customers.payments_delete')
+  if (toOperations) {
+    const notAllowed = await permissionError('customers.payments')
     if (notAllowed) return { error: notAllowed }
   }
   const why = text(reason)
@@ -184,7 +181,7 @@ export async function cancelReceipt(id, reason, removePayment = false) {
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
   const { error } = await supabase.rpc('cancel_receipt', {
-    p_tenant_id: tenantId, p_id: id, p_reason: why, p_remove_payment: !!removePayment,
+    p_tenant_id: tenantId, p_id: id, p_reason: why, p_to_operations: !!toOperations,
   })
   if (error) return { error: error.message }
   refresh()
@@ -244,16 +241,16 @@ export async function getInvoicePayments(invoices) {
   }]))
 }
 
-/** Which of a customer's payments are in accounting: { [payment id]: { id, receipt_number } }. */
-export async function getReceiptsByPayment(customerId) {
-  if (await guard()) return {}
+/** How many of a customer's challans are on tax invoices, so not in operations. */
+export async function getInvoicedChallanCount(customerId) {
+  if (await guard()) return 0
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.from('accounting_receipts')
-    .select('id, receipt_number, payment_id')
-    .eq('tenant_id', tenantId).eq('customer_id', customerId).eq('status', 'active').not('payment_id', 'is', null)
-  if (error) console.error('Error fetching receipts of payments:', error)
-  return Object.fromEntries((data || []).map(r => [r.payment_id, { id: r.id, receipt_number: r.receipt_number }]))
+  const { count, error } = await supabase.from('challans')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId).eq('customer_id', customerId).not('tax_invoice_id', 'is', null)
+  if (error) console.error('Error counting invoiced challans:', error)
+  return count || 0
 }
 
 /** Accounting balance of every customer in the books. */

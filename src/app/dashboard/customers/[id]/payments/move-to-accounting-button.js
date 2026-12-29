@@ -7,8 +7,8 @@ import { saveReceipt } from '@/app/actions/receipts'
 import { formatDate } from '@/lib/utils'
 import { InvoiceMatch, ReceiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
 
-// Puts a payment that is already in the operations ledger into accounting too
-export default function AddToAccountingButton({ payment, customerId, options }) {
+// Moves a payment out of the operations ledger and into accounting
+export default function MoveToAccountingButton({ payment, customerId, options }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [match, setMatch] = useState(emptyMatch)
@@ -46,16 +46,17 @@ export default function AddToAccountingButton({ payment, customerId, options }) 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="py-1.5 text-xs font-medium text-brand hover:underline">
-        Add to accounting
+        Move to accounting
       </button>
       {open && (
         <Modal onClose={() => !saving && setOpen(false)}>
           <form onSubmit={handleSubmit} className="space-y-4 text-left">
             <div>
-              <h2 className="text-lg font-semibold">Add to accounting</h2>
+              <h2 className="text-lg font-semibold">Move to accounting</h2>
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
                 {rupees(amount)} · {payment.payment_method} · {formatDate(payment.payment_date)}
               </p>
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">It leaves the operations ledger and becomes a receipt.</p>
             </div>
             <InvoiceMatch match={match} onChange={setMatch} invoices={options.invoices} received={amount} />
             <ReceiptDetails value={details} onChange={setDetails} banks={options.banks} method={payment.payment_method} />
@@ -65,7 +66,7 @@ export default function AddToAccountingButton({ payment, customerId, options }) 
                 className="flex-1 py-3 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium disabled:opacity-50">Close</button>
               <button type="submit" disabled={saving}
                 className="flex-1 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium disabled:opacity-50">
-                {saving ? 'Saving...' : 'Make receipt'}
+                {saving ? 'Moving...' : 'Move'}
               </button>
             </div>
           </form>

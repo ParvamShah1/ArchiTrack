@@ -45,7 +45,7 @@ const oneSite = (ids) => {
 /**
  * invoices: active ones, [{ id, invoice_number, invoice_date, total_amount, source_challan_ids }]
  * receipts: active ones, [{ id, receipt_number, receipt_date, amount, payment_method, reference_no, notes,
- *   allocations: [{ invoice_id, amount }], payment: { site_id, challan_id, challan_ids } }]
+ *   site_id, allocations: [{ invoice_id, amount }] }]
  * opening: { balance_type, amount, as_on_date } or null
  * siteOfChallan: Map(challan id → site id)
  */
@@ -67,9 +67,8 @@ export function buildAccountingLedger({ invoices, receipts, opening, siteOfChall
 
   const receiptRows = receipts.map(r => {
     const matched = (r.allocations || []).filter(a => invoiceById.has(a.invoice_id))
-    const challanIds = r.payment?.challan_ids?.length ? r.payment.challan_ids : r.payment?.challan_id ? [r.payment.challan_id] : []
-    const site = matched.length ? oneSite(matched.map(a => invoiceById.get(a.invoice_id).site_id))
-      : r.payment?.site_id || oneSite(challanIds.map(c => siteOfChallan.get(c)))
+    // The site picked for it, else the one site its invoices are for
+    const site = r.site_id || (matched.length ? oneSite(matched.map(a => invoiceById.get(a.invoice_id).site_id)) : null)
     return {
       id: r.id,
       receipt_number: r.receipt_number,

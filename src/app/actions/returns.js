@@ -3,6 +3,7 @@
 // Goods returns against a delivery challan (see database/add_challan_returns.sql).
 // Part of Challans, so every tenant with Challans on has it.
 
+import { taxInvoiceOf } from '@/lib/tax-invoice'
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
@@ -61,7 +62,7 @@ export async function getChallanForReturn(challanId) {
 
   const returns = await getReturnsForChallan(challanId)
   const lines = returnableLines(challan.challan_items, returns.flatMap(r => r.challan_return_items || []))
-  return { challan, returns, lines }
+  return { challan, returns, lines, taxInvoice: await taxInvoiceOf(supabase, tenantId, challan) }
 }
 
 async function nextReturnNumber(supabase, tenantId) {
@@ -277,7 +278,7 @@ export async function getReturnsForCustomer(customerId, { rangeStart = null, ran
 
   let query = supabase
     .from('challan_returns')
-    .select('id, return_number, return_date, total_amount, restocked, reason, challan_id, challan:challans(challan_number, site_id), challan_return_items(description, quantity, amount)')
+    .select('id, return_number, return_date, total_amount, restocked, reason, challan_id, challan:challans(challan_number, site_id, tax_invoice_id), challan_return_items(description, quantity, amount)')
     .eq('tenant_id', tenantId)
     .eq('customer_id', customerId)
     .order('return_date', { ascending: false })
@@ -291,7 +292,8 @@ export async function getReturnsForCustomer(customerId, { rangeStart = null, ran
     if (error.code !== '42P01' && error.code !== 'PGRST205') console.error('Error fetching customer returns:', error)
     return []
   }
-  const rows = data || []
+  // Goods from an invoiced challan are not in the operations ledger
+  const rows = (data || []).filter(r => !r.challan?.tax_invoice_id)
   return siteId ? rows.filter(r => r.challan?.site_id === siteId) : rows
 }
 

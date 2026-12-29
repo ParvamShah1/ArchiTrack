@@ -55,7 +55,7 @@ export default async function ReceiptPage({ params }) {
         <ReceiptPdfButtons receipt={receipt} tenant={tenant} />
         {!cancelled && perms['accounting.receipts_cancel'] && (
           <CancelReceiptButton id={receipt.id} number={receipt.receipt_number}
-            canRemovePayment={!!receipt.payment_id && !!perms['customers.payments_delete']} />
+            canMove={!!receipt.customer_id && !!perms['customers.payments']} />
         )}
       </div>
 

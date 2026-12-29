@@ -5,12 +5,10 @@ import { deletePayment } from '@/app/actions/payments'
 import { useRouter } from 'next/navigation'
 import { formatDate } from '@/lib/utils'
 import { Trash2 } from 'lucide-react'
-import Link from 'next/link'
-import AddToAccountingButton from './add-to-accounting-button'
+import MoveToAccountingButton from './move-to-accounting-button'
 
-// `receipts`: { [payment id]: { id, receipt_number } } for payments in accounting.
-// `accounting`: what a new receipt needs, or null when this member can't make one.
-export default function PaymentHistory({ payments, customerId, canDelete = true, receipts = {}, accounting = null }) {
+// `accounting`: what a receipt needs, or null when this payment can't move there
+export default function PaymentHistory({ payments, customerId, canDelete = true, accounting = null }) {
   const [deletingId, setDeletingId] = useState(null)
   const router = useRouter()
 
@@ -48,18 +46,6 @@ export default function PaymentHistory({ payments, customerId, canDelete = true,
     return null
   }
 
-  function accountingMark(payment) {
-    const receipt = receipts[payment.id]
-    if (receipt) {
-      return (
-        <Link href={`/dashboard/accounting/receipts/${receipt.id}`} className="inline-block py-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand">
-          In accounting: {receipt.receipt_number}
-        </Link>
-      )
-    }
-    return accounting && <AddToAccountingButton payment={payment} customerId={customerId} options={accounting} />
-  }
-
   if (payments.length === 0) {
     return (
       <div className="text-center py-12">
@@ -89,7 +75,7 @@ export default function PaymentHistory({ payments, customerId, canDelete = true,
             {payment.notes && (
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{payment.notes}</p>
             )}
-            {accountingMark(payment)}
+            {accounting && <MoveToAccountingButton payment={payment} customerId={customerId} options={accounting} />}
           </div>
           {canDelete && (
           <button
@@ -134,7 +120,7 @@ export default function PaymentHistory({ payments, customerId, canDelete = true,
                 {referenceLabel(payment)
                   ? <span className="text-brand font-medium">{referenceLabel(payment)}</span>
                   : <span className="text-neutral-500 dark:text-neutral-400">On Account</span>}
-                <div>{accountingMark(payment)}</div>
+                {accounting && <div><MoveToAccountingButton payment={payment} customerId={customerId} options={accounting} /></div>}
               </td>
               <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm">
                 {payment.notes || '—'}

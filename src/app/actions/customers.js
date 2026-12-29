@@ -490,10 +490,8 @@ export async function deleteCustomer(id) {
   return { success: true }
 }
 
-// The customer for their accounting ledger. With `forPayment`, also their
-// challans and operations balance, which the payment form shows.
-export async function getAccountingCustomer(customerId, forPayment = false) {
-  if (forPayment) return getCustomerWithPaymentDetails(customerId)
+// The customer, for their accounting ledger
+export async function getAccountingCustomer(customerId) {
   const denied = await permissionError('accounting.ledger')
   if (denied) return { error: denied }
   const supabase = await createClient()
@@ -523,11 +521,13 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     return { error: customerError.message }
   }
 
+  // Challans on a tax invoice count in accounting, not here
   let challanQuery = supabase
     .from('challans')
     .select('*')
     .eq('customer_id', customerId)
     .eq('tenant_id', tenantId)
+    .is('tax_invoice_id', null)
     .order('date', { ascending: false })
 
   if (filters.siteId) {
@@ -543,7 +543,7 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
   // Payments are not site-linked, so when a site filter is on, pending must be
   // computed against the customer's full billed total (date-filtered, all sites).
   let allBilledQuery = filters.siteId
-    ? supabase.from('challans').select('total_amount').eq('customer_id', customerId).eq('tenant_id', tenantId)
+    ? supabase.from('challans').select('total_amount').eq('customer_id', customerId).eq('tenant_id', tenantId).is('tax_invoice_id', null)
     : null
 
   const filterType = filters.filter || 'all'
@@ -607,6 +607,7 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
       .select('total_amount')
       .eq('customer_id', customerId)
       .eq('tenant_id', tenantId)
+      .is('tax_invoice_id', null)
       .lt('date', rangeStart)
     if (filters.siteId) {
       openingChallanQuery = openingChallanQuery.eq('site_id', filters.siteId)

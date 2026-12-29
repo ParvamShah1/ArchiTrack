@@ -53,6 +53,15 @@ export default async function ChallanViewPage({ params, searchParams }) {
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">
               {challan.customer_name} • {new Date(challan.date).toLocaleDateString('en-IN')}
             </p>
+            {challan.tax_invoice && (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+                On tax invoice{' '}
+                {perms['accounting.view']
+                  ? <Link href={`/dashboard/accounting/sales/${challan.tax_invoice.id}`} className="font-mono font-medium text-brand hover:underline">{challan.tax_invoice.invoice_number}</Link>
+                  : <span className="font-mono font-medium">{challan.tax_invoice.invoice_number}</span>}
+                , so it counts in accounting. To edit it, cancel that invoice first.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -65,7 +74,7 @@ export default async function ChallanViewPage({ params, searchParams }) {
                 Record Return
               </Link>
             )}
-            {perms['challans.edit'] && (
+            {perms['challans.edit'] && !challan.tax_invoice && (
             <Link
               href={`/dashboard/challans/${id}/edit`}
               className="flex items-center gap-2 px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors"

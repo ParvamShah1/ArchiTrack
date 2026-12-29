@@ -18,9 +18,10 @@ import ReturnsList from '@/components/returns/returns-list'
 import { customerPlace } from '@/lib/customer-address'
 import { hasModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
-import { getAccountingLedger, getReceiptOptions, getReceiptsByPayment } from '@/app/actions/receipts'
+import { getAccountingLedger, getReceiptOptions, getInvoicedChallanCount } from '@/app/actions/receipts'
 import { siteName } from '@/lib/site-ledger'
 import AccountingLedgerView from './accounting-ledger-view'
+import RecordReceiptButton from './record-receipt-button'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -58,12 +59,12 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
     )
   }
 
-  const [result, paymentsResult, sites, tenant, receiptByPayment] = await Promise.all([
+  const [result, paymentsResult, sites, tenant, invoicedCount] = await Promise.all([
     getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
     getPaymentsByCustomer(id, { filter, year, startDate, endDate, siteId }),
     getSitesByCustomer(id),
     getTenant(),
-    accountingOn ? getReceiptsByPayment(id) : {},
+    accountingOn ? getInvoicedChallanCount(id) : 0,
   ])
 
   const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
@@ -83,7 +84,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
 
   const { customer, challans, returns = [], total_returned = 0, total_billed, total_paid, total_pending, opening_balance, period_start, period_end } = result
   const payments = paymentsResult.data || []
-  const receiptOptions = accountingOn && customer.is_accounting && perms['accounting.receipts']
+  const receiptOptions = accountingOn && customer.is_accounting && perms['accounting.receipts'] && perms['customers.payments']
     ? await getReceiptOptions(id) : null
   const accounting = receiptOptions && !receiptOptions.error ? receiptOptions : null
 
@@ -133,14 +134,13 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPending={total_pending}
               challans={challans}
               sites={sites}
-              accounting={accounting}
             />
             )}
           </div>
         </div>
       </div>
 
-      {accountingOn && (customer.is_accounting || Object.keys(receiptByPayment).length > 0) && <BookTabs id={id} query={resolvedSearchParams} />}
+      {accountingOn && (customer.is_accounting || invoicedCount > 0) && <BookTabs id={id} query={resolvedSearchParams} />}
 
       {pendingCount > 0 && (
         <Link
@@ -225,6 +225,11 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
       {/* Challans List */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
         <h2 className="text-xl font-bold text-brand mb-4">Challans</h2>
+        {invoicedCount > 0 && (
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 -mt-2 mb-4">
+            {invoicedCount} {invoicedCount === 1 ? 'challan is' : 'challans are'} on tax invoices, so {invoicedCount === 1 ? 'it counts' : 'they count'} in Accounting.
+          </p>
+        )}
 
         {challans.length === 0 ? (
           <p className="text-neutral-600 dark:text-neutral-400 text-center py-8">No challans found for this customer</p>
@@ -249,7 +254,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
       {/* Payment History Section */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
-        <PaymentHistory payments={payments} customerId={id} canDelete={perms['customers.payments_delete']} receipts={receiptByPayment} accounting={accounting} />
+        <PaymentHistory payments={payments} customerId={id} canDelete={perms['customers.payments_delete']} accounting={accounting} />
       </div>
     </div>
   )
@@ -285,11 +290,10 @@ function BookTabs({ id, query, active = 'operations' }) {
 }
 
 async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperations, startOpen, query }) {
-  const canRecord = perms['accounting.receipts'] && perms['customers.payments']
+  const canRecord = perms['accounting.receipts']
   const [ledger, details, sites, tenant, options] = await Promise.all([
     getAccountingLedger(id, filters),
-    // Name, all challans and the operations balance: for the payment form
-    getAccountingCustomer(id, canOperations && canRecord),
+    getAccountingCustomer(id),
     getSitesByCustomer(id),
     getTenant(),
     canRecord ? getReceiptOptions(id) : null,
@@ -341,14 +345,11 @@ async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperation
             periodEnd={ledger.period_end}
           />
           {canRecord && customer.is_accounting && (
-            <RecordPaymentButton
+            <RecordReceiptButton
               customerId={id}
               customerName={customer.name}
-              totalPending={details.total_pending}
-              challans={details.challans}
+              options={options}
               sites={siteList}
-              accounting={options}
-              inAccounting
               startOpen={startOpen}
             />
           )}

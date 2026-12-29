@@ -267,6 +267,7 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
                     <input
                       type="checkbox"
                       checked={selectedChallans.includes(c.id)}
+                      disabled={!!c.invoiced_on}
                       onChange={() => toggleChallan(c.id)}
                       className="w-4 h-4 flex-shrink-0 accent-brand"
                     />
@@ -298,11 +299,9 @@ export default function CreateInvoiceForm({ customers, products, banks = [], sel
                 Load Items ({selectedChallans.length} challan{selectedChallans.length === 1 ? '' : 's'})
               </button>
 
-              {selectedChallans.some(id => challans.find(c => c.id === id)?.invoiced_on) && (
-                <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-                  Some selected challans were already invoiced — check before proceeding.
-                </p>
-              )}
+              <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+                Once invoiced, these challans and the payments made for them move from the operations ledger to accounting.
+              </p>
             </>
           )}
         </div>

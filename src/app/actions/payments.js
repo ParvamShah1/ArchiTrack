@@ -5,7 +5,6 @@ import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { permissionError } from '@/lib/permission-guard'
-import { receiptOfPayment } from '@/lib/receipt-guard'
 
 // Helper function to verify owner role
 async function verifyAccess(key = 'customers.ledger') {
@@ -197,9 +196,6 @@ export async function deletePayment(paymentId) {
     .eq('tenant_id', tenantId)
     .single()
 
-  const receipt = await receiptOfPayment(supabase, tenantId, paymentId)
-  if (receipt) return { error: `This payment is in accounting as receipt ${receipt.receipt_number}. Cancel that receipt first.` }
-
   const { error } = await supabase
     .from('payments')
     .delete()
@@ -231,6 +227,7 @@ export async function getCustomerBalance(customerId) {
     .select('total_amount')
     .eq('customer_id', customerId)
     .eq('tenant_id', tenantId)
+    .is('tax_invoice_id', null)
 
   if (challansError) {
     return { error: challansError.message }
