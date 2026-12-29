@@ -334,7 +334,7 @@ export async function getTenantAdmin(tenantId) {
 
   const { data: modules } = await service
     .from('tenant_modules')
-    .select('module, enabled, expires_at, notes, updated_at')
+    .select('module, enabled, notes, updated_at')
     .eq('tenant_id', tenantId)
 
   return { tenant, members: members || [], modules: modules || [] }
@@ -345,7 +345,7 @@ export async function getTenantAdmin(tenantId) {
  * ONLY write path to tenant_modules (the table has no tenant-writable RLS
  * policy), so tenants can never enable a paid module for themselves.
  */
-export async function setTenantModule(tenantId, module, { enabled, expiresAt = null, notes = null } = {}) {
+export async function setTenantModule(tenantId, module, { enabled, notes = null } = {}) {
   await requireSuperAdmin()
   const service = createServiceClient()
 
@@ -358,7 +358,6 @@ export async function setTenantModule(tenantId, module, { enabled, expiresAt = n
       tenant_id: tenantId,
       module,
       enabled: !!enabled,
-      expires_at: expiresAt || null,
       notes: notes || null,
       granted_by: user?.email || null,
       updated_at: new Date().toISOString(),

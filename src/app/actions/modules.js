@@ -11,10 +11,9 @@ import { redirect } from 'next/navigation'
 // (lib/request-context.js), so it costs no database request of its own.
 export const getTenantModules = cache(async () => {
   const rows = (await getCurrentMembership())?.tenants?.tenant_modules || []
-  const now = Date.now()
   return new Set(
     rows
-      .filter(m => m.enabled && (!m.expires_at || new Date(m.expires_at).getTime() > now))
+      .filter(m => m.enabled)
       .map(m => m.module)
   )
 })

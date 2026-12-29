@@ -22,7 +22,7 @@ async function load() {
   // modules (actions/modules.js).
   const { data, error } = await supabase
     .from('tenant_members')
-    .select('tenant_id, role, permissions, tenants(*, tenant_modules(module, enabled, expires_at))')
+    .select('tenant_id, role, permissions, tenants(*, tenant_modules(module, enabled))')
     .eq('user_id', claims.sub)
 
   return { user: { id: claims.sub, email: claims.email }, memberships: data || [], error }

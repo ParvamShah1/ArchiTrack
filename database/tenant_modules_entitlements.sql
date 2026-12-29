@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS tenant_modules (
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   module text NOT NULL,
   enabled boolean NOT NULL DEFAULT true,
-  -- NULL = no expiry; otherwise access ends at this instant
+  -- Not used any more: a module is on until a super-admin turns it off.
   expires_at timestamptz,
   granted_by text,
   notes text,
