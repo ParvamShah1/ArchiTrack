@@ -12,7 +12,7 @@ const today = () => new Date().toISOString().split('T')[0]
 
 const inputClass = 'w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent'
 
-export default function ReturnForm({ challan, lines, backHref }) {
+export default function ReturnForm({ challan, lines, backHref, invoiceNumber = null }) {
   const router = useRouter()
   const [quantities, setQuantities] = useState({})
   const [returnDate, setReturnDate] = useState(() => (today() < challan.date ? challan.date : today()))
@@ -159,12 +159,14 @@ export default function ReturnForm({ challan, lines, backHref }) {
             <p className="text-xs text-neutral-500 dark:text-neutral-400">The challan&apos;s whole-bill discount is applied in the same proportion.</p>
           )}
           <div className="flex justify-between pt-2 mt-2 border-t border-neutral-200 dark:border-neutral-800 text-base font-bold">
-            <dt>Credit to customer</dt>
+            <dt>{invoiceNumber ? 'Return value' : 'Credit to customer'}</dt>
             <dd className="text-violet-600 dark:text-violet-400">{money(totals.total_amount)}</dd>
           </div>
         </dl>
         <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-          {onLedger
+          {invoiceNumber
+            ? `Kept on this return only. Tax invoice ${invoiceNumber} and the customer’s balance stay the same.`
+            : onLedger
             ? 'This amount is credited on the customer’s ledger and lowers their pending balance. Transport and labour charges are not refunded.'
             : 'This receipt has no saved customer, so no ledger is changed. Settle any refund at the counter.'}
         </p>

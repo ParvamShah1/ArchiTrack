@@ -45,6 +45,7 @@ export default async function ChallanReturnPage({ params, searchParams }) {
 
       {canReturnAnything ? (
         <ReturnForm
+          invoiceNumber={taxInvoice?.invoice_number}
           challan={{
             id: challan.id,
             date: challan.date,
