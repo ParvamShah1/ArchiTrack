@@ -213,7 +213,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, copy }) {
         <p className="text-center font-bold text-[13px] mb-1">
           {creditNote ? 'Credit Note' : 'Tax Invoice'}{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
         </p>
-        {!creditNote && <p className="text-right italic text-[9px] mb-0.5">({copy.toUpperCase()})</p>}
+        {!creditNote && <p className="text-right italic text-[9px] leading-none mb-2">({copy.toUpperCase()})</p>}
 
         <table className="w-full border-collapse border border-black">
           <tbody>
