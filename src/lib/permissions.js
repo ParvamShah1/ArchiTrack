@@ -22,6 +22,7 @@ const OWNER_ONLY = []
 
 // `roles`: the non-owner roles that have it by default.
 // `feature`: only shown/used when that tenant feature is on (lib/features.js).
+// `paidModule`: only shown when the business has that paid module (lib/modules.js).
 // `col`: view | create | edit | delete go in the grid columns; the rest are
 // listed as extra switches under the module.
 export const PERMISSION_MODULES = [
@@ -115,6 +116,15 @@ export const PERMISSION_MODULES = [
       { key: 'code_to_code.create', col: 'create', label: 'Add panels and code orders', roles: ALL },
       { key: 'code_to_code.edit', col: 'edit', label: 'Edit panels', roles: ALL },
       { key: 'code_to_code.delete', col: 'delete', label: 'Delete panels and code orders', roles: ALL },
+    ],
+  },
+  {
+    key: 'accounting', label: 'Accounting', paidModule: 'accounting',
+    permissions: [
+      { key: 'accounting.view', col: 'view', label: 'See tax invoices', roles: ALL },
+      { key: 'accounting.create', col: 'create', label: 'Make tax invoices', roles: NOT_VIEWER },
+      { key: 'accounting.edit', col: 'edit', label: 'Edit tax invoices', roles: MANAGER },
+      { key: 'accounting.cancel', label: 'Cancel tax invoices', roles: OWNER_ONLY },
     ],
   },
   {

@@ -119,7 +119,19 @@ export const GST_UNITS = [
   { code: 'OTH', label: 'OTH - Others' },
 ]
 
-export const GST_RATES = [0, 0.25, 3, 5, 12, 18, 28]
+// Rates from 22 Sep 2025, when 12% and 28% ended and 40% came in.
+export const GST_RATES = [0, 0.25, 3, 5, 18, 40]
+const OLD_GST_RATES = [12, 28]
+
+/** Rates to offer in a dropdown; an old rate stays only where it's already saved. */
+export function gstRateOptions(current) {
+  const c = Number(current)
+  return OLD_GST_RATES.includes(c) ? [...GST_RATES, c].sort((a, b) => a - b) : GST_RATES
+}
+
+export function isGstRate(rate) {
+  return [...GST_RATES, ...OLD_GST_RATES].includes(Number(rate))
+}
 
 // ---------------------------------------------------------------------------
 // Indian financial year: 1 Apr - 31 Mar, formatted '26-27'
@@ -173,7 +185,7 @@ function indianWords(num) {
 
 /** "INR Ninety Six Lakh Thirty Two Thousand Only" (Tally-style) */
 export function amountInWords(amount) {
-  const value = Math.abs(Number(amount) || 0)
+  const value = round2(Math.abs(Number(amount) || 0))
   const rupees = Math.floor(value)
   const paise = Math.round((value - rupees) * 100)
   let out = `INR ${indianWords(rupees)}`
@@ -249,56 +261,4 @@ export function summariseInvoice(lines, igst = false) {
     total_amount,
     total_tax: round2(totals.cgst_amount + totals.sgst_amount + totals.igst_amount),
   }
-}
-
-// ---------------------------------------------------------------------------
-// Challan → invoice item merging
-// ---------------------------------------------------------------------------
-/**
- * Merges challan lines into invoice items.
- *
- * Same item at the SAME rate → one row with quantities added.
- * Same item at a DIFFERENT rate → kept as separate rows (a tax invoice cannot
- * average two agreed prices), and reported back so the UI can flag it.
- *
- * Returns { items, conflicts } where conflicts lists descriptions that ended up
- * on more than one row because their rates differed.
- */
-export function mergeChallanItems(challanLines) {
-  const norm = (t) => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ')
-  const byKey = new Map()
-  const ratesByDesc = new Map()
-
-  for (const line of challanLines) {
-    const desc = norm(line.description)
-    const rate = Number(line.rate) || 0
-    const unit = line.rate_unit === 'sqft' ? 'SQF'
-      : line.rate_unit === 'cft' ? 'CFT'
-      : line.rate_unit === 'rft' ? 'RFT'
-      : 'NOS'
-    const key = `${desc}|${rate}|${unit}`
-
-    if (!ratesByDesc.has(desc)) ratesByDesc.set(desc, new Set())
-    ratesByDesc.get(desc).add(rate)
-
-    const existing = byKey.get(key)
-    if (existing) {
-      existing.quantity += Number(line.quantity) || 0
-      existing.merged_from.push(line.id)
-    } else {
-      byKey.set(key, {
-        description: String(line.description || '').trim(),
-        quantity: Number(line.quantity) || 0,
-        rate,
-        unit,
-        merged_from: [line.id],
-      })
-    }
-  }
-
-  const conflicts = [...ratesByDesc.entries()]
-    .filter(([, rates]) => rates.size > 1)
-    .map(([desc, rates]) => ({ description: desc, rates: [...rates].sort((a, b) => a - b) }))
-
-  return { items: [...byKey.values()], conflicts }
 }

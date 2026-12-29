@@ -2,27 +2,58 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createSalesInvoice, getCustomerChallansForInvoice } from '@/app/actions/sales-invoices'
-import { INDIAN_STATES, GST_UNITS, GST_RATES, summariseInvoice, isInterState, amountInWords, mergeChallanItems } from '@/lib/gst'
+import { createSalesInvoice, updateSalesInvoice, getCustomerChallansForInvoice } from '@/app/actions/sales-invoices'
+import { INDIAN_STATES, GST_UNITS, gstRateOptions, summariseInvoice, isInterState, amountInWords } from '@/lib/gst'
+import { invoiceLinesFromChallans } from '@/lib/challan-invoice'
 import { todayLocal } from '@/lib/utils'
 import SearchableSelect from '@/components/searchable-select'
 import { Plus, Trash2, ChevronDown, FileText, AlertTriangle } from 'lucide-react'
 
-export default function CreateInvoiceForm({ customers, products, sellerStateCode }) {
+const MORE_FIELDS = [
+  ['delivery_note', 'Delivery Note'],
+  ['payment_terms', 'Mode/Terms of Payment'],
+  ['supplier_ref', "Supplier's Ref"],
+  ['other_references', 'Other Reference(s)'],
+  ['buyer_order_no', "Buyer's Order No."],
+  ['despatch_doc_no', 'Despatch Document No.'],
+  ['despatched_through', 'Despatched through'],
+  ['destination', 'Destination'],
+  ['terms_of_delivery', 'Terms of Delivery'],
+  ['eway_bill_no', 'e-Way Bill No.'],
+  ['transporter_name', 'Transporter Name'],
+  ['vehicle_no', 'Vehicle No.'],
+]
+const EXTRA_FIELDS = MORE_FIELDS.map(([name]) => name)
+
+/** New tax invoice, or with `invoice` a change to that one (its customer and challans stay). */
+export default function CreateInvoiceForm({ customers, products, sellerStateCode, invoice = null }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [showMore, setShowMore] = useState(false)
 
-  const [customerId, setCustomerId] = useState('')
-  const [invoiceDate, setInvoiceDate] = useState(todayLocal())
-  const [placeOfSupply, setPlaceOfSupply] = useState('')
-  const [items, setItems] = useState([])
-  const [extra, setExtra] = useState({})
+  const [customerId, setCustomerId] = useState(invoice?.customer_id || '')
+  const [invoiceDate, setInvoiceDate] = useState(invoice?.invoice_date || todayLocal())
+  const [placeOfSupply, setPlaceOfSupply] = useState(invoice?.place_of_supply_code || '')
+  const [items, setItems] = useState(() => (invoice?.sales_invoice_items || []).map(it => ({
+    key: it.id,
+    product_id: it.product_id,
+    description: it.description,
+    hsn_sac: it.hsn_sac,
+    unit: it.unit,
+    gst_rate: Number(it.gst_rate),
+    quantity: Number(it.quantity),
+    rate: Number(it.rate),
+    discount_percent: Number(it.discount_percent) || 0,
+    saved: true,
+  })))
+  const [extra, setExtra] = useState(() => Object.fromEntries(EXTRA_FIELDS.map(k => [k, invoice?.[k] || ''])))
   // Challan → invoice
   const [challans, setChallans] = useState([])
   const [loadingChallans, setLoadingChallans] = useState(false)
   const [selectedChallans, setSelectedChallans] = useState([])
+  // The ones whose items are on this invoice, whatever is ticked now
+  const [loadedChallans, setLoadedChallans] = useState([])
   const [rateConflicts, setRateConflicts] = useState([])
 
   const customer = customers.find(c => c.id === customerId) || null
@@ -36,7 +67,10 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
     setError(null)
     setChallans([])
     setSelectedChallans([])
+    setLoadedChallans([])
     setRateConflicts([])
+    // Another customer's challan items don't belong here
+    setItems(prev => prev.filter(it => !it.from_challan))
     if (!id) return
     setLoadingChallans(true)
     const rows = await getCustomerChallansForInvoice(id)
@@ -48,19 +82,16 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
     setSelectedChallans(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  // Pull the selected challans' lines in as invoice items.
-  // Same item + same rate merges (quantities added); same item at a different
-  // rate stays on its own row and is reported as a conflict.
+  // Pull the ticked challans' lines in as invoice items (lib/challan-invoice.js),
+  // replacing the ones loaded before. Rows added by hand stay.
   function loadFromChallans() {
-    const lines = challans
-      .filter(c => selectedChallans.includes(c.id))
-      .flatMap(c => (c.challan_items || []).map(li => ({ ...li, challan_number: c.challan_number })))
+    const picked = challans.filter(c => selectedChallans.includes(c.id))
+    const { items: merged, conflicts } = invoiceLinesFromChallans(picked)
+    if (merged.length === 0) return setError('Nothing to invoice on these challans: everything was returned.')
 
-    if (lines.length === 0) return
-
-    const { items: merged, conflicts } = mergeChallanItems(lines)
+    setLoadedChallans(picked.map(c => c.id))
     setRateConflicts(conflicts)
-    setItems(merged.map(m => ({
+    setItems(prev => [...prev.filter(it => !it.from_challan), ...merged.map(m => ({
       key: Date.now() + Math.random(),
       product_id: null,          // user picks a product to supply HSN/GST
       description: m.description,
@@ -69,13 +100,14 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       gst_rate: 18,
       quantity: m.quantity,
       rate: m.rate,
-      discount_percent: 0,
+      discount_percent: m.discount_percent,
       from_challan: true,
-    })))
+    }))])
     setError(null)
   }
 
-  // Picking a product on a row fills its HSN, unit and GST rate
+  // Picking a product on a row fills its HSN, unit and GST rate. A row from a
+  // challan or a saved invoice keeps its unit: its quantity is already in it.
   function applyProduct(key, productId) {
     const p = products.find(x => x.id === productId)
     if (!p) return
@@ -83,7 +115,7 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       ...it,
       product_id: p.id,
       hsn_sac: p.hsn_sac,
-      unit: p.unit,
+      unit: it.from_challan || it.saved ? it.unit : p.unit,
       gst_rate: Number(p.gst_rate),
     } : it))
   }
@@ -120,19 +152,21 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
     if (!customerId) return setError('Select a customer')
     if (items.length === 0) return setError('Add at least one item')
     if (items.some(it => !String(it.hsn_sac || '').trim())) {
-      return setError('Every item needs an HSN/SAC — pick a product for the highlighted rows')
+      return setError('Every item needs an HSN/SAC. Pick a product for the highlighted rows.')
     }
 
     setSaving(true)
     setError(null)
-    const result = await createSalesInvoice({
+    const payload = {
       customer_id: customerId,
       invoice_date: invoiceDate,
       place_of_supply_code: placeOfSupply,
-      items: items.map(({ key, from_challan, ...rest }) => rest),
-      source_challan_ids: selectedChallans,
+      items: items.map(({ key, from_challan, saved, ...rest }) => rest),
+      // Nothing left from the challans = not made from them
+      source_challan_ids: items.some(it => it.from_challan) ? loadedChallans : [],
       ...extra,
-    })
+    }
+    const result = invoice ? await updateSalesInvoice(invoice.id, payload) : await createSalesInvoice(payload)
     setSaving(false)
 
     if (result?.error) setError(result.error)
@@ -142,20 +176,8 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
   const input = 'w-full px-3 py-2 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand'
   const bigInput = 'w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand'
 
-  const MORE_FIELDS = [
-    ['delivery_note', 'Delivery Note'],
-    ['payment_terms', 'Mode/Terms of Payment'],
-    ['supplier_ref', "Supplier's Ref"],
-    ['other_references', 'Other Reference(s)'],
-    ['buyer_order_no', "Buyer's Order No."],
-    ['despatch_doc_no', 'Despatch Document No.'],
-    ['despatched_through', 'Despatched through'],
-    ['destination', 'Destination'],
-    ['terms_of_delivery', 'Terms of Delivery'],
-    ['eway_bill_no', 'e-Way Bill No.'],
-    ['transporter_name', 'Transporter Name'],
-    ['vehicle_no', 'Vehicle No.'],
-  ]
+  const unpriced = items.filter(it => !(Number(it.rate) > 0)).length
+  const showDiscount = items.some(it => Number(it.discount_percent) > 0)
 
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
@@ -163,7 +185,14 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div className="md:col-span-2">
           <label className="block text-sm font-medium mb-2">Buyer <span className="text-red-500">*</span></label>
-          {customers.length === 0 ? (
+          {invoice ? (
+            <p className="font-medium py-3">
+              {customer ? (customer.firm_name || customer.name) : (invoice.buyer_firm_name || invoice.buyer_name)}
+              <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400 mt-1">
+                Wrong customer? Cancel this invoice and make a new one.
+              </span>
+            </p>
+          ) : customers.length === 0 ? (
             <p className="text-sm text-red-600 dark:text-red-400 py-3">
               No accounting-enabled customers yet. Edit a customer and tick &ldquo;Use this customer for Accounting (GST)&rdquo;.
             </p>
@@ -207,15 +236,15 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       </div>
 
       {/* Build from challans */}
-      {customerId && (
+      {customerId && !invoice && (
         <div className="mb-6 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4">
           <div className="flex items-center gap-2 mb-1">
             <FileText size={16} className="text-brand" />
             <h3 className="font-semibold">Build from Challans</h3>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
-            Select challans to pull their items in. Identical items at the same rate are merged;
-            the same item at a different rate stays on its own line.
+            Brings in what each challan billed before GST: goods less returns, transport, labour and discounts.
+            GST is added on top.
           </p>
 
           {loadingChallans ? (
@@ -276,11 +305,11 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
         <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg">
           <p className="text-sm font-medium text-amber-800 dark:text-amber-300 flex items-center gap-2">
             <AlertTriangle size={16} />
-            Same item billed at different rates — kept on separate lines
+            Same item billed at different rates, kept on separate lines
           </p>
           <ul className="mt-1 text-xs text-amber-800 dark:text-amber-300 list-disc list-inside">
             {rateConflicts.map((c, i) => (
-              <li key={i}>{c.description} — ₹{c.rates.join(' and ₹')}</li>
+              <li key={i}>{c.description}: ₹{c.rates.join(' and ₹')}</li>
             ))}
           </ul>
         </div>
@@ -309,7 +338,7 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       {/* Items */}
       {items.length > 0 && (
         <div className="mb-6 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-x-auto">
-          <table className="w-full min-w-[720px]">
+          <table className="w-full min-w-[860px]">
             <thead className="bg-neutral-100 dark:bg-neutral-800">
               <tr>
                 <th className="px-3 py-2 text-left text-xs font-semibold">Description</th>
@@ -318,6 +347,7 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
                 <th className="px-2 py-2 text-center text-xs font-semibold w-24">Qty</th>
                 <th className="px-2 py-2 text-center text-xs font-semibold w-24">Unit</th>
                 <th className="px-2 py-2 text-right text-xs font-semibold w-28">Rate</th>
+                {showDiscount && <th className="px-2 py-2 text-center text-xs font-semibold w-24">Disc %</th>}
                 <th className="px-2 py-2 text-center text-xs font-semibold w-20">GST%</th>
                 <th className="px-2 py-2 text-right text-xs font-semibold w-28">Taxable</th>
                 <th className="px-2 py-2 w-12"></th>
@@ -356,12 +386,18 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
                       </select>
                     </td>
                     <td className="px-2 py-2 align-top">
-                      <input type="number" min="0" step="0.01" value={it.rate}
+                      <input type="number" min="0" step="any" value={it.rate}
                         onChange={e => updateItem(it.key, 'rate', e.target.value)} className={`${input} text-right`} required />
                     </td>
+                    {showDiscount && (
+                      <td className="px-2 py-2 align-top">
+                        <input type="number" min="0" max="100" step="any" value={it.discount_percent}
+                          onChange={e => updateItem(it.key, 'discount_percent', e.target.value)} className={`${input} text-center`} />
+                      </td>
+                    )}
                     <td className="px-2 py-2 align-top">
                       <select value={it.gst_rate} onChange={e => updateItem(it.key, 'gst_rate', e.target.value)} className={input}>
-                        {GST_RATES.map(r => <option key={r} value={r}>{r}</option>)}
+                        {gstRateOptions(it.gst_rate).map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </td>
                     <td className="px-2 py-2 align-top pt-4 text-right tabular-nums text-sm">
@@ -379,6 +415,12 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
             </tbody>
           </table>
         </div>
+      )}
+
+      {unpriced > 0 && (
+        <p className="mb-4 text-sm text-amber-700 dark:text-amber-400">
+          {unpriced} {unpriced === 1 ? 'item has' : 'items have'} no rate, so {unpriced === 1 ? 'it adds' : 'they add'} nothing to the total.
+        </p>
       )}
 
       {/* Totals */}
@@ -431,10 +473,10 @@ export default function CreateInvoiceForm({ customers, products, sellerStateCode
       <div className="flex flex-col sm:flex-row gap-3">
         <button type="submit" disabled={saving || items.length === 0}
           className="flex-1 flex items-center justify-center gap-2 bg-brand text-brand-contrast py-3 rounded-xl font-medium hover:bg-brand-dark transition-colors disabled:opacity-50">
-          <Plus size={20} />
-          {saving ? 'Creating...' : 'Create Invoice'}
+          {!invoice && <Plus size={20} />}
+          {saving ? 'Saving...' : invoice ? 'Save Changes' : 'Create Invoice'}
         </button>
-        <button type="button" onClick={() => router.push('/dashboard/accounting/sales')}
+        <button type="button" onClick={() => router.push(invoice ? `/dashboard/accounting/sales/${invoice.id}` : '/dashboard/accounting/sales')}
           className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors">
           Cancel
         </button>

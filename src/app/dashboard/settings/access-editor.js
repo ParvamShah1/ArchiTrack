@@ -36,7 +36,7 @@ export default function AccessEditor({ member, tenant, onClose, onSaved }) {
   const roleName = ROLE_LABEL[member.role] || member.role
 
   const modules = useMemo(() => PERMISSION_MODULES
-    .filter(m => !m.feature || isFeatureEnabled(tenant, m.feature))
+    .filter(m => (!m.feature || isFeatureEnabled(tenant, m.feature)) && (!m.paidModule || tenant?.modules?.includes(m.paidModule)))
     .map(m => ({
       ...m,
       permissions: m.permissions.filter(p =>

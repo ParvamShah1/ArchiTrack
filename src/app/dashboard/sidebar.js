@@ -24,7 +24,7 @@ const LINKS = [
   { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases', permission: 'purchases.view' },
   { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code', permission: 'code_to_code.view' },
   { href: '/dashboard/salespersons', label: 'Salespersons', icon: UserCheck, feature: 'salespersons', permission: 'salespersons.view' },
-  { href: '/dashboard/accounting', label: 'Accounting', icon: Calculator, module: 'accounting' },
+  { href: '/dashboard/accounting', label: 'Accounting', icon: Calculator, module: 'accounting', permission: 'accounting.view' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 

@@ -129,3 +129,5 @@ BEGIN
   RETURN p_fy || '/' || lpad(next_num::text, 4, '0');
 END;
 $function$;
+
+-- Edit, cancel and the delete rule: see sales_invoice_edit_cancel.sql (run after this file).

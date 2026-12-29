@@ -1,32 +1,19 @@
 'use server'
 
 import { cache } from 'react'
-import { createClient } from '@/lib/supabase/server'
-import { getTenantId } from '@/lib/tenant'
+import { getCurrentMembership } from '@/lib/request-context'
 import { redirect } from 'next/navigation'
 
 // Module keys live in @/lib/modules (a 'use server' file may only export
 // async functions, so constants can't live here).
 
-// Modules the current tenant has, as a Set. Cached per request.
+// Modules the current tenant has, as a Set. Comes with the membership read
+// (lib/request-context.js), so it costs no database request of its own.
 export const getTenantModules = cache(async () => {
-  const supabase = await createClient()
-  const tenantId = await getTenantId()
-  if (!tenantId) return new Set()
-
-  const { data, error } = await supabase
-    .from('tenant_modules')
-    .select('module, enabled, expires_at')
-    .eq('tenant_id', tenantId)
-
-  if (error) {
-    console.error('Error fetching tenant modules:', error)
-    return new Set()
-  }
-
+  const rows = (await getCurrentMembership())?.tenants?.tenant_modules || []
   const now = Date.now()
   return new Set(
-    (data || [])
+    rows
       .filter(m => m.enabled && (!m.expires_at || new Date(m.expires_at).getTime() > now))
       .map(m => m.module)
   )

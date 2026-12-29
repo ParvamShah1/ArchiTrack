@@ -38,6 +38,8 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
 
   return (
     <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5">
+      {/* Tells the action this form has the accounting section */}
+      <input type="hidden" name="accounting_section" value="1" />
       <label className="flex items-start gap-3 cursor-pointer">
         <input
           type="checkbox"

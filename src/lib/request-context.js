@@ -18,10 +18,11 @@ async function load() {
   if (!claims?.sub) return { user: null, memberships: [], error: null }
 
   // RLS only lets members read a business, so its record can come along with
-  // the membership: same rows as reading `tenants` separately.
+  // the membership: same rows as reading `tenants` separately. So can its paid
+  // modules (actions/modules.js).
   const { data, error } = await supabase
     .from('tenant_members')
-    .select('tenant_id, role, permissions, tenants(*)')
+    .select('tenant_id, role, permissions, tenants(*, tenant_modules(module, enabled, expires_at))')
     .eq('user_id', claims.sub)
 
   return { user: { id: claims.sub, email: claims.email }, memberships: data || [], error }

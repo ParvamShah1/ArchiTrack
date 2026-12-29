@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { getUserRole } from './auth'
 import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
-import { GST_UNITS } from '@/lib/gst'
+import { GST_UNITS, isGstRate } from '@/lib/gst'
 
 // Product master belongs to the paid accounting module; owners manage it.
 async function guard() {
@@ -47,7 +47,7 @@ function parseProduct(formData) {
   // HSN is 4/6/8 digits; SAC is 6 digits
   if (!/^[0-9]{4,8}$/.test(hsn_sac || '')) return { error: 'HSN/SAC must be 4 to 8 digits' }
   if (!GST_UNITS.some(u => u.code === unit)) return { error: 'Select a valid unit' }
-  if (!Number.isFinite(gst_rate) || gst_rate < 0 || gst_rate > 100) return { error: 'Select a valid GST rate' }
+  if (!isGstRate(gst_rate)) return { error: 'Select a valid GST rate' }
   return { product: { name, hsn_sac, unit, gst_rate } }
 }
 

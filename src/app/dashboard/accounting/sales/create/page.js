@@ -1,5 +1,6 @@
 import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
+import { requirePermissionPage } from '@/lib/permission-guard'
 import { getAccountingCustomers } from '@/app/actions/sales-invoices'
 import { getAccountingProducts } from '@/app/actions/accounting-products'
 import { getTenant } from '@/lib/tenant'
@@ -10,6 +11,7 @@ import CreateInvoiceForm from './create-invoice-form'
 
 export default async function CreateSalesInvoicePage() {
   await requireModule(MODULES.ACCOUNTING)
+  await requirePermissionPage('accounting.create', '/dashboard/accounting/sales')
 
   const [customers, products, tenant] = await Promise.all([
     getAccountingCustomers(),
@@ -38,8 +40,8 @@ export default async function CreateSalesInvoicePage() {
       {!sellerStateCode && (
         <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl">
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            Your business GSTIN is missing or invalid. Add it in Settings — it decides your state,
-            which determines CGST+SGST vs IGST on every invoice.
+            Your business GSTIN is missing or invalid. Add it in Settings. It gives your state,
+            which decides CGST + SGST or IGST on every invoice.
           </p>
         </div>
       )}

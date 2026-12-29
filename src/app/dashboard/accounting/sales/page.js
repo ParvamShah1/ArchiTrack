@@ -1,5 +1,6 @@
 import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
+import { can } from '@/lib/permission-guard'
 import { getSalesInvoices } from '@/app/actions/sales-invoices'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
@@ -9,7 +10,10 @@ export default async function SalesInvoicesPage({ searchParams }) {
   await requireModule(MODULES.ACCOUNTING)
 
   const params = await searchParams
-  const { data: invoices } = await getSalesInvoices({ page: params?.page })
+  const [{ data: invoices, page, hasMore }, canCreate] = await Promise.all([
+    getSalesInvoices({ page: params?.page }),
+    can('accounting.create'),
+  ])
 
   return (
     <div>
@@ -27,27 +31,31 @@ export default async function SalesInvoicesPage({ searchParams }) {
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">Sales</h1>
             <p className="text-neutral-600 dark:text-neutral-400 mt-1">GST tax invoices</p>
           </div>
-          <Link
-            href="/dashboard/accounting/sales/create"
-            className="flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
-            <Plus size={20} />
-            New Invoice
-          </Link>
+          {canCreate && (
+            <Link
+              href="/dashboard/accounting/sales/create"
+              className="flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
+            >
+              <Plus size={20} />
+              New Invoice
+            </Link>
+          )}
         </div>
       </div>
 
       {invoices.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
           <FileText size={48} className="mx-auto text-neutral-400 dark:text-neutral-500 mb-4" />
-          <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-4">No tax invoices yet</p>
-          <Link
-            href="/dashboard/accounting/sales/create"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
-          >
-            <Plus size={20} />
-            Create First Invoice
-          </Link>
+          <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-4">{page > 1 ? 'No more invoices' : 'No tax invoices yet'}</p>
+          {canCreate && page === 1 && (
+            <Link
+              href="/dashboard/accounting/sales/create"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors"
+            >
+              <Plus size={20} />
+              Create First Invoice
+            </Link>
+          )}
         </div>
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden">
@@ -57,7 +65,10 @@ export default async function SalesInvoicesPage({ searchParams }) {
               <Link key={inv.id} href={`/dashboard/accounting/sales/${inv.id}`} className="block p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono font-semibold">{inv.invoice_number}</p>
+                    <p className="font-mono font-semibold">
+                      {inv.invoice_number}
+                      {inv.status === 'cancelled' && <span className="ml-2 font-sans text-xs font-medium text-red-600 dark:text-red-400">Cancelled</span>}
+                    </p>
                     <p className="text-neutral-900 dark:text-neutral-100 truncate">
                       {inv.buyer_firm_name || inv.buyer_name}
                     </p>
@@ -66,7 +77,7 @@ export default async function SalesInvoicesPage({ searchParams }) {
                       {inv.is_igst && <span className="ml-2 text-xs">IGST</span>}
                     </p>
                   </div>
-                  <p className="flex-shrink-0 font-semibold tabular-nums">
+                  <p className={`flex-shrink-0 font-semibold tabular-nums ${inv.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>
                     ₹{Number(inv.total_amount).toLocaleString('en-IN')}
                   </p>
                 </div>
@@ -93,6 +104,7 @@ export default async function SalesInvoicesPage({ searchParams }) {
                       <Link href={`/dashboard/accounting/sales/${inv.id}`} className="hover:text-brand">
                         {inv.invoice_number}
                       </Link>
+                      {inv.status === 'cancelled' && <span className="ml-2 font-sans text-xs font-medium text-red-600 dark:text-red-400">Cancelled</span>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">{formatDate(inv.invoice_date)}</td>
                     <td className="px-6 py-4">{inv.buyer_firm_name || inv.buyer_name}</td>
@@ -100,7 +112,7 @@ export default async function SalesInvoicesPage({ searchParams }) {
                       {inv.buyer_gstin || '—'}
                       {inv.is_igst && <span className="ml-2 text-xs text-neutral-500">IGST</span>}
                     </td>
-                    <td className="px-6 py-4 text-right font-semibold tabular-nums whitespace-nowrap">
+                    <td className={`px-6 py-4 text-right font-semibold tabular-nums whitespace-nowrap ${inv.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>
                       ₹{Number(inv.total_amount).toLocaleString('en-IN')}
                     </td>
                   </tr>
@@ -108,6 +120,14 @@ export default async function SalesInvoicesPage({ searchParams }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {(page > 1 || hasMore) && (
+        <div className="mt-4 flex items-center justify-between text-sm">
+          {page > 1 ? <Link href={`/dashboard/accounting/sales?page=${page - 1}`} className="px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium">Newer</Link> : <span />}
+          <span className="text-neutral-600 dark:text-neutral-400">Page {page}</span>
+          {hasMore ? <Link href={`/dashboard/accounting/sales?page=${page + 1}`} className="px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium">Older</Link> : <span />}
         </div>
       )}
     </div>

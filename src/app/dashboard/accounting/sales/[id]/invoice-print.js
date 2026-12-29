@@ -164,9 +164,15 @@ function InvoiceTemplate({ invoice, tenant }) {
   }
   const hsnRows = [...byHsn.values()]
   const totalTax = Number(invoice.cgst_amount) + Number(invoice.sgst_amount) + Number(invoice.igst_amount)
-  const totalQty = items.reduce((s, i) => s + (Number(i.quantity) || 0), 0)
+  // Adding sq.ft to pieces means nothing: total only when every line has one unit
+  const totalQty = new Set(items.map(i => i.unit)).size === 1
+    ? `${Math.round(items.reduce((s, i) => s + (Number(i.quantity) || 0), 0) * 1000) / 1000} ${items[0].unit}`
+    : ''
+  const hasDiscount = items.some(i => Number(i.discount_percent) > 0)
+  const span = hasDiscount ? 6 : 5
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const fmtRate = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
   const dt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '')
 
   const cell = 'border border-black px-1.5 py-1 align-top'
@@ -186,7 +192,9 @@ function InvoiceTemplate({ invoice, tenant }) {
   return (
     <div className="print-invoice w-max min-w-full bg-white text-black p-4 print:p-0">
       <div className="min-w-[180mm] max-w-[190mm] mx-auto text-[10px] leading-snug">
-        <p className="text-center font-bold text-[13px] mb-1">Tax Invoice</p>
+        <p className="text-center font-bold text-[13px] mb-1">
+          Tax Invoice{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
+        </p>
 
         <table className="w-full border-collapse border border-black">
           <tbody>
@@ -253,6 +261,7 @@ function InvoiceTemplate({ invoice, tenant }) {
               <th className={`${cell} w-[22mm] text-center font-bold`}>Quantity</th>
               <th className={`${cell} w-[20mm] text-center font-bold`}>Rate</th>
               <th className={`${cell} w-[12mm] text-center font-bold`}>per</th>
+              {hasDiscount && <th className={`${cell} w-[14mm] text-center font-bold`}>Disc. %</th>}
               <th className={`${cell} w-[26mm] text-center font-bold`}>Amount</th>
             </tr>
           </thead>
@@ -263,8 +272,9 @@ function InvoiceTemplate({ invoice, tenant }) {
                 <td className={`${cell} font-semibold`}>{it.description}</td>
                 <td className={`${cell} text-center`}>{it.hsn_sac}</td>
                 <td className={`${cell} text-right`}>{Number(it.quantity)} {it.unit}</td>
-                <td className={`${cell} text-right`}>{fmt(it.rate)}</td>
+                <td className={`${cell} text-right`}>{fmtRate(it.rate)}</td>
                 <td className={`${cell} text-center`}>{it.unit}</td>
+                {hasDiscount && <td className={`${cell} text-right`}>{Number(it.discount_percent) > 0 ? fmt(it.discount_percent) : ''}</td>}
                 <td className={`${cell} text-right font-semibold`}>{fmt(it.taxable_value)}</td>
               </tr>
             ))}
@@ -273,25 +283,26 @@ function InvoiceTemplate({ invoice, tenant }) {
             <tr style={{ height: '18mm' }}>
               <td className={cell}></td><td className={cell}></td><td className={cell}></td>
               <td className={cell}></td><td className={cell}></td><td className={cell}></td><td className={cell}></td>
+              {hasDiscount && <td className={cell}></td>}
             </tr>
 
             {/* tax lines */}
             {igst ? (
               <tr>
                 <td className={cell}></td>
-                <td className={`${cell} text-right italic`} colSpan={5}>Output IGST</td>
+                <td className={`${cell} text-right italic`} colSpan={span}>Output IGST</td>
                 <td className={`${cell} text-right`}>{fmt(invoice.igst_amount)}</td>
               </tr>
             ) : (
               <>
                 <tr>
                   <td className={cell}></td>
-                  <td className={`${cell} text-right italic`} colSpan={5}>Output CGST</td>
+                  <td className={`${cell} text-right italic`} colSpan={span}>Output CGST</td>
                   <td className={`${cell} text-right`}>{fmt(invoice.cgst_amount)}</td>
                 </tr>
                 <tr>
                   <td className={cell}></td>
-                  <td className={`${cell} text-right italic`} colSpan={5}>Output SGST</td>
+                  <td className={`${cell} text-right italic`} colSpan={span}>Output SGST</td>
                   <td className={`${cell} text-right`}>{fmt(invoice.sgst_amount)}</td>
                 </tr>
               </>
@@ -299,7 +310,7 @@ function InvoiceTemplate({ invoice, tenant }) {
             {Math.abs(Number(invoice.round_off)) >= 0.01 && (
               <tr>
                 <td className={cell}></td>
-                <td className={`${cell} text-right italic`} colSpan={5}>Round Off</td>
+                <td className={`${cell} text-right italic`} colSpan={span}>Round Off</td>
                 <td className={`${cell} text-right`}>{fmt(invoice.round_off)}</td>
               </tr>
             )}
@@ -308,7 +319,7 @@ function InvoiceTemplate({ invoice, tenant }) {
               <td className={cell}></td>
               <td className={`${cell} text-right`} colSpan={2}>Total</td>
               <td className={`${cell} text-right`}>{totalQty}</td>
-              <td className={cell}></td><td className={cell}></td>
+              <td className={cell}></td><td className={cell}></td>{hasDiscount && <td className={cell}></td>}
               <td className={`${cell} text-right`}>₹ {fmt(invoice.total_amount)}</td>
             </tr>
           </tbody>

@@ -24,17 +24,19 @@ async function saveAccountingOpeningBalance(supabase, tenantId, customerId, form
   const amount = parseFloat(formData.get('accounting_ob_amount')) || 0
   const date = formData.get('accounting_ob_date') || new Date().toISOString().split('T')[0]
 
-  const wanted = isAccounting && (type === 'debit' || type === 'credit') && amount > 0
+  // Section not on the form (accounting is off for the business), or the customer
+  // was unticked: leave the saved balance alone, so it is there when it's back on.
+  if (!isAccounting) return null
 
-  if (!wanted) {
-    // Clear any previous accounting opening balance
-    await supabase
+  if ((type !== 'debit' && type !== 'credit') || amount <= 0) {
+    // "None" picked: clear any previous accounting opening balance
+    const { error } = await supabase
       .from('party_opening_balances')
       .delete()
       .eq('tenant_id', tenantId)
       .eq('customer_id', customerId)
       .eq('ledger', 'accounting')
-    return null
+    return error ? error.message : null
   }
 
   const { error } = await supabase
@@ -56,9 +58,11 @@ async function saveAccountingOpeningBalance(supabase, tenantId, customerId, form
  * Builds the accounting (GST party) fields from a submitted form.
  * Returns { error } when the customer is marked for accounting but the details
  * are incomplete/invalid, or when the tenant doesn't have the module.
- * Tenants without the module always get is_accounting = false.
+ * A form without the accounting section (module off) changes none of these.
  */
 async function accountingFieldsFrom(formData) {
+  if (!formData.has('accounting_section')) return { fields: {} }
+
   const wantsAccounting = formData.get('is_accounting') === 'true'
   if (!wantsAccounting) {
     // Explicitly cleared so un-ticking the box on edit takes effect

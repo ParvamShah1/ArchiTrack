@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addAccountingProduct, updateAccountingProduct, deleteAccountingProduct } from '@/app/actions/accounting-products'
-import { GST_UNITS, GST_RATES } from '@/lib/gst'
+import { GST_UNITS, gstRateOptions } from '@/lib/gst'
 import { Package, Plus, Trash2, Pencil, X } from 'lucide-react'
 
 export default function AccountingProductsEditor({ products = [] }) {
@@ -173,7 +173,7 @@ export default function AccountingProductsEditor({ products = [] }) {
                 defaultValue={editing?.gst_rate != null ? String(Number(editing.gst_rate)) : '18'}
                 className={inputClass}
               >
-                {GST_RATES.map(r => <option key={r} value={r}>{r}%</option>)}
+                {gstRateOptions(editing?.gst_rate).map(r => <option key={r} value={r}>{r}%</option>)}
               </select>
             </div>
           </div>
