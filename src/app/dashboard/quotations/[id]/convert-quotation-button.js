@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowRightLeft, Check, ChevronDown, FileText, UserX } from 'lucide-react'
 import { convertQuotation } from '@/app/actions/quotations'
 
-export default function ConvertQuotationButton({ quotationId, alreadyConverted }) {
+export default function ConvertQuotationButton({ quotationId, alreadyConverted, walkinEnabled = true }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -73,6 +73,7 @@ export default function ConvertQuotationButton({ quotationId, alreadyConverted }
               <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Customer delivery note. Next challan number used.</div>
             </div>
           </button>
+          {walkinEnabled && (<>
           <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
           <button
             type="button"
@@ -85,6 +86,7 @@ export default function ConvertQuotationButton({ quotationId, alreadyConverted }
               <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Cash sale receipt — no customer ledger linkage.</div>
             </div>
           </button>
+          </>)}
         </div>
       )}
     </div>

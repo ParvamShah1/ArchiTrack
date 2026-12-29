@@ -1,5 +1,4 @@
 import { getCreditorsPage } from '@/app/actions/creditors'
-import { getUserRole } from '@/app/actions/auth'
 import CreditorsList from './creditors-list'
 
 export default async function CreditorsPage({ searchParams }) {
@@ -7,10 +6,7 @@ export default async function CreditorsPage({ searchParams }) {
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
   const q = resolvedSearchParams?.q || ''
 
-  const [creditorsPage, userRole] = await Promise.all([
-    getCreditorsPage({ page, search: q }),
-    getUserRole(),
-  ])
+  const creditorsPage = await getCreditorsPage({ page, search: q })
 
   return (
     <div>
@@ -24,7 +20,6 @@ export default async function CreditorsPage({ searchParams }) {
         totalCount={creditorsPage.count}
         pageSize={creditorsPage.pageSize}
         hasSearch={!!q}
-        userRole={userRole}
       />
     </div>
   )

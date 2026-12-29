@@ -48,6 +48,13 @@ All data mutations and queries go through Server Actions (`'use server'`). Each 
 - `owner` has same permissions as `manager` but cannot be removed
 - Dashboard sales reports are manager/owner-only
 
+### Per-staff access (permissions)
+The owner can change what each non-owner member may see and do (Settings → Team → Access). `src/lib/permissions.js` lists every permission (`module.action`, e.g. `challans.delete`) with its **default per role, which is exactly what that role could do before** — a member with nothing custom behaves as their role always did. Only the boxes that differ from the role default are stored, in `tenant_members.permissions` (JSON, NULL = role defaults; written server-side only — a DB trigger stops logged-in users changing `role`/`permissions` directly).
+- Server: `permissionError('challans.edit')` in actions, `requirePermissionPage(...)` / `can(...)` / `getPermissions()` in pages and layouts (`src/lib/permission-guard.js`). **Check a permission, not a role**, for anything in that list; hiding a button is never the only protection.
+- Client: `const can = useCan()` (`src/components/permissions-context.js`, set by the dashboard layout).
+- Owner always has everything. A module's `view` off switches off the rest of that module. Settings, team and challan headers stay owner-only (role check).
+- New feature → add its permissions to `PERMISSION_MODULES` with role defaults; the Access screen picks them up.
+
 ### Route Structure
 All app routes are under `src/app/`:
 - `/login` — auth page (generic branding)
@@ -70,10 +77,18 @@ SQL migrations live in `database/`. Core tables (all with `tenant_id`):
 - `product_config` — per-tenant measurement/thickness/grade options
 - `companies`, `inventory`, `customers`, `challans`, `challan_items`, `payments`, `sites`, `laminate_entries`
 
-All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe).
+All tables use UUID primary keys and have RLS enabled for authenticated users. Challan numbers are per-tenant unique, generated via `next_challan_number()` PostgreSQL function with advisory locks (race-safe). 999 opens the next letter book; a shop already counting past 999 in plain numbers carries on from its latest run (`database/challan_number_follows_shop_series.sql`).
+
+### Warehouses
+Tenants can split stock across multiple warehouses (`warehouses` table, `inventory.warehouse_id`). The catalog (product config, companies) is shared; only quantities differ per warehouse. Every tenant has one default warehouse (seeded as "Main"); a DB trigger fills `warehouse_id` on inserts that omit it, so older code paths keep working. `inventory-generator.js` fills the config cross product for every warehouse × company. Stock moves between warehouses go through `transferStock` in `warehouses.js` and are logged in `stock_transfers`. Warehouse UI (selector, Transfer button) only appears when a tenant has more than one warehouse. Challan/quotation items reference the warehouse-specific inventory row; nothing warehouse-related is stored on them.
+
+### Pending goods on challans
+For businesses with Purchase orders on (`isPendingItemsEnabled()` in `src/lib/pending-items.js`; no separate switch). A challan line's `quantity` is the full order and is what's billed; `pending_quantity` is the part still to be delivered. **Stock only ever moves by `deliveredQty(line)` (quantity − pending_quantity)**: use it, not `quantity`, anywhere a challan line touches stock or returns. `deliverPending()` lowers `pending_quantity` and the stock without billing. The older `pending_items` table holds lines that aren't billed yet (added by hand, or from before this); those are billed by making a challan for them.
+
+The printed challan takes its lines from `printedLines()`: without prices it lists only what was delivered; once a pending line has an amount, it keeps every line with an ordered / delivered / pending note.
 
 ### Product Types & Constants
-Default measurements, thicknesses, and grades are in `src/lib/constants.js` (used as fallback). Per-tenant config is stored in `product_config` table and read by `inventory-generator.js`. **All four product types (Plywood, Board, MDF, Flexi) use companies** — every inventory row is tied to a `company_id`, and each product type has its own "Manage Companies" screen at `/dashboard/inventory/[slug]/companies`. Dimensions vary per type: Plywood/Board use measurement × thickness; MDF/Flexi use grade × thickness (no measurement). **Legacy caveat:** the `onboard.js` seed pre-creates MDF + Flexi rows with `company_id = NULL` using the constants. Those legacy rows are invisible in the new company-grouped view but preserve any pre-existing stock for tenants migrated from the single-tenant era — don't bulk-delete them without checking quantities. The inventory page self-heals at view time: any company that has zero inventory rows triggers `generateInventoryForCompany` so the grid never appears blank after a company is added.
+Default measurements, thicknesses, and grades are in `src/lib/constants.js` (used as fallback). Per-tenant config is stored in `product_config` table and read by `inventory-generator.js`. **All four product types (Plywood, Board, MDF, Flexi) use companies** — every inventory row is tied to a `company_id`, and each product type has its own "Manage Companies" screen at `/dashboard/inventory/[slug]/companies`. Dimensions vary per type: Plywood/Board use measurement × thickness; MDF/Flexi use grade × thickness (no measurement). **Legacy caveat:** the `onboard.js` seed pre-creates MDF + Flexi rows with `company_id = NULL` using the constants. Those legacy rows are invisible in the new company-grouped view but preserve any pre-existing stock for tenants migrated from the single-tenant era — don't bulk-delete them without checking quantities. Item names are built by `realItemName()` in `src/lib/item-name-key.js` (company + type + grade + size + thickness); a company with `show_name_on_items = false` (placeholder like "Sample Set") is left out — select `company:companies(name, show_name_on_items)` wherever you build one, and the SQL `po_line_name` follows the same rule. The inventory page self-heals at view time: any company that has zero inventory rows triggers `generateInventoryForCompany` so the grid never appears blank after a company is added.
 
 ## Key Patterns
 

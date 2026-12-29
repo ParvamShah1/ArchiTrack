@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
-import { getUserRole } from './auth'
+import { can } from '@/lib/permission-guard'
 import {
   istStartOfMonth,
   istStartOfPrevMonth,
@@ -28,10 +28,11 @@ import {
 export async function getDashboardStats() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const role = await getUserRole()
-  const isManager = role === 'owner'
+  // Money owed is part of the customer ledger
+  const isManager = await can('customers.ledger')
 
   if (!tenantId) return null
+  if (!(await can('dashboard.view'))) return null
 
   const now = new Date()
   const startOfMonth = istStartOfMonth(now)

@@ -1,5 +1,6 @@
 import { getSite, deleteSite } from '@/app/actions/sites'
 import { getTenant } from '@/lib/tenant'
+import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, MapPin, User, Edit, Trash2 } from 'lucide-react'
@@ -10,22 +11,26 @@ import ShareSitePdfButton from './share-site-pdf-button'
 
 export default async function SiteDetailsPage({ params }) {
   const { id } = await params
-  const [site, tenant] = await Promise.all([getSite(id), getTenant()])
+  const [site, tenant, perms] = await Promise.all([getSite(id), getTenant(), getPermissions()])
 
   if (!site) {
     notFound()
   }
+
+  // Back goes to this customer's site list, so their other sites are one tap away
+  const customerId = site.customer_id || site.customer?.id
+  const sitesBackHref = customerId ? `/dashboard/sites?customer=${encodeURIComponent(customerId)}` : '/dashboard/sites'
 
   return (
     <div>
       {/* Header */}
       <div className="mb-8">
         <Link
-          href="/dashboard/sites"
+          href={sitesBackHref}
           className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
-          Back to Sites
+          {customerId ? `Back to ${site.customer?.name ? `${site.customer.name}'s` : 'customer'} sites` : 'Back to Sites'}
         </Link>
         
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
@@ -36,6 +41,7 @@ export default async function SiteDetailsPage({ params }) {
 
           <div className="flex flex-wrap gap-2">
             <ShareSitePdfButton site={site} tenant={tenant} />
+            {perms['sites.edit'] && (
             <Link
               href={`/dashboard/sites/${id}/edit`}
               className="flex items-center gap-2 px-4 py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -43,7 +49,8 @@ export default async function SiteDetailsPage({ params }) {
               <Edit size={16} />
               Edit Site
             </Link>
-            <DeleteSiteButton siteId={id} flatNumber={site.flat_number} />
+            )}
+            {perms['sites.delete'] && <DeleteSiteButton siteId={id} flatNumber={site.flat_number} backHref={sitesBackHref} />}
           </div>
         </div>
       </div>

@@ -2,56 +2,99 @@ import { getInventory } from '@/app/actions/inventory'
 import { getCompanies } from '@/app/actions/companies'
 import { getProductTypeBySlug } from '@/app/actions/product-types'
 import { getProductConfig } from '@/app/actions/product-config'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
+import { getWarehouses } from '@/app/actions/warehouses'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
+import { getStockLevelMap } from '@/app/actions/stock-levels'
+import { productKey } from '@/lib/item-name-key'
 import Link from 'next/link'
 import { ArrowLeft, Package } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import ProductInventoryView from './product-inventory-view'
 
-export default async function ProductInventoryPage({ params }) {
+export default async function ProductInventoryPage({ params, searchParams }) {
   const { slug } = await params
+  // ?company=<id>: opened from the Inventory master search
+  const initialCompanyId = (await searchParams)?.company || ''
   const productType = await getProductTypeBySlug(slug)
 
   if (!productType) notFound()
 
-  const [initialInventory, companies, config, userRole] = await Promise.all([
+  const [initialInventory, companies, config, perms, tenant, warehouses] = await Promise.all([
     getInventory(),
     getCompanies(productType.name),
     getProductConfig(productType.name),
-    getUserRole(),
+    getPermissions(),
+    getTenant(),
+    getWarehouses(),
   ])
-  const isViewer = userRole === 'viewer'
+  const isViewer = !perms['inventory.edit']
 
   let inventory = initialInventory
 
-  // Self-heal: if any company for this product type has 0 inventory rows, run
-  // the generator for it. This catches companies that were created when the
-  // tenant's product_config still had empty grades/thicknesses (generator
-  // emitted 0 rows). Subsequent visits auto-fill the grid.
-  const companyIdsWithItems = new Set(
-    inventory.filter(i => i.product_type === productType.name && i.company_id).map(i => i.company_id)
-  )
-  const missingCompanies = companies.filter(c => !companyIdsWithItems.has(c.id))
-  if (missingCompanies.length > 0) {
-    const { generateInventoryForCompany } = await import('@/app/actions/inventory-generator')
-    for (const c of missingCompanies) {
-      await generateInventoryForCompany(c.id, productType.name)
+  // Self-heal: make sure every company has a row for every combination in the
+  // current product_config. Covers companies created before a size/thickness/
+  // grade was added in settings (and companies created while config was still
+  // empty). Rows are passed in from the fetch above, so on a normal visit this
+  // costs no extra queries and writes nothing.
+  if (companies.length > 0 && config && warehouses.length > 0) {
+    const { syncInventoryForCompany } = await import('@/app/actions/inventory-generator')
+    const rowsByCompany = new Map()
+    for (const i of inventory) {
+      if (i.product_type !== productType.name || !i.company_id) continue
+      if (!rowsByCompany.has(i.company_id)) rowsByCompany.set(i.company_id, [])
+      rowsByCompany.get(i.company_id).push(i)
     }
-    inventory = await getInventory()
+    let changed = false
+    for (const c of companies) {
+      const result = await syncInventoryForCompany(c.id, productType.name, null, {
+        config,
+        warehouses,
+        existingRows: rowsByCompany.get(c.id) || [],
+      })
+      if (!result.error && (result.added || result.migrated || result.removed)) changed = true
+    }
+    if (changed) inventory = await getInventory()
   }
 
   const filteredInventory = inventory.filter(item => item.product_type === productType.name)
 
-  const byCompany = filteredInventory.reduce((acc, item) => {
+  // warehouse → company → items. Rows with no warehouse (pre-migration
+  // inserts) are shown under the default warehouse.
+  const defaultWarehouse = warehouses.find(w => w.is_default) || warehouses[0]
+  const byWarehouse = {}
+  for (const w of warehouses) {
+    byWarehouse[w.id] = { id: w.id, name: w.name, is_default: w.is_default, companies: {} }
+  }
+  for (const item of filteredInventory) {
     const companyId = item.company_id
-    if (!companyId) return acc
-    const companyName = item.company?.name || 'Unknown'
-    if (!acc[companyId]) {
-      acc[companyId] = { id: companyId, name: companyName, items: [] }
+    if (!companyId) continue
+    const whId = item.warehouse_id || defaultWarehouse?.id
+    const bucket = byWarehouse[whId]
+    if (!bucket) continue
+    if (!bucket.companies[companyId]) {
+      bucket.companies[companyId] = { id: companyId, name: item.company?.name || 'Unknown', items: [] }
     }
-    acc[companyId].items.push(item)
-    return acc
-  }, {})
+    bucket.companies[companyId].items.push(item)
+  }
+
+  // Stock alerts (wholesale feature): levels per product and the total stock of
+  // each product over all warehouses, to colour low / out-of-stock cells.
+  let stockLevels = null
+  let stockTotals = null
+  if (isFeatureEnabled(tenant, 'stock_alerts')) {
+    stockLevels = await getStockLevelMap()
+    if (stockLevels && Object.keys(stockLevels).length) {
+      stockTotals = {}
+      for (const item of filteredInventory) {
+        const k = productKey(item)
+        if (k in stockLevels) stockTotals[k] = (stockTotals[k] || 0) + (Number(item.quantity) || 0)
+      }
+    } else {
+      stockLevels = null
+    }
+  }
 
   const measurements = config?.measurements || []
   const thicknesses = config?.thicknesses || []
@@ -91,13 +134,19 @@ export default async function ProductInventoryPage({ params }) {
       </div>
 
       <ProductInventoryView
-        groupedData={byCompany}
+        warehouses={warehouses}
+        groupedData={byWarehouse}
         measurements={measurements}
         thicknesses={thicknesses}
         grades={grades}
         productType={productType.name}
         slug={slug}
         isViewer={isViewer}
+        canTransfer={perms['inventory.transfer']}
+        tenant={tenant}
+        stockLevels={stockLevels}
+        stockTotals={stockTotals}
+        initialCompanyId={typeof initialCompanyId === 'string' ? initialCompanyId : ''}
       />
     </div>
   )

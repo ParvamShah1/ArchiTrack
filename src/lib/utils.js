@@ -44,3 +44,32 @@ export function autoGrowTextarea(el) {
   node.style.height = 'auto'
   node.style.height = `${node.scrollHeight}px`
 }
+/**
+ * Resolves which header a document prints under.
+ *
+ * A tenant can trade under more than one shop name; a document may point at a
+ * `letterhead`. Blank letterhead fields inherit the tenant's, so a header can
+ * override just the name. The logo is deliberately three-state: `show_logo`
+ * false prints NO logo (distinct from "not set", which inherits).
+ */
+export function resolveLetterhead(tenant, letterhead) {
+  if (!letterhead) {
+    return {
+      businessName: tenant?.business_name || tenant?.name || 'Business Name',
+      address: tenant?.address || '',
+      phone: tenant?.phone || '',
+      gstin: tenant?.gstin || '',
+      logoUrl: tenant?.logo_url || '',
+    }
+  }
+
+  return {
+    businessName: letterhead.business_name || tenant?.business_name || tenant?.name || 'Business Name',
+    address: letterhead.address ?? tenant?.address ?? '',
+    phone: letterhead.phone ?? tenant?.phone ?? '',
+    gstin: letterhead.gstin ?? tenant?.gstin ?? '',
+    logoUrl: letterhead.show_logo === false
+      ? ''
+      : (letterhead.logo_url || tenant?.logo_url || ''),
+  }
+}

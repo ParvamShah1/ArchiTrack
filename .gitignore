@@ -42,3 +42,8 @@ next-env.d.ts
 
 .claude
 
+
+# brag launch-video tool (output videos, installed skill, lock file)
+/brag-output/
+/.agents/
+/skills-lock.json

@@ -8,7 +8,8 @@ import {
   PLYWOOD_MEASUREMENTS, PLYWOOD_THICKNESS,
   BOARD_MEASUREMENTS, BOARD_THICKNESS,
   MDF_COLORS, MDF_THICKNESS,
-  FLEXI_TYPES, FLEXI_THICKNESS
+  FLEXI_TYPES, FLEXI_THICKNESS,
+  DEFAULT_PANEL_CATEGORIES
 } from '@/lib/constants'
 
 export async function createTenantAndOnboard(formData) {
@@ -143,6 +144,29 @@ export async function createTenantAndOnboard(formData) {
 
   if (configError) {
     console.error('Error creating product config:', configError)
+  }
+
+  // Create default Code to Code panel categories. These are ordinary rows —
+  // the owner can add or delete any of them from Settings.
+  const { error: categoriesError } = await serviceClient
+    .from('panel_categories')
+    .insert(DEFAULT_PANEL_CATEGORIES.map((name, index) => ({
+      tenant_id: tenant.id,
+      name,
+      sort_order: index,
+    })))
+
+  if (categoriesError) {
+    console.error('Error creating panel categories:', categoriesError)
+  }
+
+  // Every business starts with one warehouse. More can be added in Settings.
+  const { error: warehouseError } = await serviceClient
+    .from('warehouses')
+    .insert([{ tenant_id: tenant.id, name: 'Main', is_default: true }])
+
+  if (warehouseError) {
+    console.error('Error creating default warehouse:', warehouseError)
   }
 
   // Inventory is no longer pre-seeded. All four product types use companies now,

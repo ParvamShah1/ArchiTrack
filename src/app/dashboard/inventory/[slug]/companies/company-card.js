@@ -43,6 +43,11 @@ export default function CompanyCard({ company, slug }) {
           </button>
         </div>
       </div>
+      {company.show_name_on_items === false && (
+        <p className="mb-2 inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
+          Name hidden on items
+        </p>
+      )}
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
         Created {new Date(company.created_at).toLocaleDateString()}
       </p>

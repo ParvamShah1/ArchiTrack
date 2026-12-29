@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { formatDate } from '@/lib/utils'
 import { Trash2 } from 'lucide-react'
 
-export default function CreditorPaymentHistory({ payments, creditorId }) {
+export default function CreditorPaymentHistory({ payments, creditorId, canDelete = true }) {
   const [deletingId, setDeletingId] = useState(null)
   const router = useRouter()
 
@@ -51,6 +51,7 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{payment.notes}</p>
             )}
           </div>
+          {canDelete && (
           <button
             onClick={() => handleDelete(payment.id)}
             disabled={deletingId === payment.id}
@@ -59,6 +60,7 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
           >
             <Trash2 size={18} />
           </button>
+          )}
         </div>
       ))}
     </div>
@@ -91,6 +93,7 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
                 {payment.notes || '—'}
               </td>
               <td className="py-3 px-4 text-center">
+                {canDelete && (
                 <button
                   onClick={() => handleDelete(payment.id)}
                   disabled={deletingId === payment.id}
@@ -99,6 +102,7 @@ export default function CreditorPaymentHistory({ payments, creditorId }) {
                   <Trash2 size={16} />
                   {deletingId === payment.id ? 'Deleting...' : 'Delete'}
                 </button>
+                )}
               </td>
             </tr>
           ))}

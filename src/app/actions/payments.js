@@ -2,21 +2,22 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
 // Helper function to verify owner role
-async function verifyManagerRole() {
-  const role = await getUserRole()
-  if (role !== 'owner') {
-    throw new Error('Unauthorized: Owner access required')
-  }
+async function verifyAccess(key = 'customers.ledger') {
+  const denied = await permissionError(key)
+  if (denied) throw new Error(denied)
 }
 
 // Record a payment for a customer. `reference` links the payment to a
 // specific challan or site; both empty = on account (unchanged behavior).
 export async function recordPayment(customerId, amount, paymentDate, paymentMethod, notes = null, reference = {}) {
-  await verifyManagerRole()
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
+  await verifyAccess('customers.payments')
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -66,13 +67,15 @@ export async function recordPayment(customerId, amount, paymentDate, paymentMeth
 
 // Get payments for a customer with optional filters
 export async function getPaymentsByCustomer(customerId, filters = {}) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected', data: [] }
 
   // Embedded challan/site give the reference labels for the history view.
+  // The challan link is named: challans.linked_payment_id is a second link
+  // between the two tables, and an unnamed embed is rejected as ambiguous.
   // Falls back to a plain select until the add_payment_reference.sql
   // migration (which creates the FKs the embeds rely on) is applied.
   function buildQuery(selectClause) {
@@ -133,7 +136,7 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
     return query
   }
 
-  let { data, error } = await buildQuery('*, challan:challans(challan_number, site_id), site:sites(address, flat_number)')
+  let { data, error } = await buildQuery('*, challan:challans!payments_challan_id_fkey(challan_number, site_id), site:sites(address, flat_number)')
 
   if (error) {
     ;({ data, error } = await buildQuery('*'))
@@ -178,7 +181,9 @@ export async function getPaymentsByCustomer(customerId, filters = {}) {
 
 // Delete a payment
 export async function deletePayment(paymentId) {
-  await verifyManagerRole()
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
+  await verifyAccess('customers.payments_delete')
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -211,7 +216,7 @@ export async function deletePayment(paymentId) {
 
 // Get customer balance (total billed, total paid, total pending)
 export async function getCustomerBalance(customerId) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -250,7 +255,7 @@ export async function getCustomerBalance(customerId) {
 
 // Get available years for year filter
 export async function getPaymentYears(customerId) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()

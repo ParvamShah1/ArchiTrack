@@ -1,5 +1,6 @@
 'use client'
 
+import { useCan } from '@/components/permissions-context'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
@@ -7,6 +8,7 @@ import { MapPin, Calendar, ArrowUpDown, X, User } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 export default function SitesList({ customerId }) {
+  const can = useCan()
   const [sites, setSites] = useState([])
   const [loading, setLoading] = useState(true)
   const [sortOrder, setSortOrder] = useState('desc')
@@ -104,12 +106,14 @@ export default function SitesList({ customerId }) {
     return (
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center">
         <p className="text-neutral-600 dark:text-neutral-400 mb-4">No sites found for this customer</p>
+        {can('sites.create') && (
         <Link
           href={`/dashboard/sites/new?customer=${customerId}`}
           className="inline-flex items-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
         >
           Add First Site
         </Link>
+        )}
       </div>
     )
   }

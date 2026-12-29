@@ -1,7 +1,10 @@
 import { getDashboardContext, logout } from '@/app/actions/auth'
 import { getTenantModules } from '@/app/actions/modules'
+import { resolvePermissions } from '@/lib/permissions'
+import { PermissionsProvider } from '@/components/permissions-context'
 import { redirect } from 'next/navigation'
 import Sidebar from './sidebar'
+import NoWheelNumberInputs from '@/components/no-wheel-number-inputs'
 import TenantSwitcher from './tenant-switcher'
 import { ThemeProvider } from '@/components/theme-provider'
 import ThemeToggle from '@/components/theme-toggle'
@@ -17,14 +20,23 @@ function adjustColor(hex, amount) {
 }
 
 export default async function DashboardLayout({ children }) {
-  const ctx = await getDashboardContext()
-  const modules = [...(await getTenantModules())]
+  const [ctx, tenantModules] = await Promise.all([getDashboardContext(), getTenantModules()])
+  const modules = [...tenantModules]
 
   if (!ctx?.user) {
     redirect('/login')
   }
 
+  // Deactivated by a super admin. Checked here as well as in middleware because
+  // middleware trusts its x-tenant-validated marker for up to 10 minutes, while
+  // this layout re-reads the tenant on every dashboard render — so a
+  // deactivation takes effect on the very next page load.
+  if (ctx.tenant && ctx.tenant.is_active === false) {
+    redirect('/account-inactive')
+  }
+
   const { user, role, tenant, userTenants } = ctx
+  const permissions = resolvePermissions(role, ctx.permissions)
   const tenantName = tenant?.name || 'ArchiTrack'
   const brandColor = tenant?.brand_color || '#DFFC7F'
   const brandDark = adjustColor(brandColor, -30)
@@ -41,13 +53,17 @@ export default async function DashboardLayout({ children }) {
     <ThemeProvider>
       <style dangerouslySetInnerHTML={{ __html: brandVars }} />
       <div className="min-h-screen bg-neutral-50 dark:bg-[#131315] text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row transition-colors">
+        <NoWheelNumberInputs />
         <Sidebar
           tenantName={tenantName}
           logoUrl={tenant?.logo_url}
           role={role}
+          permissions={permissions}
           userEmail={user.email}
           userTenants={userTenants}
           currentTenantId={tenant?.id}
+          disabledFeatures={tenant?.disabled_features || []}
+          enabledFeatures={tenant?.enabled_features || []}
           modules={modules}
         />
 
@@ -70,7 +86,7 @@ export default async function DashboardLayout({ children }) {
           </header>
 
           <main className="flex-grow w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] print:p-0 print:max-w-none">
-            {children}
+            <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
           </main>
         </div>
       </div>

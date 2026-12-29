@@ -2,18 +2,19 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
-async function verifyManagerRole() {
-  const role = await getUserRole()
-  if (role !== 'owner') {
-    throw new Error('Unauthorized: Owner access required')
-  }
+async function verifyAccess(key = 'creditors.ledger') {
+  const denied = await permissionError(key)
+  if (denied) throw new Error(denied)
 }
 
 export async function recordCreditorPayment(creditorId, amount, paymentDate, paymentMethod, notes = null) {
-  await verifyManagerRole()
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
+  await verifyAccess('creditors.payments')
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -43,7 +44,7 @@ export async function recordCreditorPayment(creditorId, amount, paymentDate, pay
 }
 
 export async function getCreditorPayments(creditorId, filters = {}) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -108,7 +109,9 @@ export async function getCreditorPayments(creditorId, filters = {}) {
 }
 
 export async function deleteCreditorPayment(paymentId) {
-  await verifyManagerRole()
+  const featureOff = await featureOffError('creditors')
+  if (featureOff) return { error: featureOff }
+  await verifyAccess('creditors.payments_delete')
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -136,7 +139,7 @@ export async function deleteCreditorPayment(paymentId) {
 }
 
 export async function getCreditorBalance(creditorId) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -169,7 +172,7 @@ export async function getCreditorBalance(creditorId) {
 }
 
 export async function getCreditorWithPaymentDetails(creditorId, filters = {}) {
-  await verifyManagerRole()
+  await verifyAccess()
 
   const supabase = await createClient()
   const tenantId = await getTenantId()

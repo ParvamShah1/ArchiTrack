@@ -1,28 +1,24 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSaveShortcut } from '@/lib/hooks/useSaveShortcut'
 import { useRouter } from 'next/navigation'
 import { updateQuotation } from '@/app/actions/quotations'
 import { getRateHistory } from '@/app/actions/rate-history'
 import { getSitesByCustomer } from '@/app/actions/sites'
+import { getLaminatesBySite } from '@/app/actions/laminates'
+import { ItemPhoto } from '../../item-photo'
+import { laminatePhotoPaths } from '@/app/dashboard/sites/[id]/laminate-photo'
 import { Plus, Trash2, Package, UserX, Users } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import SearchableSelect from '@/components/searchable-select'
-import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix } from '@/lib/units'
+import SalespersonPicker from '@/components/salesperson-picker'
+import TaxModeSwitch from '@/components/tax-mode-switch'
+import { parseWood, resolveRateUnit, normalizeRateUnit, perPieceFactor, rateUnitSuffix, parseArea } from '@/lib/units'
 import DescriptionSuggest from '@/components/description-suggest'
+import { useItemNames } from '@/components/item-names/use-item-names'
+import { realItemName } from '@/lib/item-name-key'
 import { autoGrowTextarea, formatDate } from '@/lib/utils'
-
-// Per-unit discount: 'amount' = ₹ off each unit, '%' = percent off the rate
-// Parse "8×4" / "7x2.5" style sizes (in feet) into square feet, or null if absent.
-function parseAreaSqft(text) {
-  if (!text) return null
-  const m = String(text).match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/)
-  if (!m) return null
-  const a = parseFloat(m[1])
-  const b = parseFloat(m[2])
-  if (!a || !b) return null
-  return a * b
-}
 
 // When rateUnit is 'sqft', the rate is per square foot and gets scaled by area.
 function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
@@ -36,26 +32,57 @@ function computeAmount(qty, rate, discType, discValue, rateUnit, area, wood) {
   return q * perUnit
 }
 
-export default function EditQuotationForm({ quotation, inventory, customers, initialSites }) {
+// Site laminate entries expanded into one option per model
+// ("Merino 123, Century 456" in one room → two options)
+function buildSiteProductOptions(siteProducts) {
+  return siteProducts.flatMap(l =>
+    String(l.model_name || '').split(',').map(x => x.trim()).filter(Boolean).map((model, idx) => ({
+      value: `${l.id}:${idx}`,
+      label: `${model} — ${l.room}`,
+      laminateId: l.id,
+      model,
+      room: l.room,
+      laminateDescription: l.description,
+    }))
+  )
+}
+
+export default function EditQuotationForm({ quotation, inventory, customers, initialSites, letterheads = [], customersEnabled = true, inventoryEnabled = true, salespersonsEnabled = false, salespersons = [], canAddSalesperson = false, igstEnabled = false, itemNamesEnabled = false, sitesEnabled = true, walkinEnabled = true }) {
   const router = useRouter()
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [letterheadId, setLetterheadId] = useState(quotation.letterhead_id || '')
 
-  const [isWalkin, setIsWalkin] = useState(!!quotation.is_walkin)
+  const [isWalkin, setIsWalkin] = useState(!customersEnabled || !!quotation.is_walkin)
+  // Salesperson(s) picked from the list (Salespersons feature)
+  const [salespersonIds, setSalespersonIds] = useState((quotation.salesperson_ids || []))
 
   const [selectedCustomerId, setSelectedCustomerId] = useState(quotation.customer_id || '')
   const [customerName, setCustomerName] = useState(quotation.customer_name || '')
   const [sites, setSites] = useState(initialSites || [])
   const [selectedSiteId, setSelectedSiteId] = useState(quotation.site_id || '')
   const [siteAddress, setSiteAddress] = useState(quotation.site_address || '')
+  // Laminate entries of the selected site, offered as quick-add items
+  const [siteProducts, setSiteProducts] = useState([])
+  // Optional per-line photo column (saved with the quotation, printed when on)
+  const [includePhotos, setIncludePhotos] = useState(!!quotation.include_photos)
+  useEffect(() => {
+    let cancelled = false
+    if (!quotation.site_id) return
+    getLaminatesBySite(quotation.site_id).then(l => { if (!cancelled && Array.isArray(l)) setSiteProducts(l) })
+    return () => { cancelled = true }
+  }, [quotation.site_id])
   const [phone, setPhone] = useState(quotation.phone || '')
   const [additionalPhone, setAdditionalPhone] = useState(quotation.additional_phone || '')
 
   const [date, setDate] = useState(quotation.date)
   const [items, setItems] = useState(
     (quotation.quotation_items || []).map(it => {
-      const area = parseAreaSqft(it.description)
-      const wood = parseWood(it.description)
+      // Stock lines size from their inventory row first (the printed name may
+      // not contain the size) — same as the server's amount math
+      const inv = it.inventory_id ? inventory.find(i => i.id === it.inventory_id) : null
+      const area = parseArea(inv?.measurement) || parseArea(it.description)
+      const wood = parseWood(it.description) || (inv ? parseWood(realItemName(inv)) : null)
       return {
         id: it.id,
         inventory_id: it.inventory_id,
@@ -69,14 +96,32 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         discount_value: Number(it.discount_value) || 0,
         amount: Number(it.amount),
         maxQuantity: null,
+        photo_path: it.photo_path || null,
+        photoOptions: [],
       }
     })
   )
+  // Once the site's laminates load, lines using one of their photos get the
+  // full set to pick from.
+  useEffect(() => {
+    if (siteProducts.length === 0) return
+    setItems(prev => prev.map(item => {
+      if (!item.photo_path || item.photoOptions?.length) return item
+      const lam = siteProducts.find(l => laminatePhotoPaths(l).includes(item.photo_path))
+      return lam ? { ...item, photoOptions: laminatePhotoPaths(lam) } : item
+    }))
+  }, [siteProducts])
   const [cgstPercentage, setCgstPercentage] = useState(Number(quotation.cgst_percentage) || 0)
   const [sgstPercentage, setSgstPercentage] = useState(Number(quotation.sgst_percentage) || 0)
+  // GST type: 'split' = CGST + SGST, 'igst' = IGST (inter-state). The switch
+  // shows when the business enabled IGST, or this bill already uses it.
+  const [taxMode, setTaxMode] = useState(Number(quotation.igst_percentage) > 0 ? 'igst' : 'split')
+  const [igstPercentage, setIgstPercentage] = useState(Number(quotation.igst_percentage) || 0)
   const [transportCharges, setTransportCharges] = useState(Number(quotation.transport_charges) || 0)
   const [labourCharges, setLabourCharges] = useState(Number(quotation.labour_charges) || 0)
+  const [lumpsumDiscount, setLumpsumDiscount] = useState(Number(quotation.lumpsum_discount) || 0)
   const [taxIncludesCharges, setTaxIncludesCharges] = useState(!!quotation.tax_includes_charges)
+  const [showDiscountedRate, setShowDiscountedRate] = useState(!!quotation.show_discounted_rate)
   const [notes, setNotes] = useState(quotation.notes || '')
 
   // Self-recalling rates: last rate per item, per customer + global.
@@ -110,6 +155,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setSelectedCustomerId(customerId)
     setSites([])
     setSelectedSiteId('')
+    setSiteProducts([])
     setSiteAddress('')
     getRateHistory(customerId || null).then(setRateHistory)
     if (customerId) {
@@ -117,8 +163,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       if (customer) {
         setCustomerName(customer.name)
         setPhone(customer.phone || '')
-        const customerSites = await getSitesByCustomer(customerId)
-        setSites(customerSites)
+        // The customer's own salesperson is picked automatically
+        if (salespersonsEnabled && customer.salesperson_ids?.length) setSalespersonIds(customer.salesperson_ids)
+        if (sitesEnabled) setSites(await getSitesByCustomer(customerId))
       }
     } else {
       setCustomerName('')
@@ -126,32 +173,89 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     }
   }
 
-  function handleSiteChange(siteId) {
+  async function handleSiteChange(siteId) {
     setSelectedSiteId(siteId)
+    setSiteProducts([])
     const site = sites.find(s => s.id === siteId)
-    if (site) setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
-    else setSiteAddress('')
+    if (site) {
+      setSiteAddress(`${site.flat_number || ''}${site.flat_number ? ', ' : ''}${site.address}`)
+      if (salespersonsEnabled && site.salesperson_ids?.length) setSalespersonIds(site.salesperson_ids)
+      const laminates = await getLaminatesBySite(siteId)
+      if (Array.isArray(laminates)) setSiteProducts(laminates)
+    } else {
+      setSiteAddress('')
+    }
   }
 
-  function addInventoryItem(inventoryId) {
+  // Item names: stock lines print the name picked for this customer
+  const itemNames = useItemNames({
+    enabled: itemNamesEnabled && inventoryEnabled,
+    customerId: isWalkin ? '' : selectedCustomerId,
+    inventory,
+    setItems,
+  })
+
+  function addInventoryItem(value) {
+    const { inventoryId, pickedName } = itemNames.parsePick(value)
     const invItem = inventory.find(i => i.id === inventoryId)
     if (!invItem) return
-    const description = [invItem.company?.name, invItem.product_type, invItem.grade, invItem.measurement, invItem.thickness].filter(Boolean).join(' ')
+    const realName = realItemName(invItem)
+    const { description, nameSource } = itemNames.startName(invItem, pickedName)
     const newItem = {
       id: Date.now() + Math.random(),
       inventory_id: invItem.id,
       description,
+      nameSource,
       quantity: 1,
       rate: 0,
       rate_unit: 'piece',
-      area: parseAreaSqft(invItem.measurement),
-      wood: parseWood(description),
+      area: parseArea(invItem.measurement),
+      wood: parseWood(description) || parseWood(realName),
       discount_type: 'amount',
       discount_value: 0,
       amount: 0,
       maxQuantity: invItem.quantity,
+      warehouseName: invItem.warehouse?.name || null,
     }
     const hit = recallRate(invItem.id, description)
+    if (hit) {
+      newItem.rate = hit.rate
+      newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
+      newItem.recalled = hit
+      newItem.amount = computeAmount(newItem.quantity, newItem.rate, newItem.discount_type, newItem.discount_value, newItem.rate_unit, newItem.area, newItem.wood)
+    }
+    setItems(prev => [...prev, newItem])
+  }
+
+  const siteProductOptions = buildSiteProductOptions(siteProducts)
+
+  function updateItemPhoto(id, patch) {
+    setItems(prev => prev.map(item => item.id === id ? { ...item, ...patch } : item))
+  }
+
+  // Add item from the selected site's laminate entries
+  function addSiteProduct(value) {
+    const opt = buildSiteProductOptions(siteProducts).find(o => o.value === value)
+    if (!opt) return
+    const description = `${opt.model} (${opt.room})`
+    const sitePhotos = laminatePhotoPaths(siteProducts.find(l => l.id === opt.laminateId))
+    const newItem = {
+      id: Date.now() + Math.random(),
+      inventory_id: null,
+      description,
+      quantity: 1,
+      rate: 0,
+      rate_unit: 'piece',
+      area: parseArea(opt.model) || parseArea(opt.laminateDescription),
+      wood: parseWood(`${opt.model} ${opt.laminateDescription || ''}`),
+      discount_type: 'amount',
+      discount_value: 0,
+      amount: 0,
+      maxQuantity: null,
+      photo_path: sitePhotos[0] || null,
+      photoOptions: sitePhotos,
+    }
+    const hit = recallRate(null, description) || recallRate(null, opt.model)
     if (hit) {
       newItem.rate = hit.rate
       newItem.rate_unit = resolveRateUnit(hit.rate_unit, newItem)
@@ -167,7 +271,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const hit = recallRate(null, sug.description) || sug
-      const updated = { ...item, description: sug.description, area: parseAreaSqft(sug.description), wood: parseWood(sug.description) }
+      const updated = { ...item, description: sug.description, area: parseArea(sug.description), wood: parseWood(sug.description) }
       updated.rate = hit.rate
       updated.rate_unit = resolveRateUnit(hit.rate_unit, updated)
       updated.recalled = hit
@@ -197,10 +301,14 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.map(item => {
       if (item.id !== id) return item
       const updated = { ...item, [field]: value }
-      // Custom items: re-derive area from whatever size appears in the description
-      if (field === 'description' && !updated.inventory_id) {
-        updated.area = parseAreaSqft(value)
-        updated.wood = parseWood(value)
+      // Re-derive size from the description. Inventory lines keep their own
+      // measurement; ones without it (e.g. grade × thickness) take a size typed in.
+      if (field === 'description') {
+        const inv = updated.inventory_id ? inventory.find(i => i.id === updated.inventory_id) : null
+        updated.area = parseArea(inv?.measurement) || parseArea(value)
+        updated.wood = parseWood(value) || (inv ? parseWood(itemNames.realName(inv)) : null)
+        // Edited by hand → no longer follows the customer's last-billed name
+        if (updated.nameSource) updated.nameSource = 'typed'
         updated.rate_unit = resolveRateUnit(updated.rate_unit, updated)
       }
       if (['quantity', 'rate', 'discount_type', 'discount_value', 'rate_unit', 'description'].includes(field)) {
@@ -214,19 +322,56 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     setItems(prev => prev.filter(item => item.id !== id))
   }
 
+  // Shared by the top add bar and the bottom add controls (mobile + desktop)
+  // Show the warehouse on each pick only when the business runs more than one
+  const multiWarehouse = new Set(inventory.map(i => i.warehouse_id).filter(Boolean)).size > 1
+  const inventoryLabel = (item) => realItemName(item) + (multiWarehouse && item.warehouse?.name ? ` [${item.warehouse.name}]` : '') + ` (Stock: ${item.quantity})`
+  const inventoryOptions = [
+    ...inventory.map(item => ({ value: item.id, label: inventoryLabel(item) })),
+    // Other names find the item too (only once something is typed)
+    ...itemNames.searchOptions(inventoryLabel),
+  ]
+
   const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0)
+  // The print-side "Disc. Rate" column only applies when a line has a discount
+  const hasItemDiscount = items.some(it => parseFloat(it.discount_value) > 0)
   const taxBase = taxIncludesCharges ? subtotal + transportCharges + labourCharges : subtotal
-  const cgstAmount = (taxBase * cgstPercentage) / 100
-  const sgstAmount = (taxBase * sgstPercentage) / 100
+  const isIgst = taxMode === 'igst'
+  const showTaxMode = igstEnabled || isIgst
+  // Switching carries the rate across: 9% + 9% ⇄ 18% IGST
+  function changeTaxMode(mode) {
+    if (mode === taxMode) return
+    if (mode === 'igst' && !igstPercentage) setIgstPercentage(cgstPercentage + sgstPercentage)
+    if (mode === 'split' && !cgstPercentage && !sgstPercentage && igstPercentage) {
+      setCgstPercentage(igstPercentage / 2)
+      setSgstPercentage(igstPercentage / 2)
+    }
+    setTaxMode(mode)
+  }
+  const cgstAmount = isIgst ? 0 : (taxBase * cgstPercentage) / 100
+  const sgstAmount = isIgst ? 0 : (taxBase * sgstPercentage) / 100
+  const igstAmount = isIgst ? (taxBase * igstPercentage) / 100 : 0
   // Grand total is rounded to the nearest rupee; roundOff is the shown adjustment.
-  const rawTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount
+  // Lumpsum discount is the last line on the bill, so it comes off the grand
+  // total after charges and tax. Clamped so the bill can't go negative.
+  const grossTotal = subtotal + transportCharges + labourCharges + cgstAmount + sgstAmount + igstAmount
+  const appliedDiscount = Math.min(Math.max(lumpsumDiscount, 0), grossTotal)
+  const rawTotal = grossTotal - appliedDiscount
   const total = Math.round(rawTotal)
   const roundOff = total - rawTotal
+
+  // Alt+S saves the quotation
+  const formRef = useRef(null)
+  useSaveShortcut(formRef)
 
   async function handleSubmit(e) {
     e.preventDefault()
     if (items.length === 0) {
       alert('Please add at least one item')
+      return
+    }
+    if (itemNames.enabled && items.some(it => it.inventory_id && !String(it.description || '').trim())) {
+      alert('Pick or type the name to print for every stock item')
       return
     }
     setIsSubmitting(true)
@@ -239,13 +384,19 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
     formData.append('phone', phone)
     formData.append('additional_phone', additionalPhone)
     formData.append('is_walkin', isWalkin ? 'true' : 'false')
+    if (salespersonsEnabled) salespersonIds.forEach(id => formData.append('salesperson_ids', id))
+    formData.append('letterhead_id', letterheadId)
     formData.append('date', date)
-    formData.append('cgst_percentage', cgstPercentage)
-    formData.append('sgst_percentage', sgstPercentage)
+    formData.append('cgst_percentage', isIgst ? 0 : cgstPercentage)
+    formData.append('sgst_percentage', isIgst ? 0 : sgstPercentage)
+    formData.append('igst_percentage', isIgst ? igstPercentage : 0)
     formData.append('transport_charges', transportCharges)
     formData.append('labour_charges', labourCharges)
+    formData.append('lumpsum_discount', lumpsumDiscount)
     formData.append('tax_includes_charges', taxIncludesCharges ? 'true' : 'false')
+    formData.append('show_discounted_rate', showDiscountedRate && hasItemDiscount ? 'true' : 'false')
     formData.append('notes', notes)
+    formData.append('include_photos', includePhotos ? 'true' : 'false')
     formData.append('items', JSON.stringify(items.map(it => ({
       inventory_id: it.inventory_id,
       description: it.description,
@@ -254,7 +405,11 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
       rate_unit: normalizeRateUnit(it.rate_unit),
       discount_type: it.discount_type,
       discount_value: it.discount_value,
+      photo_path: includePhotos ? (it.photo_path || null) : null,
     }))))
+    if (includePhotos) {
+      items.forEach((it, i) => { if (it.photoFile) formData.append(`photo_${i}`, it.photoFile) })
+    }
 
     const result = await updateQuotation(quotation.id, formData)
     if (result.error) {
@@ -266,29 +421,33 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
-        <button
-          type="button"
-          onClick={() => setIsWalkin(false)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <Users size={16} />
-          Existing Customer
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsWalkin(true)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-            isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          <UserX size={16} />
-          Walk-in
-        </button>
-      </div>
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleEnterNav} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 md:p-8">
+      {/* Customer / walk-in switch — hidden when the Customers section is off,
+          where every quotation is a walk-in */}
+      {customersEnabled && (walkinEnabled || quotation.is_walkin) && (
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={() => setIsWalkin(false)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              !isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <Users size={16} />
+            Existing Customer
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsWalkin(true)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+              isWalkin ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+            }`}
+          >
+            <UserX size={16} />
+            Walk-in
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div>
@@ -300,6 +459,27 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             className="w-full px-4 py-3 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl font-mono font-bold text-lg"
           />
         </div>
+
+        {letterheads.length > 0 && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Print Header
+            </label>
+            <select
+              value={letterheadId}
+              onChange={(e) => setLetterheadId(e.target.value)}
+              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              <option value="">Main (default)</option>
+              {letterheads.map(lh => (
+                <option key={lh.id} value={lh.id}>{lh.business_name} ({lh.label})</option>
+              ))}
+            </select>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+              Shop name printed on this quotation
+            </p>
+          </div>
+        )}
 
         {isWalkin ? (
           <>
@@ -339,6 +519,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 options={(customers || []).map(c => ({ value: c.id, label: c.name }))}
               />
             </div>
+            {sitesEnabled && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Select Site (Optional)</label>
               <SearchableSelect
@@ -353,12 +534,13 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 }))}
               />
             </div>
+            )}
           </>
         )}
 
         <div>
           <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-            {isWalkin ? 'Address' : 'Site Address'}
+            {isWalkin || !sitesEnabled ? 'Address' : 'Site Address'}
           </label>
           <input
             type="text"
@@ -370,6 +552,20 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>
+
+        {salespersonsEnabled && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+            </label>
+            <SalespersonPicker
+              salespersons={salespersons}
+              value={salespersonIds}
+              onChange={setSalespersonIds}
+              canAdd={canAddSalesperson}
+            />
+          </div>
+        )}
 
         {!isWalkin && (
           <>
@@ -408,19 +604,40 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </div>
       </div>
 
+      <label className="inline-flex items-center gap-3 mb-4 cursor-pointer select-none min-h-[44px]">
+        <input
+          type="checkbox"
+          checked={includePhotos}
+          onChange={(e) => setIncludePhotos(e.target.checked)}
+          className="w-5 h-5 accent-brand"
+        />
+        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Include photos</span>
+        <span className="text-xs text-neutral-500 dark:text-neutral-400">adds a photo column to each line and to the printed quotation</span>
+      </label>
+
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
-          <SearchableSelect
-            value=""
-            onChange={(id) => { if (id) addInventoryItem(id) }}
-            placeholder="Search inventory item..."
-            options={inventory.map(item => ({
-              value: item.id,
-              label: [item.company?.name, item.product_type, item.grade, item.measurement, item.thickness].filter(Boolean).join(' ') + ` (Stock: ${item.quantity})`,
-            }))}
-          />
-        </div>
+        {inventoryEnabled && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Inventory</label>
+            <SearchableSelect
+              value=""
+              onChange={(id) => { if (id) addInventoryItem(id) }}
+              placeholder="Search inventory item..."
+              options={inventoryOptions}
+            />
+          </div>
+        )}
+        {!isWalkin && selectedSiteId && siteProductOptions.length > 0 && (
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Add from Site Details</label>
+            <SearchableSelect
+              value=""
+              onChange={(v) => { if (v) addSiteProduct(v) }}
+              placeholder="Search site laminates..."
+              options={siteProductOptions.map(({ value, label }) => ({ value, label }))}
+            />
+          </div>
+        )}
         <div className="flex items-end">
           <button
             type="button"
@@ -446,13 +663,25 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
             <div className="md:hidden space-y-4">
               {items.map(item => (
                 <div key={item.id} className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-4">
+                  {includePhotos && (
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Photo</label>
+                      <ItemPhoto item={item} onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Description</label>
                     <DescriptionSuggest
                       value={item.description}
                       onChange={(v) => updateItem(item.id, 'description', v)}
-                      onPick={(sug) => applySuggestion(item.id, sug)}
-                      suggestions={item.inventory_id ? [] : (rateHistory?.suggestions || [])}
+                      onPick={(sug) => item.inventory_id ? updateItem(item.id, 'description', sug.description) : applySuggestion(item.id, sug)}
+                      suggestions={item.inventory_id ? itemNames.lineSuggestions(item) : (rateHistory?.suggestions || [])}
+                      showAllOnFocus={itemNames.enabled && !!item.inventory_id}
+                      placeholder={itemNames.enabled && item.inventory_id ? 'Pick or type the name to print' : undefined}
+                      caption={itemNames.stockCaption(item)}
+                      // Empty name is caught on save with a clear message (the hidden
+                      // mobile/desktop copy would block the browser's own check silently)
+                      required={!(itemNames.enabled && item.inventory_id)}
                       onInput={autoGrowTextarea}
                       className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900 resize-none overflow-hidden"
                     />
@@ -461,9 +690,9 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     <div>
                       <label className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase mb-1">Qty</label>
                       <input
-                        type="number" min="0.001" step="0.001"
+                        type="number" min={item.inventory_id ? 1 : 0.001} step={item.inventory_id ? 1 : 0.001}
                         value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                        onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                         required
                       />
@@ -486,6 +715,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                           >
                             <option value="piece">/pc</option>
                             {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                            {!item.wood && item.area ? <option value="sqmtr">/sqmtr</option> : null}
                             {item.wood ? <option value="rft">/rft</option> : null}
                             {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                           </select>
@@ -493,7 +723,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                       </div>
                       {item.rate_unit === 'sqft' && item.area ? (
                         <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
-                          {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                          {item.area.sqft} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqft).toFixed(2)}/pc
+                        </p>
+                      ) : null}
+                      {item.rate_unit === 'sqmtr' && item.area ? (
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqm).toFixed(2)}/pc
                         </p>
                       ) : null}
                       {item.rate_unit === 'rft' && item.wood ? (
@@ -546,8 +781,16 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 </div>
               ))}
 
-              {/* Bottom add button — keeps "Add" reachable right under the last
-                  row on mobile so you don't scroll back up after each item */}
+              {/* Bottom add controls — keep "Add" reachable right under the
+                  last row on mobile so you don't scroll back up after each item */}
+              {inventoryEnabled && (
+                <SearchableSelect
+                  value=""
+                  onChange={(id) => { if (id) addInventoryItem(id) }}
+                  placeholder="Add from inventory..."
+                  options={inventoryOptions}
+                />
+              )}
               <button
                 type="button"
                 onClick={addCustomItem}
@@ -562,6 +805,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
               <table className="w-full">
                 <thead className="bg-neutral-100 dark:bg-neutral-800">
                   <tr>
+                    {includePhotos && <th className="px-4 py-3 text-left text-sm font-semibold w-28">Photo</th>}
                     <th className="px-4 py-3 text-left text-sm font-semibold">Description</th>
                     <th className="px-4 py-3 text-center text-sm font-semibold w-24">Qty</th>
                     <th className="px-4 py-3 text-right text-sm font-semibold w-40">Rate</th>
@@ -573,21 +817,32 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {items.map(item => (
                     <tr key={item.id}>
+                      {includePhotos && (
+                        <td className="px-4 py-3 align-top">
+                          <ItemPhoto item={item} size="sm" onChange={(patch) => updateItemPhoto(item.id, patch)} />
+                        </td>
+                      )}
                       <td className="px-4 py-3 align-top">
                         <DescriptionSuggest
                           value={item.description}
                           onChange={(v) => updateItem(item.id, 'description', v)}
-                          onPick={(sug) => applySuggestion(item.id, sug)}
-                          suggestions={item.inventory_id ? [] : (rateHistory?.suggestions || [])}
+                          onPick={(sug) => item.inventory_id ? updateItem(item.id, 'description', sug.description) : applySuggestion(item.id, sug)}
+                          suggestions={item.inventory_id ? itemNames.lineSuggestions(item) : (rateHistory?.suggestions || [])}
+                          showAllOnFocus={itemNames.enabled && !!item.inventory_id}
+                          placeholder={itemNames.enabled && item.inventory_id ? 'Pick or type the name to print' : undefined}
+                          caption={itemNames.stockCaption(item)}
+                          // Empty name is caught on save with a clear message (the hidden
+                          // mobile/desktop copy would block the browser's own check silently)
+                          required={!(itemNames.enabled && item.inventory_id)}
                           onInput={autoGrowTextarea}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand resize-none overflow-hidden"
                         />
                       </td>
                       <td className="px-4 py-3 align-top">
                         <input
-                          type="number" min="0.001" step="0.001"
+                          type="number" min={item.inventory_id ? 1 : 0.001} step={item.inventory_id ? 1 : 0.001}
                           value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                          onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                           required
                         />
@@ -609,6 +864,7 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                             >
                               <option value="piece">/pc</option>
                               {!item.wood && item.area ? <option value="sqft">/sqft</option> : null}
+                              {!item.wood && item.area ? <option value="sqmtr">/sqmtr</option> : null}
                               {item.wood ? <option value="rft">/rft</option> : null}
                               {item.wood?.cftPerPiece ? <option value="cft">/cft</option> : null}
                             </select>
@@ -616,7 +872,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                         </div>
                         {item.rate_unit === 'sqft' && item.area ? (
                           <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
-                            {item.area} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area).toFixed(2)}/pc
+                            {item.area.sqft} sqft/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqft).toFixed(2)}/pc
+                          </p>
+                        ) : null}
+                        {item.rate_unit === 'sqmtr' && item.area ? (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 text-right">
+                            {item.area.sqm.toFixed(3)} sqmtr/pc → ₹{((parseFloat(item.rate) || 0) * item.area.sqm).toFixed(2)}/pc
                           </p>
                         ) : null}
                         {item.rate_unit === 'rft' && item.wood ? (
@@ -665,6 +926,32 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                   ))}
                 </tbody>
                 <tfoot className="bg-neutral-50 dark:bg-neutral-900">
+                  {/* Bottom add controls — same as mobile: add the next item
+                      right under the last row without scrolling back up */}
+                  <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                    <td colSpan="6" className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex-1">
+                          {inventoryEnabled && (
+                            <SearchableSelect
+                              value=""
+                              onChange={(id) => { if (id) addInventoryItem(id) }}
+                              placeholder="Add from inventory..."
+                              options={inventoryOptions}
+                            />
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={addCustomItem}
+                          className="flex items-center justify-center gap-2 px-5 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors whitespace-nowrap"
+                        >
+                          <Plus size={20} />
+                          Add Custom Item
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                   <tr className="border-t border-neutral-200 dark:border-neutral-800">
                     <td colSpan="6" className="px-4 py-2">
                       <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
@@ -678,43 +965,89 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                       </label>
                     </td>
                   </tr>
+                  {hasItemDiscount && (
+                    <tr className="border-t border-neutral-200 dark:border-neutral-800">
+                      <td colSpan="6" className="px-4 py-2">
+                        <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer justify-end">
+                          <input
+                            type="checkbox"
+                            checked={showDiscountedRate}
+                            onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                            className="accent-brand"
+                          />
+                          <span>Show discounted rate column on print</span>
+                        </label>
+                      </td>
+                    </tr>
+                  )}
                   <tr>
                     <td colSpan="4" className="px-4 py-2 text-right text-sm">Subtotal</td>
                     <td className="px-4 py-2 text-right font-semibold tabular-nums">₹{subtotal.toFixed(2)}</td>
                     <td></td>
                   </tr>
-                  <tr>
-                    <td colSpan="3" className="px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
-                        <input
-                          type="number" min="0" step="0.01"
-                          value={cgstPercentage}
-                          onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right text-sm">CGST ({cgstPercentage}%)</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₹{cgstAmount.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
-                  <tr>
-                    <td colSpan="3" className="px-4 py-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
-                        <input
-                          type="number" min="0" step="0.01"
-                          value={sgstPercentage}
-                          onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                          className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right text-sm">SGST ({sgstPercentage}%)</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₹{sgstAmount.toFixed(2)}</td>
-                    <td></td>
-                  </tr>
+                  {showTaxMode && (
+                    <tr>
+                      <td colSpan="6" className="px-4 py-2">
+                        <div className="flex items-center justify-end gap-3 text-sm">
+                          <span className="text-neutral-600 dark:text-neutral-400">GST type</span>
+                          <TaxModeSwitch value={taxMode} onChange={changeTaxMode} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {isIgst ? (
+                    <tr>
+                      <td colSpan="3" className="px-4 py-2">
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-neutral-600 dark:text-neutral-400">IGST %</label>
+                          <input
+                            type="number" min="0" step="0.01"
+                            value={igstPercentage}
+                            onChange={(e) => setIgstPercentage(parseFloat(e.target.value) || 0)}
+                            className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                          />
+                        </div>
+                      </td>
+                      <td className="px-4 py-2 text-right text-sm">IGST ({igstPercentage}%)</td>
+                      <td className="px-4 py-2 text-right tabular-nums">₹{igstAmount.toFixed(2)}</td>
+                      <td></td>
+                    </tr>
+                  ) : (
+                    <>
+                      <tr>
+                        <td colSpan="3" className="px-4 py-2">
+                          <div className="flex items-center gap-2">
+                            <label className="text-sm text-neutral-600 dark:text-neutral-400">CGST %</label>
+                            <input
+                              type="number" min="0" step="0.01"
+                              value={cgstPercentage}
+                              onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
+                              className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                            />
+                          </div>
+                        </td>
+                        <td className="px-4 py-2 text-right text-sm">CGST ({cgstPercentage}%)</td>
+                        <td className="px-4 py-2 text-right tabular-nums">₹{cgstAmount.toFixed(2)}</td>
+                        <td></td>
+                      </tr>
+                      <tr>
+                        <td colSpan="3" className="px-4 py-2">
+                          <div className="flex items-center gap-2">
+                            <label className="text-sm text-neutral-600 dark:text-neutral-400">SGST %</label>
+                            <input
+                              type="number" min="0" step="0.01"
+                              value={sgstPercentage}
+                              onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
+                              className="w-20 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                            />
+                          </div>
+                        </td>
+                        <td className="px-4 py-2 text-right text-sm">SGST ({sgstPercentage}%)</td>
+                        <td className="px-4 py-2 text-right tabular-nums">₹{sgstAmount.toFixed(2)}</td>
+                        <td></td>
+                      </tr>
+                    </>
+                  )}
                   <tr>
                     <td colSpan="3" className="px-4 py-2">
                       <div className="flex items-center gap-2">
@@ -747,6 +1080,25 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     <td className="px-4 py-2 text-right tabular-nums">₹{labourCharges.toFixed(2)}</td>
                     <td></td>
                   </tr>
+                  <tr>
+                    <td colSpan="3" className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm text-neutral-600 dark:text-neutral-400">Lumpsum Discount</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={lumpsumDiscount}
+                          onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                          className="w-32 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-right text-sm">Lumpsum Discount</td>
+                    <td className="px-4 py-2 text-right tabular-nums">− ₹{lumpsumDiscount.toFixed(2)}</td>
+                    <td></td>
+                  </tr>
                   {Math.abs(roundOff) >= 0.01 && (
                     <tr>
                       <td colSpan="4" className="px-4 py-2 text-right text-sm">Round Off</td>
@@ -774,38 +1126,74 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                 />
                 <span>Apply GST after Transport &amp; Labour <span className="text-neutral-500 dark:text-neutral-500">(tax base = subtotal + charges)</span></span>
               </label>
+              {hasItemDiscount && (
+                <label className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showDiscountedRate}
+                    onChange={(e) => setShowDiscountedRate(e.target.checked)}
+                    className="mt-0.5 accent-brand"
+                  />
+                  <span>Show discounted rate column on print</span>
+                </label>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-neutral-600 dark:text-neutral-400">Subtotal</span>
                 <span className="font-semibold tabular-nums">₹{subtotal.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={cgstPercentage}
-                    onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                  />
+              {showTaxMode && (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-neutral-600 dark:text-neutral-400">GST type</span>
+                  <TaxModeSwitch value={taxMode} onChange={changeTaxMode} />
                 </div>
-                <span className="tabular-nums">₹{cgstAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={sgstPercentage}
-                    onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
-                    className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
-                  />
+              )}
+              {isIgst ? (
+                <div className="flex justify-between items-center text-sm gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-neutral-600 dark:text-neutral-400">IGST %</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={igstPercentage}
+                      onChange={(e) => setIgstPercentage(parseFloat(e.target.value) || 0)}
+                      className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                    />
+                  </div>
+                  <span className="tabular-nums">₹{igstAmount.toFixed(2)}</span>
                 </div>
-                <span className="tabular-nums">₹{sgstAmount.toFixed(2)}</span>
-              </div>
+              ) : (
+                <>
+                  <div className="flex justify-between items-center text-sm gap-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-neutral-600 dark:text-neutral-400">CGST %</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={cgstPercentage}
+                        onChange={(e) => setCgstPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                      />
+                    </div>
+                    <span className="tabular-nums">₹{cgstAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm gap-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-neutral-600 dark:text-neutral-400">SGST %</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={sgstPercentage}
+                        onChange={(e) => setSgstPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-16 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-center"
+                      />
+                    </div>
+                    <span className="tabular-nums">₹{sgstAmount.toFixed(2)}</span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between items-center text-sm gap-4">
                 <span className="text-neutral-600 dark:text-neutral-400">Transport</span>
                 <div className="flex items-center gap-2">
@@ -831,6 +1219,21 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
                     value={labourCharges}
                     onChange={(e) => setLabourCharges(parseFloat(e.target.value) || 0)}
                     className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between items-center text-sm gap-4">
+                <span className="text-neutral-600 dark:text-neutral-400">Lumpsum Discount</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-400 dark:text-neutral-500">− ₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={lumpsumDiscount}
+                    onChange={(e) => setLumpsumDiscount(parseFloat(e.target.value) || 0)}
+                    className="w-24 px-2 py-1 border border-neutral-300 dark:border-neutral-700 rounded text-base md:text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand"
+                    placeholder="0.00"
                   />
                 </div>
               </div>
@@ -869,10 +1272,12 @@ export default function EditQuotationForm({ quotation, inventory, customers, ini
         </button>
         <button
           type="submit"
+          title="Alt+S"
           disabled={isSubmitting || items.length === 0}
           className="px-6 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Saving...' : 'Save Changes'}
+          {!isSubmitting && <span className="ml-2 text-xs opacity-70 hidden sm:inline">Alt+S</span>}
         </button>
       </div>
     </form>

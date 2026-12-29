@@ -2,7 +2,27 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
-import { rateUnitSuffix } from '@/lib/units'
+import { discountedRate, rateUnitSuffix } from '@/lib/units'
+import { resolveLetterhead } from '@/lib/utils'
+import { quotationPhotoUrl } from '../item-photo'
+
+// Fetch a stored photo as a data URL so html2canvas embeds it in the PDF
+// regardless of CORS. Null on failure — the print just shows no image.
+async function loadPhotoDataUrl(path) {
+  try {
+    const res = await fetch(quotationPhotoUrl(path))
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return await new Promise((resolve, reject) => {
+      const fr = new FileReader()
+      fr.onload = () => resolve(fr.result)
+      fr.onerror = reject
+      fr.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
 
 async function loadCanvasLibs() {
   const [{ jsPDF }, html2canvasMod] = await Promise.all([
@@ -12,9 +32,41 @@ async function loadCanvasLibs() {
   return { jsPDF, html2canvas: html2canvasMod.default }
 }
 
+/**
+ * PDF file name (no extension): "<number>_<customer name>_quotation", e.g.
+ * "002_Mr. Lalit Kumar_quotation". Characters not allowed in file names are dropped.
+ */
+function quotationFileName(quotation) {
+  const num = String(quotation?.quotation_number || 'quote').trim()
+  const customer = String(quotation?.customer_name || '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '')
+    .slice(0, 60)
+    .trim()
+  return customer ? `${num}_${customer}_quotation` : `${num}_quotation`
+}
+
 export default function QuotationPrint({ quotation, tenant }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
+  // path → data URL for line photos (only when the quotation includes photos)
+  const [photoData, setPhotoData] = useState({})
+
+  useEffect(() => {
+    if (!quotation.include_photos) return
+    const paths = [...new Set((quotation.quotation_items || []).map(i => i.photo_path).filter(Boolean))]
+    if (paths.length === 0) return
+    let cancelled = false
+    Promise.all(paths.map(async p => [p, await loadPhotoDataUrl(p)])).then(entries => {
+      if (cancelled) return
+      const next = {}
+      for (const [p, url] of entries) if (url) next[p] = url
+      setPhotoData(next)
+    })
+    return () => { cancelled = true }
+  }, [quotation.include_photos, quotation.quotation_items])
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -131,10 +183,10 @@ export default function QuotationPrint({ quotation, tenant }) {
     const pdf = await buildPdf()
     if (!pdf) return
 
-    const num = quotation.quotation_number || 'quote'
-    const filename = `Quotation-${num}.pdf`
+    const name = quotationFileName(quotation)
+    const filename = `${name}.pdf`
     const originalTitle = document.title
-    document.title = `Quotation-${num}`
+    document.title = name
 
     try {
       const blob = pdf.output('blob')
@@ -157,8 +209,7 @@ export default function QuotationPrint({ quotation, tenant }) {
       const pdf = await buildPdf()
       if (!pdf) return
 
-      const num = quotation.quotation_number || 'quote'
-      const filename = `Quotation-${num}.pdf`
+      const filename = `${quotationFileName(quotation)}.pdf`
       const blob = pdf.output('blob')
       const file = new File([blob], filename, { type: 'application/pdf' })
 
@@ -177,6 +228,10 @@ export default function QuotationPrint({ quotation, tenant }) {
   }
 
   function handlePrint() {
+    // "Save as PDF" in the print dialog names the file after the page title
+    const originalTitle = document.title
+    document.title = quotationFileName(quotation)
+    window.addEventListener('afterprint', () => { document.title = originalTitle }, { once: true })
     window.print()
   }
 
@@ -212,29 +267,35 @@ export default function QuotationPrint({ quotation, tenant }) {
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <QuotationTemplate quotation={quotation} tenant={tenant} />
+        <QuotationTemplate quotation={quotation} tenant={tenant} photoData={photoData} />
       </div>
     </div>
   )
 }
 
-function QuotationTemplate({ quotation, tenant }) {
-  const businessName = tenant?.business_name || tenant?.name || 'Business Name'
-  const address = tenant?.address || ''
-  const phone = tenant?.phone || ''
-  const gstin = tenant?.gstin || ''
-  const logoUrl = tenant?.logo_url || ''
+function QuotationTemplate({ quotation, tenant, photoData = {} }) {
+  // May print under an alternate shop name (letterhead); blank fields inherit
+  // the tenant's, and show_logo=false prints no logo at all.
+  const { businessName, address, phone, gstin, logoUrl } = resolveLetterhead(tenant, quotation.letterhead)
 
   const items = quotation.quotation_items || []
   const hasAnyDiscount = items.some(it => Number(it.discount_value) > 0)
+  // Photo column only when the quotation opted in AND at least one line has one
+  const showPhotos = !!quotation.include_photos && items.some(it => it.photo_path)
+  // "Disc. Rate" (per-unit rate after discount) is opt-in per quotation
+  const showDiscRate = hasAnyDiscount && !!quotation.show_discounted_rate
+  const labelSpan = 3 + (hasAnyDiscount ? 1 : 0) + (showDiscRate ? 1 : 0) + (showPhotos ? 1 : 0)
 
   // Round-off: stored total_amount is rounded to the nearest rupee; derive the
   // adjustment from the exact components so we can show a "Round Off" line.
+  const lumpsumDiscount = Number(quotation.lumpsum_discount) || 0
   const rawTotal = (Number(quotation.subtotal) || 0)
     + (Number(quotation.transport_charges) || 0)
     + (Number(quotation.labour_charges) || 0)
     + (Number(quotation.cgst_amount) || 0)
     + (Number(quotation.sgst_amount) || 0)
+    + (Number(quotation.igst_amount) || 0)
+    - lumpsumDiscount
   const roundOff = (Number(quotation.total_amount) || 0) - rawTotal
   const showHeader = tenant?.show_header_on_quotation !== false
 
@@ -280,6 +341,13 @@ function QuotationTemplate({ quotation, tenant }) {
           <span className="font-normal">M/s</span>{' '}
           <span className="font-bold">{quotation.customer_name}</span>
 
+          {quotation.customer_info?.gstin && (
+            <div className="mt-1">
+              <span className="font-normal">GSTIN:</span>{' '}
+              <span className="font-bold font-mono">{quotation.customer_info.gstin}</span>
+            </div>
+          )}
+
           {quotation.site_address && (
             <div className="mt-1">
               <span className="font-normal">Site:</span>{' '}
@@ -300,11 +368,17 @@ function QuotationTemplate({ quotation, tenant }) {
         <table className="w-full border-collapse text-[11px] mb-3 flex-1" style={{ height: '100%' }}>
           <thead>
             <tr>
+              {showPhotos && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-1 py-1.5 text-center w-[18mm] font-bold">Photo</th>
+              )}
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-left font-bold">Description</th>
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center w-[14mm] font-bold">Qty</th>
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[20mm] font-bold">Rate</th>
               {hasAnyDiscount && (
                 <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[18mm] font-bold">Disc.</th>
+              )}
+              {showDiscRate && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[20mm] font-bold">Disc. Rate</th>
               )}
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[24mm] font-bold">Amount</th>
             </tr>
@@ -316,8 +390,24 @@ function QuotationTemplate({ quotation, tenant }) {
                     ? `${Number(item.discount_value).toFixed(2)}%`
                     : `₹${Number(item.discount_value).toFixed(2)}`)
                 : ''
+              const discRateLabel = showDiscRate && discLabel && item.rate
+                ? `₹${discountedRate(item.rate, item.discount_type, item.discount_value).toFixed(2)}${rateUnitSuffix(item.rate_unit)}`
+                : ''
               return (
                 <tr key={item.id}>
+                  {showPhotos && (
+                    <td className="border border-neutral-300 dark:border-neutral-700 p-1 text-center align-middle">
+                      {item.photo_path && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={photoData[item.photo_path] || quotationPhotoUrl(item.photo_path)}
+                          alt=""
+                          crossOrigin="anonymous"
+                          className="w-[16mm] h-[16mm] object-cover mx-auto rounded-sm"
+                        />
+                      )}
+                    </td>
+                  )}
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -326,6 +416,9 @@ function QuotationTemplate({ quotation, tenant }) {
                   {hasAnyDiscount && (
                     <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discLabel}</td>
                   )}
+                  {showDiscRate && (
+                    <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{discRateLabel}</td>
+                  )}
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                     {item.amount ? `₹${Number(item.amount).toFixed(2)}` : ''}
                   </td>
@@ -333,16 +426,22 @@ function QuotationTemplate({ quotation, tenant }) {
               )
             })}
             <tr style={{ height: '100%' }}>
+              {showPhotos && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               {hasAnyDiscount && (
                 <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               )}
+              {showDiscRate && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
             </tr>
             <tr>
-              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">Subtotal</td>
+              <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">Subtotal</td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
                 {quotation.subtotal ? `₹${Number(quotation.subtotal).toFixed(2)}` : ''}
               </td>
@@ -350,7 +449,7 @@ function QuotationTemplate({ quotation, tenant }) {
             {/* Transport / Labour come BEFORE GST when tax base includes them */}
             {quotation.tax_includes_charges && quotation.transport_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.transport_charges || 0).toFixed(2)}
                 </td>
@@ -358,7 +457,7 @@ function QuotationTemplate({ quotation, tenant }) {
             )}
             {quotation.tax_includes_charges && quotation.labour_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.labour_charges || 0).toFixed(2)}
                 </td>
@@ -366,7 +465,7 @@ function QuotationTemplate({ quotation, tenant }) {
             )}
             {quotation.cgst_percentage > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   CGST ({quotation.cgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -376,7 +475,7 @@ function QuotationTemplate({ quotation, tenant }) {
             )}
             {quotation.sgst_percentage > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   SGST ({quotation.sgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -384,10 +483,21 @@ function QuotationTemplate({ quotation, tenant }) {
                 </td>
               </tr>
             )}
+            {/* IGST (inter-state; replaces CGST + SGST) */}
+            {quotation.igst_percentage > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  IGST ({quotation.igst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  ₹{Number(quotation.igst_amount || 0).toFixed(2)}
+                </td>
+              </tr>
+            )}
             {/* Transport / Labour come AFTER GST when flag is off (default) */}
             {!quotation.tax_includes_charges && quotation.transport_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Transport</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.transport_charges || 0).toFixed(2)}
                 </td>
@@ -395,22 +505,31 @@ function QuotationTemplate({ quotation, tenant }) {
             )}
             {!quotation.tax_includes_charges && quotation.labour_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Labour</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   ₹{Number(quotation.labour_charges || 0).toFixed(2)}
                 </td>
               </tr>
             )}
+            {/* Whole-bill discount reduces the subtotal before GST */}
+            {lumpsumDiscount > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Lumpsum Discount</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right tabular-nums">
+                  − ₹{lumpsumDiscount.toFixed(2)}
+                </td>
+              </tr>
+            )}
             {Math.abs(roundOff) >= 0.01 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Round Off</td>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">Round Off</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}
                 </td>
               </tr>
             )}
             <tr className="font-bold">
-              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">Total</td>
+              <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">Total</td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 {quotation.total_amount ? `₹${Number(quotation.total_amount).toFixed(2)}` : ''}
               </td>

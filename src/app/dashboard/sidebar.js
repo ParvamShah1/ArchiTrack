@@ -5,34 +5,39 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Package, FileText, FileSpreadsheet, Users, Building2,
-  Code2, Settings, ChevronsLeft, ChevronsRight,
+  Code2, Settings, ChevronsLeft, ChevronsRight, UserCheck,
   Menu, X, Wallet, ShoppingBag, LogOut, Calculator
 } from 'lucide-react'
 import ThemeToggle from '@/components/theme-toggle'
 import TenantSwitcher from './tenant-switcher'
 import { logout } from '@/app/actions/auth'
+import { isFeatureEnabled } from '@/lib/features'
 
 const LINKS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, ownerOnly: true },
-  { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
-  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet },
-  { href: '/dashboard/challans', label: 'Challans', icon: FileText },
-  { href: '/dashboard/customers', label: 'Customers', icon: Users },
-  { href: '/dashboard/sites', label: 'Sites', icon: Building2 },
-  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet },
-  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag },
-  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2 },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
+  { href: '/dashboard/inventory', label: 'Inventory', icon: Package, feature: 'inventory', permission: 'inventory.view' },
+  { href: '/dashboard/quotations', label: 'Quotations', icon: FileSpreadsheet, feature: 'quotations', permission: 'quotations.view' },
+  { href: '/dashboard/challans', label: 'Challans', icon: FileText, feature: 'challans', permission: 'challans.view' },
+  { href: '/dashboard/customers', label: 'Customers', icon: Users, feature: 'customers', permission: 'customers.view' },
+  { href: '/dashboard/sites', label: 'Sites', icon: Building2, feature: 'sites', permission: 'sites.view' },
+  { href: '/dashboard/creditors', label: 'Creditors', icon: Wallet, feature: 'creditors', permission: 'creditors.view' },
+  { href: '/dashboard/purchases', label: 'Purchases', icon: ShoppingBag, feature: 'purchases', permission: 'purchases.view' },
+  { href: '/dashboard/code-to-code', label: 'Code to Code', icon: Code2, feature: 'code_to_code', permission: 'code_to_code.view' },
+  { href: '/dashboard/salespersons', label: 'Salespersons', icon: UserCheck, feature: 'salespersons', permission: 'salespersons.view' },
   { href: '/dashboard/accounting', label: 'Accounting', icon: Calculator, module: 'accounting' },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 
 const COLLAPSED_KEY = 'architrack-sidebar-collapsed'
 
-export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, userEmail, userTenants = [], currentTenantId, modules = [] }) {
-  // Paid modules are hidden unless granted. This is presentation only —
-  // every gated route/action enforces access server-side via requireModule().
+export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, permissions = {}, userEmail, userTenants = [], currentTenantId, disabledFeatures = [], enabledFeatures = [], modules = [] }) {
+  // Hide what this member may not see (Settings → Team → Access), owner-only
+  // links from staff, and sections the super admin switched off
   const visibleLinks = LINKS.filter(l =>
-    (!l.ownerOnly || role === 'owner') && (!l.module || modules.includes(l.module))
+    (!l.ownerOnly || role === 'owner') &&
+    (!l.module || modules.includes(l.module)) &&
+    (!l.permission || permissions[l.permission]) &&
+    (!l.feature || isFeatureEnabled({ disabled_features: disabledFeatures, enabled_features: enabledFeatures }, l.feature))
   )
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
@@ -78,6 +83,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, user
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               title={!showLabels ? link.label : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                 active
@@ -135,7 +141,7 @@ export default function Sidebar({ tenantName = 'ArchiTrack', logoUrl, role, user
 
       {/* Desktop sidebar */}
       <aside
-        className={`hidden md:flex sticky top-0 h-screen flex-col bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 transition-[width] duration-200 ease-out ${
+        className={`hidden md:flex sticky top-0 self-start shrink-0 h-screen flex-col bg-white dark:bg-[#0f0f10] border-r border-neutral-200 dark:border-white/5 transition-[width] duration-200 ease-out ${
           collapsed ? 'w-[68px]' : 'w-60'
         }`}
       >

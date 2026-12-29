@@ -2,14 +2,21 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 
-async function blockViewer() {
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot modify companies' }
-  return null
+// "Show company name on items" checkbox: only read when the form has it, so
+// forms without the switch never change it.
+function showNameFrom(formData) {
+  if (!formData.has('show_name_field')) return undefined
+  return formData.get('show_name_on_items') === 'on'
+}
+
+async function blockViewer(key = 'inventory.edit') {
+  const denied = await permissionError(key)
+  return denied ? { error: denied } : null
 }
 
 // Get all companies, optionally filtered by product type
@@ -60,6 +67,8 @@ export async function getCompany(id) {
 
 // Create company
 export async function createCompany(formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -75,6 +84,7 @@ export async function createCompany(formData) {
       tenant_id: tenantId,
       name: formData.get('name'),
       product_type: productType,
+      ...(showNameFrom(formData) === false ? { show_name_on_items: false } : {}),
     }])
     .select()
     .single()
@@ -91,6 +101,8 @@ export async function createCompany(formData) {
 
 // Update company
 export async function updateCompany(id, formData) {
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
   const blocked = await blockViewer()
   if (blocked) return blocked
 
@@ -99,26 +111,47 @@ export async function updateCompany(id, formData) {
   if (!tenantId) return { error: 'No tenant selected' }
   const slug = formData.get('slug')
 
+  const showName = showNameFrom(formData)
   const { error } = await supabase
     .from('companies')
-    .update({ name: formData.get('name') })
+    .update({ name: formData.get('name'), ...(showName === undefined ? {} : { show_name_on_items: showName }) })
     .eq('tenant_id', tenantId)
     .eq('id', id)
 
   if (error) return { error: error.message }
 
   revalidatePath('/dashboard/inventory')
+  revalidatePath('/dashboard/challans')
+  revalidatePath('/dashboard/quotations')
+  revalidatePath('/dashboard/purchases')
   redirect(`/dashboard/inventory/${slug}/companies`)
 }
 
 // Delete company
 export async function deleteCompany(id) {
-  const blocked = await blockViewer()
+  const featureOff = await featureOffError('inventory')
+  if (featureOff) return { error: featureOff }
+  const blocked = await blockViewer('inventory.delete')
   if (blocked) return blocked
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
+
+  // Refuse while any warehouse still holds stock for this company.
+  const { data: stocked } = await supabase
+    .from('inventory')
+    .select('id, warehouse:warehouses(name)')
+    .eq('tenant_id', tenantId)
+    .eq('company_id', id)
+    .gt('quantity', 0)
+    .limit(50)
+  if (stocked && stocked.length > 0) {
+    const names = [...new Set(stocked.map(r => r.warehouse?.name).filter(Boolean))]
+    return {
+      error: `This company still has stock${names.length ? ` in ${names.join(', ')}` : ''}. Move or clear it before deleting.`,
+    }
+  }
 
   const { error } = await supabase
     .from('companies')

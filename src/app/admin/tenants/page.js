@@ -22,6 +22,7 @@ export default async function AdminTenantsPage() {
             <thead className="bg-white/[0.02]">
               <tr className="text-left text-xs text-[#6B6B6B] uppercase">
                 <th className="px-6 py-3 font-semibold">Name</th>
+                <th className="px-6 py-3 font-semibold">Status</th>
                 <th className="px-6 py-3 font-semibold">Phone</th>
                 <th className="px-6 py-3 font-semibold">GSTIN</th>
                 <th className="px-6 py-3 font-semibold text-right">Members</th>
@@ -33,6 +34,13 @@ export default async function AdminTenantsPage() {
               {tenants.map(t => (
                 <tr key={t.id} className="hover:bg-white/[0.02]">
                   <td className="px-6 py-3 font-medium text-white">{t.name}</td>
+                  <td className="px-6 py-3">
+                    <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                      t.is_active === false ? 'bg-red-500/15 text-red-400' : 'bg-emerald-500/15 text-emerald-400'
+                    }`}>
+                      {t.is_active === false ? 'Inactive' : 'Active'}
+                    </span>
+                  </td>
                   <td className="px-6 py-3 text-[#C9C7C7]">{t.phone || '—'}</td>
                   <td className="px-6 py-3 font-mono text-xs text-[#C9C7C7]">{t.gstin || '—'}</td>
                   <td className="px-6 py-3 text-right text-white">{t.member_count}</td>

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { getProductConfigs } from '@/app/actions/product-config'
 import { getProductTypes } from '@/app/actions/product-types'
 import { getUserRole } from '@/app/actions/auth'
@@ -6,16 +7,31 @@ import { getBankAccounts } from '@/app/actions/bank-accounts'
 import { getAccountingProducts } from '@/app/actions/accounting-products'
 import { hasModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
+import { isFeatureEnabled } from '@/lib/features'
+import { getLetterheads } from '@/app/actions/letterheads'
+import { getPanelCategories } from '@/app/actions/panel-categories'
+import { getWarehouses } from '@/app/actions/warehouses'
+import { getTeamMembers } from '@/app/actions/team'
 import { redirect } from 'next/navigation'
 import ProductConfigEditor from './product-config-editor'
 import ProductTypesEditor from './product-types-editor'
 import BusinessInfoDisplay from './business-info-display'
 import BrandColorEditor from './brand-color-editor'
 import ReceiptHeaderToggles from './receipt-header-toggles'
+import SalespersonPrintToggle from './salesperson-print-toggle'
 import ReceiptNotes from './receipt-notes'
 import FeatureToggles from './feature-toggles'
 import BankAccountsEditor from './bank-accounts-editor'
 import AccountingProductsEditor from './accounting-products-editor'
+import LetterheadsEditor from './letterheads-editor'
+import PanelCategoriesEditor from './panel-categories-editor'
+import WarehousesEditor from './warehouses-editor'
+import TeamEditor from './team-editor'
+import GstSettings from './gst-settings'
+import SalespersonsEditor from './salespersons-editor'
+import SalespersonMatcher from './salesperson-matcher'
+import { getSalespersons, getOldSpellings } from '@/app/actions/salespersons'
+import SettingsShell from './settings-shell'
 
 export default async function SettingsPage() {
   const role = await getUserRole()
@@ -24,10 +40,14 @@ export default async function SettingsPage() {
     redirect('/dashboard')
   }
 
-  const [configs, tenant, productTypes, accountingEnabled] = await Promise.all([
+  const [configs, tenant, productTypes, letterheads, panelCategories, warehouses, team, accountingEnabled] = await Promise.all([
     getProductConfigs(),
     getTenant(),
     getProductTypes(),
+    getLetterheads(),
+    getPanelCategories(),
+    getWarehouses(),
+    getTeamMembers(),
     hasModule(MODULES.ACCOUNTING),
   ])
   // Bank accounts are part of the paid accounting module
@@ -35,67 +55,70 @@ export default async function SettingsPage() {
     ? await Promise.all([getBankAccounts(), getAccountingProducts()])
     : [[], []]
 
+  // Optional Salespersons feature (owner switches it on under Optional features)
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const [salespersons, oldSpellings] = salespersonsOn
+    ? await Promise.all([getSalespersons(), getOldSpellings()])
+    : [[], { data: [] }]
+
+  // Each category's sections, rendered on the server and handed to the
+  // client shell, which shows the one picked in the URL (?tab=).
+  const sections = {
+    business: (
+      <>
+        <BusinessInfoDisplay tenant={tenant} />
+        <GstSettings tenant={tenant} />
+      </>
+    ),
+    appearance: <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />,
+    // Inventory and Warehouses hidden when the super admin switched Inventory off
+    inventory: !isFeatureEnabled(tenant, 'inventory') ? null : (
+      <>
+        <ProductTypesEditor productTypes={productTypes} />
+        {configs.map((config) => (
+          <ProductConfigEditor key={config.id} config={config} />
+        ))}
+      </>
+    ),
+    warehouses: isFeatureEnabled(tenant, 'inventory') ? <WarehousesEditor warehouses={warehouses} /> : null,
+    team: <TeamEditor members={team.data} loadError={team.error || null} tenant={{ disabled_features: tenant?.disabled_features || [], enabled_features: tenant?.enabled_features || [] }} />,
+    documents: (
+      <>
+        <ReceiptHeaderToggles tenant={tenant} />
+        <SalespersonPrintToggle tenant={tenant} />
+        <ReceiptNotes tenant={tenant} />
+        <LetterheadsEditor letterheads={letterheads} tenant={tenant} />
+        <FeatureToggles tenant={tenant} />
+      </>
+    ),
+    salespersons: salespersonsOn ? (
+      <>
+        <SalespersonsEditor salespersons={salespersons} />
+        <SalespersonMatcher
+          spellings={oldSpellings.data || []}
+          salespersons={salespersons}
+          loadError={oldSpellings.error || null}
+        />
+      </>
+    ) : null,
+    // Paid accounting module only
+    accounting: accountingEnabled ? (
+      <>
+        <AccountingProductsEditor products={accountingProducts} />
+        <BankAccountsEditor accounts={bankAccounts} />
+      </>
+    ) : null,
+    // Hidden when the super admin switched Code to Code off for this business
+    code: isFeatureEnabled(tenant, 'code_to_code')
+      ? <PanelCategoriesEditor categories={panelCategories} />
+      : null,
+  }
+
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-brand">Settings</h1>
-        <p className="text-neutral-600 dark:text-neutral-400 mt-1">Manage your business configuration</p>
-      </div>
-
-      {/* Business Info */}
-      <BusinessInfoDisplay tenant={tenant} />
-
-      {/* Brand Color */}
-      <div className="mt-8">
-        <BrandColorEditor initialColor={tenant?.brand_color} initialTextColor={tenant?.brand_text_color} />
-      </div>
-
-      {/* Receipt Header Toggles */}
-      <div className="mt-8">
-        <ReceiptHeaderToggles tenant={tenant} />
-      </div>
-
-      {/* Document Notes */}
-      <div className="mt-8">
-        <ReceiptNotes tenant={tenant} />
-      </div>
-
-      {/* Accounting module only */}
-      {accountingEnabled && (
-        <>
-          <div className="mt-8">
-            <AccountingProductsEditor products={accountingProducts} />
-          </div>
-          <div className="mt-8">
-            <BankAccountsEditor accounts={bankAccounts} />
-          </div>
-        </>
-      )}
-
-      {/* Optional Features */}
-      <div className="mt-8">
-        <FeatureToggles tenant={tenant} />
-      </div>
-
-      {/* Product Types */}
-      <div className="mt-8">
-        <ProductTypesEditor productTypes={productTypes} />
-      </div>
-
-      {/* Product Configuration */}
-      <div className="mt-8">
-        <h2 className="text-xl font-bold mb-4">Product Configuration</h2>
-        <p className="text-neutral-600 dark:text-neutral-400 text-sm mb-6">
-          Customize measurements, thicknesses, and grades for each product type.
-          New companies created will use these values to auto-generate inventory.
-        </p>
-
-        <div className="space-y-6">
-          {configs.map((config) => (
-            <ProductConfigEditor key={config.id} config={config} />
-          ))}
-        </div>
-      </div>
+      <Suspense fallback={null}>
+        <SettingsShell sections={sections} />
+      </Suspense>
     </div>
   )
 }

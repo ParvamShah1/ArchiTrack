@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { addConfigValue, removeConfigValue } from '@/app/actions/product-config'
-import { Plus, X, Package, Ruler, Layers, Tag, Lock } from 'lucide-react'
+import {Plus, X, Ruler, Layers, Tag, Lock} from 'lucide-react'
+import SettingsRow from './settings-row'
 
 const FIELD_LABELS = {
   measurements: { label: 'Measurements (Sizes)', icon: Ruler, placeholder: 'e.g. 8×4' },
@@ -28,10 +29,10 @@ export default function ProductConfigEditor({ config }) {
     return activeFields.length >= 2 && !activeFields.includes(field)
   }
 
-  function onValueAdded(field, value) {
+  function onValueAdded(field, value, orderedValues) {
     setLocalConfig(prev => ({
       ...prev,
-      [field]: [...prev[field], value]
+      [field]: orderedValues || [...prev[field], value]
     }))
   }
 
@@ -43,17 +44,10 @@ export default function ProductConfigEditor({ config }) {
   }
 
   return (
-    <div className="border rounded-2xl p-6 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <Package size={20} />
-          <h3 className="text-lg font-bold">{config.product_type}</h3>
-        </div>
-        <span className="text-xs text-neutral-400 dark:text-neutral-500">
-          {activeFields.length}/2 fields configured
-        </span>
-      </div>
-
+    <SettingsRow
+      title={config.product_type}
+      hint={`Sizes, thicknesses and grades for ${config.product_type}. Up to 2 fields can be used; changes apply to every company's grid in every warehouse. ${activeFields.length}/2 fields configured.`}
+    >
       {activeFields.length >= 2 && (
         <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2 mb-4">
           Maximum 2 fields can be configured per product type. Remove values from a field to free it up.
@@ -68,13 +62,13 @@ export default function ProductConfigEditor({ config }) {
             field={field}
             values={localConfig[field]}
             locked={isFieldLocked(field)}
-            onValueAdded={(value) => onValueAdded(field, value)}
+            onValueAdded={(value, ordered) => onValueAdded(field, value, ordered)}
             onValueRemoved={(value) => onValueRemoved(field, value)}
             {...FIELD_LABELS[field]}
           />
         ))}
       </div>
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -83,6 +77,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
   const [loading, setLoading] = useState(false)
   const [removing, setRemoving] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   async function handleAdd(e) {
     e.preventDefault()
@@ -90,14 +85,20 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
 
     setLoading(true)
     setError('')
+    setNotice('')
 
     const result = await addConfigValue(productType, field, newValue.trim())
 
     if (result.error) {
       setError(result.error)
     } else {
-      onValueAdded(newValue.trim())
+      onValueAdded(newValue.trim(), result.values)
       setNewValue('')
+      if (result.warning) {
+        setError(result.warning)
+      } else if (result.added > 0) {
+        setNotice(`Added to ${result.companies} ${result.companies === 1 ? 'company' : 'companies'} in inventory (${result.added} new rows).`)
+      }
     }
     setLoading(false)
   }
@@ -105,6 +106,7 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
   async function handleRemove(value) {
     setRemoving(value)
     setError('')
+    setNotice('')
 
     const result = await removeConfigValue(productType, field, value)
 
@@ -112,6 +114,13 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
       setError(result.error)
     } else {
       onValueRemoved(value)
+      if (result.warning) {
+        setError(result.warning)
+      } else if (result.retained > 0) {
+        setNotice(`Removed from settings. ${result.retained} inventory ${result.retained === 1 ? 'row' : 'rows'} across ${result.retainedCompanies} ${result.retainedCompanies === 1 ? 'company' : 'companies'} still hold stock or are on a challan and were kept.`)
+      } else if (result.deleted > 0) {
+        setNotice(`Removed from inventory (${result.deleted} empty rows deleted).`)
+      }
     }
     setRemoving(null)
   }
@@ -171,6 +180,9 @@ function ConfigField({ productType, field, values, locked, onValueAdded, onValue
 
       {error && (
         <p className="text-red-600 dark:text-red-400 text-xs mt-1">{error}</p>
+      )}
+      {notice && (
+        <p className="text-emerald-700 dark:text-emerald-400 text-xs mt-1">{notice}</p>
       )}
     </div>
   )

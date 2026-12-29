@@ -3,6 +3,11 @@ import { getCustomer } from '@/app/actions/customers'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { redirect } from 'next/navigation'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
+import { getSalespersons } from '@/app/actions/salespersons'
+import { getPermissions } from '@/lib/permission-guard'
+import SalespersonPicker from '@/components/salesperson-picker'
 
 export default async function NewSitePage({ searchParams }) {
   const params = await searchParams
@@ -12,7 +17,10 @@ export default async function NewSitePage({ searchParams }) {
     redirect('/dashboard/sites')
   }
 
-  const customer = await getCustomer(customerId)
+  const [customer, tenant, perms] = await Promise.all([getCustomer(customerId), getTenant(), getPermissions()])
+  if (!perms['sites.create']) redirect('/dashboard/sites')
+  const salespersonsOn = isFeatureEnabled(tenant, 'salespersons')
+  const salespersons = salespersonsOn ? await getSalespersons() : []
 
   if (!customer) {
     redirect('/dashboard/sites')
@@ -28,7 +36,7 @@ export default async function NewSitePage({ searchParams }) {
       {/* Header */}
       <div className="mb-8">
         <Link
-          href="/dashboard/sites"
+          href={`/dashboard/sites?customer=${encodeURIComponent(customerId)}`}
           className="inline-flex items-center gap-2 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white mb-4 transition-colors"
         >
           <ArrowLeft size={20} />
@@ -100,20 +108,34 @@ export default async function NewSitePage({ searchParams }) {
             />
           </div>
 
-          {/* Salesperson */}
-          <div>
-            <label htmlFor="salesperson" className="block text-sm font-medium mb-2">
-              Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
-            </label>
-            <input
-              type="text"
-              id="salesperson"
-              name="salesperson"
-              className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
-              placeholder="Name of the salesperson for this site"
-            />
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site. Leave blank to skip.</p>
-          </div>
+          {/* Salesperson — picked from the list when the Salespersons feature is on */}
+          {salespersonsOn ? (
+            <div>
+              <label className="block text-sm font-medium mb-2">
+                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              </label>
+              <SalespersonPicker
+                salespersons={salespersons}
+                defaultValue={customer.salesperson_ids || []}
+                canAdd={perms['salespersons.manage']}
+              />
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site.</p>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="salesperson" className="block text-sm font-medium mb-2">
+                Salesperson <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                id="salesperson"
+                name="salesperson"
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+                placeholder="Name of the salesperson for this site"
+              />
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Auto-fills into challans for this site. Leave blank to skip.</p>
+            </div>
+          )}
 
 
           {/* Additional Details */}
@@ -139,7 +161,7 @@ export default async function NewSitePage({ searchParams }) {
               Create Site
             </button>
             <Link
-              href="/dashboard/sites"
+              href={`/dashboard/sites?customer=${encodeURIComponent(customerId)}`}
               className="px-6 py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-xl font-medium transition-colors text-center"
             >
               Cancel

@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
+import { findAuthUserByEmail, sendInvite, attachMembership } from '@/lib/auth-invites'
+import { FEATURE_KEYS, ADMIN_OPTIONAL_FEATURES, cannotDisableReason } from '@/lib/features'
 
 /**
  * Check whether the currently-signed-in user is a super admin.
@@ -33,26 +35,6 @@ async function requireSuperAdmin() {
   if (!ok) throw new Error('Unauthorized: super-admin access required')
 }
 
-/**
- * Look up an auth user by email via the admin API. Returns the user object
- * or null. Iterates page by page (Supabase's listUsers is paginated).
- */
-async function findAuthUserByEmail(service, email) {
-  const needle = email.trim().toLowerCase()
-  let page = 1
-  while (true) {
-    const { data, error } = await service.auth.admin.listUsers({ page, perPage: 200 })
-    if (error) throw new Error('Failed to list users: ' + error.message)
-    const users = data?.users || []
-    if (users.length === 0) return null
-    const match = users.find(u => (u.email || '').toLowerCase() === needle)
-    if (match) return match
-    if (users.length < 200) return null
-    page++
-    if (page > 50) return null
-  }
-}
-
 async function getOrCreateAuthUser(service, email, password) {
   const existing = await findAuthUserByEmail(service, email)
   if (existing) return { user: existing, created: false }
@@ -64,6 +46,48 @@ async function getOrCreateAuthUser(service, email, password) {
   })
   if (error) throw new Error(error.message)
   return { user: data.user, created: true }
+}
+
+/**
+ * Invite a new person by email — they set their own password (and, if they
+ * aren't attached to a tenant, their business details) from their own device.
+ *
+ * If the email belongs to someone who has already logged in, no email is sent
+ * (returns existing=true).
+ */
+export async function inviteUser(formData) {
+  await requireSuperAdmin()
+  const service = createServiceClient()
+
+  const email = (formData.get('email') || '').trim().toLowerCase()
+  if (!email) return { error: 'Email is required' }
+
+  try {
+    const existing = await findAuthUserByEmail(service, email)
+    if (existing?.last_sign_in_at) {
+      return { success: true, existing: true, userId: existing.id }
+    }
+
+    const user = await sendInvite(service, email)
+
+    revalidatePath('/admin')
+    revalidatePath('/admin/users')
+    return { success: true, invited: true, userId: user.id }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/** Re-send the invite email to someone who hasn't accepted it yet. */
+export async function resendInvite(email) {
+  await requireSuperAdmin()
+  const service = createServiceClient()
+  try {
+    await sendInvite(service, (email || '').trim().toLowerCase())
+    return { success: true }
+  } catch (err) {
+    return { error: err.message }
+  }
 }
 
 /**
@@ -183,6 +207,7 @@ export async function listAuthUsers() {
       email: u.email,
       created_at: u.created_at,
       last_sign_in_at: u.last_sign_in_at,
+      invite_pending: !!u.invited_at && !u.last_sign_in_at,
       memberships: byUser.get(u.id) || [],
     }))
     .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
@@ -193,6 +218,7 @@ export async function listAuthUsers() {
 /**
  * Add (or attach an existing) auth user to a tenant with the given role.
  * If the email already has an auth user, the password input is ignored.
+ * A new email with no password gets an invite email instead.
  */
 export async function addTenantMember(formData) {
   await requireSuperAdmin()
@@ -210,36 +236,24 @@ export async function addTenantMember(formData) {
   }
 
   try {
-    const { user, created } = await getOrCreateAuthUser(service, email, password)
-    if (created && !password) return { error: 'New user needs a password' }
-
-    const { data: existing } = await service
-      .from('tenant_members')
-      .select('id, role')
-      .eq('tenant_id', tenantId)
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (existing) {
-      if (existing.role !== role) {
-        const { error: uErr } = await service
-          .from('tenant_members')
-          .update({ role })
-          .eq('id', existing.id)
-        if (uErr) return { error: uErr.message }
+    // Existing account → just attach it. New email → create with the given
+    // password, or (no password) email them an invite to set their own.
+    let user = await findAuthUserByEmail(service, email)
+    let invited = false
+    if (!user) {
+      if (password) {
+        user = (await getOrCreateAuthUser(service, email, password)).user
+      } else {
+        user = await sendInvite(service, email)
+        invited = true
       }
-      revalidatePath(`/admin/tenants/${tenantId}`)
-      return { success: true, alreadyMember: true }
     }
 
-    const { error: iErr } = await service
-      .from('tenant_members')
-      .insert([{ tenant_id: tenantId, user_id: user.id, email: user.email, role }])
-    if (iErr) return { error: iErr.message }
+    const { alreadyMember } = await attachMembership(service, tenantId, user, role)
 
     revalidatePath(`/admin/tenants/${tenantId}`)
     revalidatePath('/admin/users')
-    return { success: true }
+    return { success: true, invited, alreadyMember }
   } catch (err) {
     return { error: err.message }
   }
@@ -277,7 +291,7 @@ export async function listTenantsAdmin() {
 
   const { data, error } = await service
     .from('tenants')
-    .select('id, name, business_name, slug, gstin, phone, created_at')
+    .select('id, name, business_name, slug, gstin, phone, is_active, created_at')
     .order('created_at', { ascending: false })
 
   if (error) return { error: error.message, data: [] }
@@ -353,5 +367,90 @@ export async function setTenantModule(tenantId, module, { enabled, expiresAt = n
   if (error) return { error: error.message }
 
   revalidatePath(`/admin/tenants/${tenantId}`)
+  return { success: true }
+}
+
+/**
+ * Activate or deactivate a tenant. A deactivated tenant's members are bounced
+ * to /account-inactive on their next request — see middleware.js and the
+ * dashboard layout. Their data is left completely untouched, so reactivating
+ * restores everything exactly as it was.
+ */
+export async function setTenantActive(tenantId, isActive) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+
+  const service = createServiceClient()
+  const { error } = await service
+    .from('tenants')
+    .update({ is_active: !!isActive })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/admin/tenants')
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  return { success: true }
+}
+
+/**
+ * Switch sections (Quotations, Challans, …) on or off for a tenant. Stored as
+ * the list of switched-off keys in tenants.disabled_features; see
+ * lib/features.js. Nothing is deleted — switching back on restores the section
+ * with all its data. Only the service role can change this column (a DB
+ * trigger ignores changes from logged-in app users).
+ */
+export async function setTenantFeatures(tenantId, disabledFeatures) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+  if (!Array.isArray(disabledFeatures)) return { error: 'Invalid feature list' }
+
+  const clean = [...new Set(disabledFeatures)].filter(k => FEATURE_KEYS.includes(k))
+  for (const k of clean) {
+    const reason = cannotDisableReason(k, clean)
+    if (reason) return { error: reason }
+  }
+
+  const service = createServiceClient()
+  const { error } = await service
+    .from('tenants')
+    .update({ disabled_features: clean })
+    .eq('id', tenantId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  revalidatePath('/dashboard', 'layout')
+  return { success: true }
+}
+
+// Switch one admin-only optional feature (e.g. wholesale 'item_aliases') on or
+// off for a business. Read-modify-write so owner-switched extras in the same
+// column (Salespersons) are kept as they are.
+export async function setTenantOptionalFeature(tenantId, key, enabled) {
+  await requireSuperAdmin()
+  if (!tenantId) return { error: 'Tenant id required' }
+  if (!ADMIN_OPTIONAL_FEATURES.some(f => f.key === key)) return { error: 'Unknown feature' }
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' }
+
+  const service = createServiceClient()
+  const { data: tenant, error: readError } = await service
+    .from('tenants')
+    .select('enabled_features')
+    .eq('id', tenantId)
+    .single()
+  if (readError) return { error: readError.message }
+
+  const current = Array.isArray(tenant.enabled_features) ? tenant.enabled_features : []
+  const next = enabled ? [...new Set([...current, key])] : current.filter(k => k !== key)
+
+  const { error } = await service
+    .from('tenants')
+    .update({ enabled_features: next })
+    .eq('id', tenantId)
+  if (error) return { error: error.message }
+
+  revalidatePath(`/admin/tenants/${tenantId}`)
+  revalidatePath('/dashboard', 'layout')
   return { success: true }
 }

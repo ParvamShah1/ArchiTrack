@@ -2,6 +2,7 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { themeInitScript } from "@/components/theme-provider";
 import ServiceWorkerRegister from "./components/sw-register";
+import AppUpdater from "./components/app-updater";
 import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
@@ -79,6 +80,7 @@ export default function RootLayout({ children }) {
       >
         {children}
         <ServiceWorkerRegister />
+        <AppUpdater />
         <Analytics />
       </body>
     </html>

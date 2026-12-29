@@ -7,12 +7,14 @@ import { createCreditor, updateCreditor, deleteCreditor } from '@/app/actions/cr
 import { Plus, Edit, Trash2, X, Phone, ChevronRight, Wallet } from 'lucide-react'
 import { useEnterNavigation } from '@/lib/hooks/use-enter-navigation'
 import Modal from '@/components/modal'
+import { useCan } from '@/components/permissions-context'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
 
-export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch, userRole }) {
-  const canEdit = userRole !== 'viewer'
-  const canDelete = userRole === 'owner'
+export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch }) {
+  const can = useCan()
+  const canEdit = can('creditors.edit')
+  const canDelete = can('creditors.delete')
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -62,6 +64,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
     <div>
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center mb-6">
         <SearchInput placeholder="Search creditors..." paramKey="q" pageParam="page" className="w-full sm:w-72" />
+        {can('creditors.create') && (
         <button
           onClick={openAdd}
           className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
@@ -69,6 +72,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
           <Plus size={18} />
           Add Creditor
         </button>
+        )}
       </div>
 
       {creditors.length === 0 ? (
@@ -93,6 +97,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                     {c.gstin && <p className="font-mono">{c.gstin}</p>}
                   </div>
                   <div className="flex items-center gap-2 pt-1">
+                    {can('creditors.ledger') && (
                     <Link
                       href={`/dashboard/creditors/${c.id}/payments`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -100,6 +105,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                       <Wallet size={15} />
                       Payments
                     </Link>
+                    )}
                     <div className="flex-1" />
                     {canEdit && (
                       <button
@@ -159,6 +165,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-2 items-center">
+                          {can('creditors.ledger') && (
                           <Link
                             href={`/dashboard/creditors/${c.id}/payments`}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 rounded-lg transition-colors"
@@ -166,6 +173,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                             <Wallet size={15} />
                             Payments
                           </Link>
+                          )}
                           {canEdit && (
                             <button
                               onClick={() => openEdit(c)}

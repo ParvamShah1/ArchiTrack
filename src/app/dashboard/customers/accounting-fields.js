@@ -129,9 +129,9 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="city" className="block text-sm font-medium mb-2">City {req}</label>
+              <label htmlFor="accounting_city" className="block text-sm font-medium mb-2">City {req}</label>
               <input
-                type="text" id="city" name="city" required
+                type="text" id="accounting_city" name="accounting_city" required
                 defaultValue={customer?.city || ''}
                 className={inputClass}
                 placeholder="Mumbai"

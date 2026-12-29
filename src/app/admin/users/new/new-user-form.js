@@ -2,15 +2,18 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { createAuthUser } from '@/app/actions/admin'
-import { Sparkles, UserPlus } from 'lucide-react'
+import { createAuthUser, inviteUser } from '@/app/actions/admin'
+import { Sparkles, UserPlus, Mail, KeyRound } from 'lucide-react'
 
 export default function NewUserForm() {
   const router = useRouter()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [celebration, setCelebration] = useState(null)
-  // celebration shape: { email, existing }
+  // celebration shape: { email, existing, invited }
+  // 'invite' → they get an email and set their own password from their device.
+  // 'password' → old flow: admin types the password (fallback if email fails).
+  const [mode, setMode] = useState('invite')
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -19,7 +22,7 @@ export default function NewUserForm() {
 
     const formData = new FormData(e.target)
     const email = formData.get('email')
-    const result = await createAuthUser(formData)
+    const result = mode === 'invite' ? await inviteUser(formData) : await createAuthUser(formData)
 
     if (result.error) {
       setError(result.error)
@@ -28,7 +31,7 @@ export default function NewUserForm() {
     }
 
     setSubmitting(false)
-    setCelebration({ email, existing: !!result.existing })
+    setCelebration({ email, existing: !!result.existing, invited: mode === 'invite' })
     e.target.reset()
   }
 
@@ -80,7 +83,7 @@ export default function NewUserForm() {
             <>
               <h2 className="text-2xl font-bold text-white mb-2">{celebration.email} already exists</h2>
               <p className="text-[#C9C7C7] text-sm max-w-sm mx-auto">
-                No new account was created. The existing user can sign in with their current password.
+                No new account was created and no email was sent. The existing user can sign in with their current password, or use &ldquo;Forgot password&rdquo; on the login page.
               </p>
             </>
           ) : (
@@ -89,9 +92,15 @@ export default function NewUserForm() {
               <p className="text-brand font-semibold text-lg mb-3">
                 You&apos;ve just uplifted your business.
               </p>
-              <p className="text-[#C9C7C7] text-sm max-w-sm mx-auto">
-                <span className="font-mono text-white">{celebration.email}</span> can now sign in. They&apos;ll be guided to <span className="font-mono text-brand">/onboard</span> on first login to set up their business.
-              </p>
+              {celebration.invited ? (
+                <p className="text-[#C9C7C7] text-sm max-w-sm mx-auto">
+                  Invite sent to <span className="font-mono text-white">{celebration.email}</span>. When they open the link on their own device, they&apos;ll set their password and then their business details on <span className="font-mono text-brand">/onboard</span>.
+                </p>
+              ) : (
+                <p className="text-[#C9C7C7] text-sm max-w-sm mx-auto">
+                  <span className="font-mono text-white">{celebration.email}</span> can now sign in. They&apos;ll be guided to <span className="font-mono text-brand">/onboard</span> on first login to set up their business.
+                </p>
+              )}
             </>
           )}
 
@@ -117,8 +126,35 @@ export default function NewUserForm() {
 
   return (
     <form onSubmit={handleSubmit} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 md:p-8 space-y-5 max-w-xl">
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#131315] border border-white/10">
+        {[
+          { id: 'invite', label: 'Send invite email', icon: Mail },
+          { id: 'password', label: 'Set password myself', icon: KeyRound },
+        ].map(opt => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => { setMode(opt.id); setError(null) }}
+            className={`inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+              mode === opt.id ? 'bg-brand text-brand-contrast' : 'text-[#C9C7C7] hover:text-white'
+            }`}
+          >
+            <opt.icon size={15} />
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs text-[#C9C7C7]">
+        {mode === 'invite'
+          ? 'They get an email with a link. They choose their own password and fill in their business details from their own device.'
+          : 'You choose the password and share it with them. Use this if the invite email isn\'t reaching them.'}
+      </p>
+
       <Field label="Email" name="email" type="email" required placeholder="owner@example.com" />
-      <Field label="Password" name="password" type="password" required placeholder="Minimum 6 characters" />
+      {mode === 'password' && (
+        <Field label="Password" name="password" type="password" required placeholder="Minimum 6 characters" />
+      )}
 
       {error && (
         <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-300">
@@ -139,7 +175,9 @@ export default function NewUserForm() {
           disabled={submitting}
           className="px-5 py-2.5 rounded-full bg-brand hover:bg-brand-dark text-brand-contrast text-sm font-semibold transition-colors disabled:opacity-50"
         >
-          {submitting ? 'Creating...' : 'Create User'}
+          {submitting
+            ? (mode === 'invite' ? 'Sending...' : 'Creating...')
+            : (mode === 'invite' ? 'Send Invite' : 'Create User')}
         </button>
       </div>
     </form>

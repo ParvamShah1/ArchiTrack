@@ -1,37 +1,46 @@
 import Link from 'next/link'
 import { Plus, ShoppingBag, Eye, Edit } from 'lucide-react'
 import { getPurchasesPage } from '@/app/actions/purchases'
-import { getUserRole } from '@/app/actions/auth'
+import { getPermissions } from '@/lib/permission-guard'
 import { formatDate } from '@/lib/utils'
 import Pagination from '@/app/components/pagination'
 import DeletePurchaseButton from './delete-purchase-button'
+import PurchasesTabs from './purchases-tabs'
+import { getTenant } from '@/lib/tenant'
+import { isFeatureEnabled } from '@/lib/features'
 
 export default async function PurchasesPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
 
-  const [purchasesPage, userRole] = await Promise.all([
+  const [purchasesPage, perms, tenant] = await Promise.all([
     getPurchasesPage({ page }),
-    getUserRole(),
+    getPermissions(),
+    getTenant(),
   ])
-  const canEdit = userRole !== 'viewer'
-  const canDelete = userRole === 'owner'
+  const showOrders = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory') && perms['purchases.orders']
+  const canCreate = perms['purchases.create']
+  const canEdit = perms['purchases.edit']
+  const canDelete = perms['purchases.delete']
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+      <div className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${showOrders ? 'mb-4' : 'mb-8'}`}>
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-brand">Purchases</h1>
           <p className="text-neutral-600 dark:text-neutral-400 mt-1">Record what you bought from creditors</p>
         </div>
-        <Link
-          href="/dashboard/purchases/create"
-          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
-        >
-          <Plus size={18} />
-          Record Purchase
-        </Link>
+        {canCreate && (
+          <Link
+            href="/dashboard/purchases/create"
+            className="flex items-center justify-center gap-2 w-full sm:w-auto bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors"
+          >
+            <Plus size={18} />
+            Record Purchase
+          </Link>
+        )}
       </div>
+      {showOrders && <PurchasesTabs active="bills" />}
 
       {purchasesPage.data.length === 0 ? (
         <div className="text-center py-16 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-2xl">
@@ -51,7 +60,7 @@ export default async function PurchasesPage({ searchParams }) {
                       <p className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
                         {p.purchase_number || '—'}
                       </p>
-                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}</p>
+                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}</p>
                       <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(p.date)}</p>
                     </div>
                     <div className="flex-shrink-0 text-right">
@@ -109,7 +118,7 @@ export default async function PurchasesPage({ searchParams }) {
                         {p.purchase_number ? p.purchase_number : <span className="text-neutral-400 dark:text-neutral-500">—</span>}
                       </td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
-                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}</td>
+                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}</td>
                       <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="px-6 py-4 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="px-6 py-4">
@@ -150,5 +159,13 @@ export default async function PurchasesPage({ searchParams }) {
         </>
       )}
     </div>
+  )
+}
+
+function RatesPending() {
+  return (
+    <span className="ml-2 align-middle inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400">
+      Rates pending
+    </span>
   )
 }

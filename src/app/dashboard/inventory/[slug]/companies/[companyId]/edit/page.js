@@ -2,6 +2,7 @@ import { getCompany, updateCompany } from '@/app/actions/companies'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { notFound } from 'next/navigation'
+import ShowNameField from '../../show-name-field'
 
 export default async function EditCompanyPage({ params }) {
   const { slug, companyId } = await params
@@ -47,6 +48,8 @@ export default async function EditCompanyPage({ params }) {
               placeholder="Enter company name"
             />
           </div>
+
+          <ShowNameField defaultChecked={company.show_name_on_items !== false} productType={company.product_type} />
 
           <div className="flex gap-3 pt-4">
             <button

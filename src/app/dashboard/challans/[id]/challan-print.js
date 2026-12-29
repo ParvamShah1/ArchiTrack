@@ -2,7 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
-import { rateUnitSuffix } from '@/lib/units'
+import { discountedRate, rateUnitSuffix } from '@/lib/units'
+import { resolveLetterhead } from '@/lib/utils'
+import { deliveredQty, printedLines } from '@/lib/pending-items'
+import { formatQty } from '@/lib/stock-levels'
 
 // html2canvas + jspdf are only used for the mobile Share path
 // (which needs a Blob to hand to navigator.share). Loaded on demand.
@@ -86,6 +89,9 @@ export default function ChallanPrint({ challan, tenant }) {
   // Print, PDF and Share all render from the live template, so this one flag
   // covers all three outputs.
   const [hideRates, setHideRates] = useState(false)
+
+  // Settings → "Print 2 copies of every challan"
+  const twoCopies = tenant?.print_two_challan_copies === true && !challan.is_walkin
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -173,6 +179,8 @@ export default function ChallanPrint({ challan, tenant }) {
       // JPEG at quality 0.92 keeps text crisp and shrinks the file from ~10MB to ~1MB
       const JPEG_QUALITY = 0.92
 
+      for (let copy = 0; copy < (twoCopies ? 2 : 1); copy += 1) {
+      if (copy > 0) pdf.addPage()
       if (fullImgHeight <= pageContentHeight) {
         pdf.addImage(canvas.toDataURL('image/jpeg', JPEG_QUALITY), 'JPEG', xOffset, yOffset, imgWidth, fullImgHeight)
       } else {
@@ -200,6 +208,7 @@ export default function ChallanPrint({ challan, tenant }) {
           sourceYPx += thisSlicePx
           isFirst = false
         }
+      }
       }
 
       // Use a hyphen-based filename — Chrome's filename canonicalisation seems
@@ -335,6 +344,11 @@ export default function ChallanPrint({ challan, tenant }) {
       {/* Screen-only horizontal scroll so the fixed-width (mm) template never clips on phones */}
       <div className="overflow-x-auto print:overflow-visible">
         <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+        {twoCopies && (
+          <div className="hidden print:block break-before-page">
+            <ChallanTemplate challan={challan} tenant={tenant} hideRates={hideRates} />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -343,11 +357,9 @@ export default function ChallanPrint({ challan, tenant }) {
 // Separate component for challan template. Exported so the combined-PDF
 // feature on the customer payments page can render the exact same layout.
 export function ChallanTemplate({ challan, tenant, hideRates = false }) {
-  const businessName = tenant?.business_name || tenant?.name || 'Business Name'
-  const address = tenant?.address || ''
-  const phone = tenant?.phone || ''
-  const gstin = tenant?.gstin || ''
-  const logoUrl = tenant?.logo_url || ''
+  // A challan may print under an alternate shop name (letterhead); blank
+  // letterhead fields inherit the tenant's, and show_logo=false prints no logo.
+  const { businessName, address, phone, gstin, logoUrl } = resolveLetterhead(tenant, challan.letterhead)
 
   // Per-tenant flag: walkin receipts and regular challans share this template
   // but each has its own toggle.
@@ -362,16 +374,26 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
   const receiptNotes = tenant?.receipt_notes?.trim()
   const showNotes = notesEnabled && receiptNotes
 
+  const { lines } = printedLines(challan.challan_items)
+  const totalQty = lines.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
+  const showTotalQty = lines.length > 0
+
   // Only show the discount column when at least one item actually has a discount.
   const hasAnyDiscount = (challan.challan_items || []).some(it => Number(it.discount_value) > 0)
+  // "Disc. Rate" (per-unit rate after discount) is opt-in per challan
+  const showDiscRate = hasAnyDiscount && !!challan.show_discounted_rate
+  const labelSpan = 3 + (hasAnyDiscount ? 1 : 0) + (showDiscRate ? 1 : 0)
 
   // Round-off: stored total_amount is rounded to the nearest rupee; derive the
   // adjustment from the exact components so we can show a "Round Off" line.
+  const lumpsumDiscount = Number(challan.lumpsum_discount) || 0
   const rawTotal = (Number(challan.subtotal) || 0)
     + (Number(challan.transport_charges) || 0)
     + (Number(challan.labour_charges) || 0)
     + (Number(challan.cgst_amount) || 0)
     + (Number(challan.sgst_amount) || 0)
+    + (Number(challan.igst_amount) || 0)
+    - lumpsumDiscount
   const roundOff = (Number(challan.total_amount) || 0) - rawTotal
 
   // With hideRates on, every monetary value prints blank (columns stay for handwriting)
@@ -427,6 +449,13 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
           <span className="font-normal">M/s</span>{' '}
           <span className="font-bold">{challan.customer_name}</span>
 
+          {challan.customer_info?.gstin && (
+            <div className="mt-1">
+              <span className="font-normal">GSTIN:</span>{' '}
+              <span className="font-bold font-mono">{challan.customer_info.gstin}</span>
+            </div>
+          )}
+
           {challan.site_address && (
             <div className="mt-1">
               <span className="font-normal">Site:</span>{' '}
@@ -447,7 +476,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             </div>
           )}
 
-          {challan.salesperson && (
+          {challan.salesperson && tenant?.show_salesperson_on_challan !== false && (
             <div className="mt-1">
               <span className="font-normal">Salesperson:</span>{' '}
               <span className="font-bold">{challan.salesperson}</span>
@@ -466,25 +495,41 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
               {hasAnyDiscount && (
                 <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[18mm] font-bold">Disc.</th>
               )}
+              {showDiscRate && (
+                <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[22mm] font-bold">Disc. Rate</th>
+              )}
               <th className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right w-[25mm] font-bold">Amount</th>
             </tr>
           </thead>
           <tbody>
-            {challan.challan_items.map((item) => {
+            {lines.map((item) => {
               const discLabel = Number(item.discount_value) > 0
                 ? (item.discount_type === 'percentage'
                     ? `${Number(item.discount_value).toFixed(2)}%`
                     : `₹${Number(item.discount_value).toFixed(2)}`)
                 : ''
+              const discRateLabel = showDiscRate && discLabel && item.rate
+                ? `₹${discountedRate(item.rate, item.discount_type, item.discount_value).toFixed(2)}${rateUnitSuffix(item.rate_unit)}`
+                : ''
               return (
               <tr key={item.id}>
-                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">{item.description}</td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 whitespace-pre-line">
+                  {item.description}
+                  {Number(item.pending_quantity) > 0 && (
+                    <div className="mt-0.5 text-[10px] font-bold">
+                      Ordered {item.quantity} · Delivered {deliveredQty(item)} · Pending {Number(item.pending_quantity)}
+                    </div>
+                  )}
+                </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center">{item.quantity}</td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {money(item.rate ? `₹${item.rate.toFixed(2)}${rateUnitSuffix(item.rate_unit)}` : '')}
                 </td>
                 {hasAnyDiscount && (
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{money(discLabel)}</td>
+                )}
+                {showDiscRate && (
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">{money(discRateLabel)}</td>
                 )}
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   {money(item.amount ? `₹${item.amount.toFixed(2)}` : '')}
@@ -502,11 +547,20 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
               {hasAnyDiscount && (
                 <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
               )}
+              {showDiscRate && (
+                <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
+              )}
               <td className="border border-neutral-300 dark:border-neutral-700" style={{ padding: 0, lineHeight: 0, fontSize: 0 }}></td>
             </tr>
             {/* Subtotal */}
             <tr>
-              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
+              {showTotalQty && (
+                <>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">Total Qty</td>
+                  <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-center font-bold">{formatQty(totalQty)}</td>
+                </>
+              )}
+              <td colSpan={showTotalQty ? labelSpan - 2 : labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-bold">
                 Subtotal
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right font-semibold">
@@ -516,7 +570,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             {/* Transport / Labour appear BEFORE GST when flag is on so the tax base reads correctly */}
             {challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -526,7 +580,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             )}
             {challan.tax_includes_charges && challan.labour_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -537,7 +591,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             {/* CGST */}
             {challan.cgst_percentage > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   CGST ({challan.cgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -548,7 +602,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             {/* SGST */}
             {challan.sgst_percentage > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   SGST ({challan.sgst_percentage}%)
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -556,10 +610,21 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 </td>
               </tr>
             )}
+            {/* IGST (inter-state; replaces CGST + SGST) */}
+            {challan.igst_percentage > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  IGST ({challan.igst_percentage}%)
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {money(`₹${(challan.igst_amount || 0).toFixed(2)}`)}
+                </td>
+              </tr>
+            )}
             {/* Transport / Labour appear AFTER GST when flag is off (default) */}
             {!challan.tax_includes_charges && challan.transport_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Transport
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -569,7 +634,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             )}
             {!challan.tax_includes_charges && challan.labour_charges > 0 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Labour
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -577,10 +642,21 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                 </td>
               </tr>
             )}
+            {/* Whole-bill discount reduces the subtotal before GST */}
+            {lumpsumDiscount > 0 && (
+              <tr>
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  Lumpsum Discount
+                </td>
+                <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  {money(`− ₹${lumpsumDiscount.toFixed(2)}`)}
+                </td>
+              </tr>
+            )}
             {/* Round Off — nearest-rupee adjustment on the grand total */}
             {Math.abs(roundOff) >= 0.01 && (
               <tr>
-                <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                   Round Off
                 </td>
                 <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -590,7 +666,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             )}
             {/* Total */}
             <tr className="font-bold">
-              <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+              <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                 Total
               </td>
               <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
@@ -600,7 +676,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
             {Number(challan.advance_paid) > 0 && (
               <>
                 <tr>
-                  <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
+                  <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
                     Paid{challan.advance_payment_method ? ` (${challan.advance_payment_method})` : ''}
                   </td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-1.5 text-right">
@@ -608,7 +684,7 @@ export function ChallanTemplate({ challan, tenant, hideRates = false }) {
                   </td>
                 </tr>
                 <tr className="font-bold">
-                  <td colSpan={hasAnyDiscount ? 4 : 3} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
+                  <td colSpan={labelSpan} className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">
                     Pending
                   </td>
                   <td className="border border-neutral-300 dark:border-neutral-700 px-2 py-2 text-right">

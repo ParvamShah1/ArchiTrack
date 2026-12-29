@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateReceiptNotes } from '@/app/actions/tenant'
 import { FileText, Receipt, FileSpreadsheet } from 'lucide-react'
+import SettingsRow from './settings-row'
 
 function Toggle({ checked, onChange, disabled }) {
   return (
@@ -84,14 +85,10 @@ export default function ReceiptNotes({ tenant }) {
   ]
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
-      <div className="mb-5">
-        <h2 className="text-xl font-bold text-brand">Document Notes</h2>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-          A custom note printed at the bottom of your documents (e.g. terms, bank details, thank-you message).
-          Leave blank to print nothing.
-        </p>
-      </div>
+    <SettingsRow
+      title="Document notes"
+      hint="Printed at the bottom of your documents, e.g. terms, bank details or a thank-you line. Leave blank to print nothing."
+    >
 
       <textarea
         value={notes}
@@ -124,12 +121,12 @@ export default function ReceiptNotes({ tenant }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium transition-colors disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }

@@ -3,9 +3,26 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
-import { getUserRole } from './auth'
+import { permissionError } from '@/lib/permission-guard'
 import { randomUUID } from 'crypto'
+import { parseRateNumber } from '@/lib/laminate-rate'
+
+// Rate is typed freely ("120/sqft"): keep the text as typed, plus its number
+// part in the numeric `rate` column for older app builds.
+function rateFields(formData) {
+  const text = String(formData.get('rate') ?? '').trim().slice(0, 60)
+  return { rate: parseRateNumber(text), rate_text: text || null }
+}
+
+// Discount as typed ("10%"). Sent only when there is one to save or to clear, so
+// entries without a discount never depend on the column.
+function discountFields(formData, existing = null) {
+  if (!formData.has('discount')) return {}
+  const text = String(formData.get('discount') ?? '').trim().slice(0, 40)
+  return text || existing?.discount ? { discount: text || null } : {}
+}
 
 const PHOTO_BUCKET = 'laminate-photos'
 
@@ -67,6 +84,10 @@ export async function getLaminatesBySite(siteId) {
 
 // Create laminate entry
 export async function createLaminate(siteId, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
+  const denied = await permissionError('sites.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -87,7 +108,8 @@ export async function createLaminate(siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
-    rate: parseFloat(formData.get('rate')) || null,
+    ...rateFields(formData),
+    ...discountFields(formData),
     photo_paths: photoPaths.length > 0 ? photoPaths : null,
     photo_path: photoPaths[0] || null,
   }
@@ -108,18 +130,20 @@ export async function createLaminate(siteId, formData) {
 
 // Update laminate entry
 export async function updateLaminate(id, siteId, formData) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('sites.edit')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
 
-  // Current photos (to clean up removed ones)
+  // Current photos (to clean up removed ones) and discount
   const { data: existing } = await supabase
     .from('laminate_entries')
-    .select('photo_path, photo_paths')
+    .select('*')
     .eq('tenant_id', tenantId)
     .eq('id', id)
     .single()
@@ -131,7 +155,8 @@ export async function updateLaminate(id, siteId, formData) {
     description: formData.get('description'),
     notes: formData.get('notes') || null,
     date: formData.get('date'),
-    rate: parseFloat(formData.get('rate')) || null,
+    ...rateFields(formData),
+    ...discountFields(formData, existing),
   }
 
   // keep_photo_paths: existing photos the user kept (JSON array). Absent →
@@ -178,10 +203,12 @@ export async function updateLaminate(id, siteId, formData) {
 
 // Delete laminate entry
 export async function deleteLaminate(id, siteId) {
+  const featureOff = await featureOffError('sites')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role !== 'owner') return { error: 'Only owners can delete laminate entries' }
+  const denied = await permissionError('sites.delete')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }

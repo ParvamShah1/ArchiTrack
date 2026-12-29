@@ -2,9 +2,14 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { getTenantId } from '@/lib/tenant'
+import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getUserRole } from './auth'
+import { can, permissionError } from '@/lib/permission-guard'
+import { getReturnsForCustomer } from './returns'
+import { isSalespersonsEnabled, resolveSalespersonIds } from '@/lib/salespersons'
+import { CUSTOMER_ADDRESS_MAX } from '@/lib/customer-address'
+import { cleanGstin, parseGstin } from '@/lib/gstin'
 import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
 import { validateAccountingParty, stateNameFromCode } from '@/lib/gst'
@@ -75,7 +80,7 @@ async function accountingFieldsFrom(formData) {
     pan: idType === 'pan' ? idValue : null,
     address_line1: formData.get('address_line1')?.trim() || null,
     address_line2: formData.get('address_line2')?.trim() || null,
-    city: formData.get('city')?.trim() || null,
+    city: formData.get('accounting_city')?.trim() || null,
     state_code: formData.get('state_code') || null,
     pincode: formData.get('pincode')?.trim() || null,
   }
@@ -84,10 +89,51 @@ async function accountingFieldsFrom(formData) {
   const invalid = validateAccountingParty(fields)
   if (invalid) return { error: invalid }
 
+  // GSTIN and city are also on the main part of the form and share the same
+  // columns, so two different values can't both be kept.
+  const mainGstin = cleanGstin(formData.get('gstin'))
+  if (mainGstin && mainGstin !== fields.gstin) {
+    return { error: fields.pan
+      ? 'This customer has a GSTIN above but PAN under Accounting. Use the GSTIN in both places, or clear it above.'
+      : 'The GSTIN above and the one under Accounting are different. Enter the same GSTIN in both.' }
+  }
+  const mainCity = String(formData.get('city') ?? '').trim().replace(/\s+/g, ' ')
+  if (mainCity && mainCity.toLowerCase() !== fields.city.toLowerCase()) {
+    return { error: 'The city under Address and the one under Accounting are different. Enter the same city in both.' }
+  }
+
   return { fields }
 }
 
+// Salespersons feature: the customer's own salesperson(s), auto-filled wherever
+// the customer is picked. Returns { salesperson_ids } to save, {} when the
+// feature is off, or { error }.
+async function customerSalespersonFields(supabase, tenantId, formData) {
+  if (!(await isSalespersonsEnabled())) return {}
+  try {
+    const { ids } = await resolveSalespersonIds(supabase, tenantId, formData.getAll('salesperson_ids'))
+    return { salesperson_ids: ids }
+  } catch (e) {
+    return { error: e.message }
+  }
+}
+
 // Lightweight list of all customers — used by challan-create / challan-edit dropdowns.
+// Address (Area, City, Station) from the customer form. Only fields the form
+// actually has are returned, so a form without them never clears saved values;
+// Station only when the form showed it (wholesale businesses).
+function customerAddressFields(formData) {
+  const mode = formData.get('address_field')
+  if (!mode) return {}
+  const clean = (k) => {
+    const v = String(formData.get(k) ?? '').trim().replace(/\s+/g, ' ')
+    return v ? v.slice(0, CUSTOMER_ADDRESS_MAX) : null
+  }
+  const out = { area: clean('area'), city: clean('city') }
+  if (mode === 'with_station') out.station = clean('station')
+  return out
+}
+
 export async function getCustomers() {
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -113,8 +159,8 @@ const CUSTOMERS_PAGE_SIZE = 50
 export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTOMERS_PAGE_SIZE } = {}) {
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const role = await getUserRole()
-  const isManager = role === 'owner'
+  // Balances are part of the ledger
+  const isManager = await can('customers.ledger')
 
   const safePage = Math.max(1, parseInt(page, 10) || 1)
   const from = (safePage - 1) * pageSize
@@ -129,7 +175,7 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
     // Strip PostgREST OR/ilike meta chars to keep the query safe
     const cleaned = search.replace(/[%_,()]/g, '').trim()
     if (cleaned) {
-      query = query.or(`name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,email.ilike.%${cleaned}%`)
+      query = query.or(`name.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,email.ilike.%${cleaned}%,area.ilike.%${cleaned}%,city.ilike.%${cleaned}%,station.ilike.%${cleaned}%`)
     }
   }
 
@@ -144,7 +190,8 @@ export async function getCustomersPage({ page = 1, search = '', pageSize = CUSTO
     if (!isManager) return c
     const billed = parseFloat(c.total_billed) || 0
     const paid = parseFloat(c.total_paid) || 0
-    return { ...c, total_billed: billed, total_paid: paid, total_pending: billed - paid }
+    const returned = parseFloat(c.total_returned) || 0
+    return { ...c, total_billed: billed, total_paid: paid, total_returned: returned, total_pending: billed - returned - paid }
   })
 
   return { data: enriched, count: count || 0, page: safePage, pageSize, isManager }
@@ -173,6 +220,10 @@ export async function getCustomer(id) {
 
 // Create customer
 export async function createCustomer(formData) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
+  const denied = await permissionError('customers.create')
+  if (denied) return { error: denied }
   const supabase = await createClient()
   const tenantId = await getTenantId()
 
@@ -184,14 +235,41 @@ export async function createCustomer(formData) {
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
-    ...accounting.fields,
+    ...customerAddressFields(formData),
   }
+  // GSTIN (optional): only when the form has the field, so other forms never clear it
+  if (formData.has('gstin')) {
+    const g = parseGstin(formData.get('gstin'))
+    if (g.error) return { error: g.error }
+    customerData.gstin = g.gstin
+  }
+  Object.assign(customerData, accounting.fields)
+  const sp = await customerSalespersonFields(supabase, tenantId, formData)
+  if (sp.error) return { error: sp.error }
+  if (sp.salesperson_ids?.length) customerData.salesperson_ids = sp.salesperson_ids
 
-  const { data: customer, error } = await supabase
-    .from('customers')
-    .insert([customerData])
-    .select()
-    .single()
+  // The form carries the id its customer will get. A second click on Save sends
+  // the same id, which the database refuses, so the customer is saved once.
+  const formId = String(formData.get('new_customer_id') || '')
+  const newId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(formId) ? formId : null
+  const insertCustomer = (row) => supabase.from('customers').insert([row]).select().single()
+
+  let { data: customer, error } = await insertCustomer(newId ? { ...customerData, id: newId } : customerData)
+
+  if (error?.code === '23505' && newId) {
+    const { data: saved } = await supabase
+      .from('customers')
+      .select('name, phone')
+      .eq('tenant_id', tenantId)
+      .eq('id', newId)
+      .maybeSingle()
+    if (saved && saved.name === customerData.name && saved.phone === customerData.phone) {
+      revalidatePath('/dashboard/customers')
+      redirect('/dashboard/customers')
+    }
+    // Someone went back to an old copy of the form and typed another customer
+    ;({ data: customer, error } = await insertCustomer(customerData))
+  }
 
   if (error) {
     return { error: error.message }
@@ -268,12 +346,43 @@ async function recordOpeningBalance(supabase, tenantId, customer, type, amount, 
   return error ? error.message : null
 }
 
+// The opening balance already recorded for a customer, or null:
+// { type: 'debit' | 'credit', amount, date, challan_id?, challan_number? }.
+// Only for people who may see balances.
+export async function getCustomerOpeningBalance(customerId) {
+  if (!(await can('customers.ledger'))) return { error: 'Not allowed' }
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  if (!tenantId) return { error: 'No tenant selected' }
+  return findOpeningBalance(supabase, tenantId, customerId)
+}
+
+async function findOpeningBalance(supabase, tenantId, customerId) {
+  const [debit, credit] = await Promise.all([
+    supabase.from('challans').select('id, challan_number, date, total_amount')
+      .eq('tenant_id', tenantId).eq('customer_id', customerId)
+      .ilike('notes', 'Opening balance%').order('date').limit(1),
+    supabase.from('payments').select('id, payment_date, amount')
+      .eq('tenant_id', tenantId).eq('customer_id', customerId)
+      .ilike('notes', 'Opening balance%').order('payment_date').limit(1),
+  ])
+  const error = debit.error || credit.error
+  if (error) return { error: error.message }
+  const c = debit.data[0]
+  if (c) return { data: { type: 'debit', amount: c.total_amount, date: c.date, challan_id: c.id, challan_number: c.challan_number } }
+  const p = credit.data[0]
+  if (p) return { data: { type: 'credit', amount: p.amount, date: p.payment_date } }
+  return { data: null }
+}
+
 // Update customer
 export async function updateCustomer(id, formData) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-  if (role === 'viewer') return { error: 'Viewers cannot edit existing records' }
+  const denied = await permissionError('customers.edit')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -285,14 +394,42 @@ export async function updateCustomer(id, formData) {
     name: formData.get('name'),
     phone: formData.get('phone'),
     email: formData.get('email') || null,
-    ...accounting.fields,
+    ...customerAddressFields(formData),
+  }
+  // GSTIN (optional): only when the form has the field, so other forms never clear it
+  if (formData.has('gstin')) {
+    const g = parseGstin(formData.get('gstin'))
+    if (g.error) return { error: g.error }
+    customerData.gstin = g.gstin
+  }
+  Object.assign(customerData, accounting.fields)
+  const sp = await customerSalespersonFields(supabase, tenantId, formData)
+  if (sp.error) return { error: sp.error }
+  if (sp.salesperson_ids) customerData.salesperson_ids = sp.salesperson_ids
+
+  // Opening balance added to an existing customer. Checked before anything is
+  // saved: it changes what the customer owes, and there can be only one.
+  const obType = formData.get('opening_balance_type')
+  const addOpening = obType === 'debit' || obType === 'credit'
+  const obAmount = Number(formData.get('opening_balance_amount'))
+  const obDate = String(formData.get('opening_balance_date') || '')
+  if (addOpening) {
+    const obDenied = await permissionError('customers.payments')
+    if (obDenied) return { error: obDenied }
+    if (!Number.isFinite(obAmount) || obAmount <= 0) return { error: 'Enter the opening balance amount.' }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(obDate)) return { error: 'Choose the opening balance date.' }
+    const existing = await findOpeningBalance(supabase, tenantId, id)
+    if (existing.error) return { error: existing.error }
+    if (existing.data) return { error: 'This customer already has an opening balance.' }
   }
 
-  const { error } = await supabase
+  const { data: customer, error } = await supabase
     .from('customers')
     .update(customerData)
     .eq('id', id)
     .eq('tenant_id', tenantId)
+    .select('id, name, phone')
+    .single()
 
   if (error) {
     return { error: error.message }
@@ -303,6 +440,13 @@ export async function updateCustomer(id, formData) {
   )
   if (accObError) {
     return { error: `Customer updated, but accounting opening balance failed: ${accObError}` }
+  }
+
+  if (addOpening) {
+    const obError = await recordOpeningBalance(supabase, tenantId, customer, obType, obAmount, obDate)
+    if (obError) return { error: `Customer updated, but the opening balance was not added: ${obError}` }
+    revalidatePath(`/dashboard/customers/${id}/payments`)
+    revalidatePath('/dashboard/challans')
   }
 
   revalidatePath('/dashboard/customers')
@@ -328,13 +472,12 @@ export async function getAccountingOpeningBalance(customerId) {
 
 // Delete customer - Manager only
 export async function deleteCustomer(id) {
+  const featureOff = await featureOffError('customers')
+  if (featureOff) return { error: featureOff }
   const supabase = await createClient()
 
-  const role = await getUserRole()
-
-  if (role !== 'owner') {
-    return { error: 'Unauthorized: Only owners can delete customers' }
-  }
+  const denied = await permissionError('customers.delete')
+  if (denied) return { error: denied }
 
   const tenantId = await getTenantId()
   if (!tenantId) return { error: 'No tenant selected' }
@@ -355,11 +498,8 @@ export async function deleteCustomer(id) {
 
 // Get customer with payment details (manager only)
 export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
-  const role = await getUserRole()
-
-  if (role !== 'owner') {
-    return { error: 'Unauthorized: Owner access required' }
-  }
+  const denied = await permissionError('customers.ledger')
+  if (denied) return { error: denied }
 
   const supabase = await createClient()
   const tenantId = await getTenantId()
@@ -450,11 +590,44 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     if (allBilledQuery) allBilledQuery = allBilledQuery.lte('date', rangeEnd)
   }
 
-  const [challansResult, paymentsResult, allBilledResult] = await Promise.all([
+  // Carry-forward: everything billed/paid before the period start becomes the
+  // ledger's opening balance (positive = pending b/f, negative = credit b/f).
+  let openingChallanQuery = null
+  let openingPaymentQuery = null
+  if (rangeStart) {
+    openingChallanQuery = supabase
+      .from('challans')
+      .select('total_amount')
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .lt('date', rangeStart)
+    if (filters.siteId) {
+      openingChallanQuery = openingChallanQuery.eq('site_id', filters.siteId)
+    }
+    // Site ledgers need site linkage so pre-period payments are scoped the
+    // same way getPaymentsByCustomer scopes in-period ones.
+    openingPaymentQuery = supabase
+      .from('payments')
+      .select(filters.siteId ? 'amount, site_id, challan_ids, challan:challans!payments_challan_id_fkey(site_id)' : 'amount')
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .lt('payment_date', rangeStart)
+  }
+
+  const [challansResult, paymentsResult, allBilledResult, openingChallansResult, openingPaymentsResult, periodReturns, accountReturns, openingReturns] = await Promise.all([
     challanQuery,
     paymentQuery,
     allBilledQuery ?? Promise.resolve(null),
+    openingChallanQuery ?? Promise.resolve(null),
+    openingPaymentQuery ?? Promise.resolve(null),
+    // Goods returns are credits on the ledger (scoped like challans)
+    getReturnsForCustomer(customerId, { rangeStart, rangeEnd, siteId: filters.siteId || null }),
+    filters.siteId ? getReturnsForCustomer(customerId, { rangeStart, rangeEnd }) : Promise.resolve(null),
+    rangeStart ? getReturnsForCustomer(customerId, { before: rangeStart, siteId: filters.siteId || null }) : Promise.resolve([]),
   ])
+  const sumReturns = (rows) => (rows || []).reduce((sum, r) => sum + (parseFloat(r.total_amount) || 0), 0)
+  const totalReturned = sumReturns(periodReturns)
+  const accountReturned = accountReturns ? sumReturns(accountReturns) : totalReturned
   const { data: challans, error: challansError } = challansResult
   const { data: payments } = paymentsResult
 
@@ -474,11 +647,58 @@ export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
     ? allBilledResult.data.reduce((sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
     : totalBilled
 
+  let openingBalance = null
+  if (rangeStart) {
+    const openingBilled = (openingChallansResult?.data || []).reduce(
+      (sum, c) => sum + (parseFloat(c.total_amount) || 0), 0)
+
+    let prePayments = openingPaymentsResult?.data || []
+    // The challan embed fails until the add_payment_reference.sql FKs are
+    // applied — retry without it (mirrors getPaymentsByCustomer's fallback).
+    if (openingPaymentsResult?.error) {
+      const { data } = await supabase
+        .from('payments')
+        .select(filters.siteId ? 'amount, site_id, challan_ids' : 'amount')
+        .eq('customer_id', customerId)
+        .eq('tenant_id', tenantId)
+        .lt('payment_date', rangeStart)
+      prePayments = data || []
+    }
+
+    if (filters.siteId) {
+      // Same site-linkage rules as getPaymentsByCustomer: payment recorded
+      // against the site directly, or against any challan belonging to it.
+      const refIds = [...new Set(prePayments.flatMap(p => p.challan_ids || []))]
+      let siteByChallanId = new Map()
+      if (refIds.length > 0) {
+        const { data: refs } = await supabase
+          .from('challans')
+          .select('id, site_id')
+          .eq('tenant_id', tenantId)
+          .in('id', refIds)
+        siteByChallanId = new Map((refs || []).map(c => [c.id, c.site_id]))
+      }
+      prePayments = prePayments.filter(p =>
+        p.site_id === filters.siteId ||
+        p.challan?.site_id === filters.siteId ||
+        (p.challan_ids || []).some(cid => siteByChallanId.get(cid) === filters.siteId)
+      )
+    }
+
+    const openingPaid = prePayments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
+    openingBalance = openingBilled - sumReturns(openingReturns) - openingPaid
+  }
+
   return {
     customer,
     challans: challans || [],
     total_billed: totalBilled,
     total_paid: totalPaid,
-    total_pending: accountBilled - totalPaid
+    returns: periodReturns || [],
+    total_returned: totalReturned,
+    total_pending: accountBilled - accountReturned - totalPaid,
+    opening_balance: openingBalance,
+    period_start: rangeStart,
+    period_end: rangeEnd,
   }
 }

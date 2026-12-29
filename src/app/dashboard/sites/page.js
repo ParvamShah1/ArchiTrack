@@ -1,15 +1,38 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import CustomerSearch from './customer-search'
 import SitesList from './sites-list'
+import { useCan } from '@/components/permissions-context'
 import { getRecentSiteCustomers } from '@/app/actions/sites'
+import { getCustomer } from '@/app/actions/customers'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { Plus, User, ChevronRight } from 'lucide-react'
 
 export default function SitesPage() {
-  const [selectedCustomer, setSelectedCustomer] = useState(null)
+  // The chosen customer lives in the URL (?customer=<id>), so Back from one of
+  // their sites — browser Back or "Back to sites" — returns to their site list
+  // instead of the empty search.
+  const customerParam = useSearchParams().get('customer')
+  const can = useCan()
+  const [picked, setPicked] = useState(null)
+  const selectedCustomer = customerParam && picked?.id === customerParam ? picked : null
+
+  // Coming back with ?customer=… (or Back/Forward between customers): load them
+  useEffect(() => {
+    if (!customerParam || picked?.id === customerParam) return
+    let cancelled = false
+    getCustomer(customerParam).then(c => { if (!cancelled && c?.id) setPicked(c) })
+    return () => { cancelled = true }
+  }, [customerParam, picked?.id])
+
+  function setSelectedCustomer(customer) {
+    setPicked(customer)
+    // Replace, not push: Back from this page still leaves Sites, as before
+    window.history.replaceState(null, '', `/dashboard/sites?customer=${encodeURIComponent(customer.id)}`)
+  }
   // Customers with the latest site activity — shown instead of a blank page
   const [recentCustomers, setRecentCustomers] = useState(null)
 
@@ -50,6 +73,7 @@ export default function SitesPage() {
               </div>
             </div>
 
+            {can('sites.create') && (
             <Link
               href={`/dashboard/sites/new?customer=${selectedCustomer.id}`}
               className="flex items-center justify-center gap-2 bg-brand text-brand-contrast px-5 py-2.5 rounded-xl font-medium hover:bg-brand-dark transition-colors w-full sm:w-auto"
@@ -57,6 +81,7 @@ export default function SitesPage() {
               <Plus size={20} />
               Add Site
             </Link>
+            )}
           </div>
         </div>
       )}

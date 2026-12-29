@@ -40,5 +40,10 @@ export async function GET(request) {
   }
 
   // 3. Land on the dashboard; middleware resolves the tenant cookie.
-  return NextResponse.redirect(new URL('/dashboard', request.url))
+  // Drop the previous user's tenant cookies first, or the dashboard shows
+  // "No active tenant" until the 10-minute validated marker runs out.
+  const response = NextResponse.redirect(new URL('/dashboard', request.url))
+  response.cookies.delete('x-tenant-id')
+  response.cookies.delete('x-tenant-validated')
+  return response
 }
