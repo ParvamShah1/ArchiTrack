@@ -4,7 +4,15 @@ import { useState, useEffect } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { groupLedgerBySite, siteName } from '@/lib/site-ledger'
 
-export default function DownloadLedgerButton({ customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], siteWise = false, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+// The accounting ledger is the same PDF with invoices and receipts in it
+const BOOKS = {
+  operations: { title: 'Customer Ledger', bill: 'Challan', bills: 'Challans', payments: 'Payments', history: 'Payment History', noSite: undefined, file: 'Ledger' },
+  accounting: { title: 'Accounting Ledger', bill: 'Invoice', bills: 'Tax Invoices', payments: 'Receipts', history: 'Receipts',
+    noSite: { none: 'Invoices without one site', account: 'Receipts not tied to one site' }, file: 'Accounting_Ledger' },
+}
+
+export default function DownloadLedgerButton({ book = 'operations', customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], siteWise = false, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
+  const words = BOOKS[book]
   const [loading, setLoading] = useState(null) // 'download' | 'share' | null
   // File sharing (WhatsApp etc. via the OS share sheet) exists only on some
   // devices — mostly phones. Detected after mount so SSR and hydration match.
@@ -14,7 +22,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
   }, [])
 
   // "All Sites (total + site-wise)" also lists every site with its own balance
-  const siteGroups = site ? [] : groupLedgerBySite({ sites, challans, returns, payments })
+  const siteGroups = site ? [] : groupLedgerBySite({ sites, challans, returns, payments, names: words.noSite })
   const canSplit = siteGroups.some(g => g.isSite)
 
   const generateLedger = async (mode) => {
@@ -46,15 +54,19 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
 
       pdf.setFontSize(12)
       pdf.setFont('helvetica', 'normal')
-      pdf.text(siteLabel || splitBySite ? 'Customer Ledger (Site-wise)' : 'Customer Ledger', margin, y)
+      pdf.text(siteLabel || splitBySite ? `${words.title} (Site-wise)` : words.title, margin, y)
       y += 10
 
       // Customer info
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'bold')
-      pdf.text(`Customer: ${customer.name}`, margin, y)
+      pdf.text(`Customer: ${(book === 'accounting' && customer.firm_name) || customer.name}`, margin, y)
       y += 6
       pdf.setFont('helvetica', 'normal')
+      if (book === 'accounting' && customer.gstin) {
+        pdf.text(`GSTIN: ${customer.gstin}`, margin, y)
+        y += 6
+      }
       if (siteLabel) {
         pdf.text(`Site: ${siteLabel}`, margin, y)
         y += 6
@@ -110,7 +122,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
 
         // Table header
         const challanCols = [
-          { label: 'Challan #', x: margin, width: 35 },
+          { label: `${words.bill} #`, x: margin, width: 35 },
           { label: 'Date', x: margin + 40, width: 45 },
           { label: 'Amount', x: pageWidth - margin - 40, width: 40, align: 'right' },
         ]
@@ -204,7 +216,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
           pdf.setFontSize(9)
           pdf.setFont('helvetica', 'italic')
           pdf.setTextColor(120)
-          pdf.text('Payments recorded against this site or its challans', margin, y)
+          pdf.text(`${words.payments} recorded against this site or its ${words.bill.toLowerCase()}s`, margin, y)
           pdf.setTextColor(0)
           y += 5
         }
@@ -301,9 +313,9 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
         pdf.setFontSize(11)
         if (showBalance) pdf.text(balanceText, pageWidth - margin - 2, y, { align: 'right' })
         y += height + 3
-        drawChallans(g.challans, 'Challans', 11)
+        drawChallans(g.challans, words.bills, 11)
         drawReturns(g.returns, 'Goods Returned', 11)
-        drawPayments(g.payments, 'Payments', 11)
+        drawPayments(g.payments, words.payments, 11)
         y += 6
       }
 
@@ -311,9 +323,9 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
         drawSiteBalances()
         siteGroups.forEach(drawSite)
       } else {
-        drawChallans(challans, siteLabel ? 'Challans (This Site)' : 'Challans')
+        drawChallans(challans, siteLabel ? `${words.bills} (This Site)` : words.bills)
         drawReturns(returns, siteLabel ? 'Goods Returned (This Site)' : 'Goods Returned')
-        drawPayments(payments, siteLabel ? 'Payments (This Site)' : 'Payment History')
+        drawPayments(payments, siteLabel ? `${words.payments} (This Site)` : words.history)
       }
 
       // Account Summary — right-aligned at bottom
@@ -377,7 +389,7 @@ export default function DownloadLedgerButton({ customer, challans, payments, ret
       pdf.setTextColor(0)
 
       const fileSuffix = siteLabel ? `_${siteLabel.replace(/[^\w]+/g, '_').slice(0, 40)}` : splitBySite ? '_Site_wise' : ''
-      const filename = `Ledger_${customer.name.replace(/\s+/g, '_')}${fileSuffix}.pdf`
+      const filename = `${words.file}_${customer.name.replace(/\s+/g, '_')}${fileSuffix}.pdf`
 
       if (mode === 'share') {
         const file = new File([pdf.output('blob')], filename, { type: 'application/pdf' })

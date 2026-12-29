@@ -21,9 +21,9 @@ function paymentSite(p) {
 /**
  * [{ key, name, isSite, challans, returns, payments, billed, returned, paid, balance }],
  * sites A to Z, then challans without a site, then payments not tied to a site.
- * Sites with nothing in the period are left out.
+ * Sites with nothing in the period are left out. `names` renames the last two.
  */
-export function groupLedgerBySite({ sites, challans, returns, payments }) {
+export function groupLedgerBySite({ sites, challans, returns, payments, names = {} }) {
   const groups = new Map()
   const group = (key) => {
     if (!groups.has(key)) groups.set(key, { key, challans: [], returns: [], payments: [] })
@@ -45,8 +45,8 @@ export function groupLedgerBySite({ sites, challans, returns, payments }) {
       return {
         ...g,
         isSite,
-        name: g.key === 'account' ? 'Payments not tied to one site'
-          : g.key === 'none' ? 'Challans without a site'
+        name: g.key === 'account' ? names.account || 'Payments not tied to one site'
+          : g.key === 'none' ? names.none || 'Challans without a site'
           : site ? siteName(site) : (g.challans[0]?.site_address || 'Other site'),
         billed, returned, paid,
         balance: billed - returned - paid,

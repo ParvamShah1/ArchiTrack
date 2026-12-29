@@ -1,4 +1,4 @@
-import { getCustomerWithPaymentDetails } from '@/app/actions/customers'
+import { getCustomerWithPaymentDetails, getAccountingCustomer } from '@/app/actions/customers'
 import { getPaymentsByCustomer } from '@/app/actions/payments'
 import { getSitesByCustomer } from '@/app/actions/sites'
 import { getPermissions } from '@/lib/permission-guard'
@@ -16,6 +16,11 @@ import PaymentFilters from './payment-filters'
 import PaymentHistory from './payment-history'
 import ReturnsList from '@/components/returns/returns-list'
 import { customerPlace } from '@/lib/customer-address'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
+import { getAccountingLedger, getReceiptOptions, getReceiptsByPayment } from '@/app/actions/receipts'
+import { siteName } from '@/lib/site-ledger'
+import AccountingLedgerView from './accounting-ledger-view'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -32,13 +37,33 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
 
   // The ledger is owner-only unless the owner gave this member access
   const perms = await getPermissions()
-  if (!perms['customers.ledger']) redirect('/dashboard/customers')
+  // Two ledgers: operations (challans) and, for businesses with the accounting
+  // module, accounting (tax invoices). Each has its own permission.
+  const accountingOn = perms['accounting.ledger'] && await hasModule(MODULES.ACCOUNTING)
+  const canOperations = perms['customers.ledger']
+  if (!canOperations && !accountingOn) redirect('/dashboard/customers')
+  const inAccounting = accountingOn && (!canOperations || resolvedSearchParams?.book === 'accounting')
 
-  const [result, paymentsResult, sites, tenant] = await Promise.all([
+  if (inAccounting) {
+    return (
+      <AccountingLedgerPage
+        id={id}
+        filters={{ filter, year, startDate, endDate, siteId }}
+        siteWise={siteWise}
+        perms={perms}
+        canOperations={canOperations}
+        startOpen={resolvedSearchParams?.record === '1'}
+        query={resolvedSearchParams}
+      />
+    )
+  }
+
+  const [result, paymentsResult, sites, tenant, receiptByPayment] = await Promise.all([
     getCustomerWithPaymentDetails(id, { filter, year, startDate, endDate, siteId }),
     getPaymentsByCustomer(id, { filter, year, startDate, endDate, siteId }),
     getSitesByCustomer(id),
     getTenant(),
+    accountingOn ? getReceiptsByPayment(id) : {},
   ])
 
   const selectedSite = siteId ? sites.find(s => s.id === siteId) : null
@@ -58,6 +83,9 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
 
   const { customer, challans, returns = [], total_returned = 0, total_billed, total_paid, total_pending, opening_balance, period_start, period_end } = result
   const payments = paymentsResult.data || []
+  const receiptOptions = accountingOn && customer.is_accounting && perms['accounting.receipts']
+    ? await getReceiptOptions(id) : null
+  const accounting = receiptOptions && !receiptOptions.error ? receiptOptions : null
 
   return (
     <div>
@@ -105,11 +133,14 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
               totalPending={total_pending}
               challans={challans}
               sites={sites}
+              accounting={accounting}
             />
             )}
           </div>
         </div>
       </div>
+
+      {accountingOn && (customer.is_accounting || Object.keys(receiptByPayment).length > 0) && <BookTabs id={id} query={resolvedSearchParams} />}
 
       {pendingCount > 0 && (
         <Link
@@ -218,8 +249,118 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
       {/* Payment History Section */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
-        <PaymentHistory payments={payments} customerId={id} canDelete={perms['customers.payments_delete']} />
+        <PaymentHistory payments={payments} customerId={id} canDelete={perms['customers.payments_delete']} receipts={receiptByPayment} accounting={accounting} />
       </div>
+    </div>
+  )
+}
+
+// Switches ledger and keeps the period and site that are picked
+function BookTabs({ id, query, active = 'operations' }) {
+  const href = (book) => {
+    const params = new URLSearchParams()
+    for (const key of ['filter', 'year', 'startDate', 'endDate', 'site', 'sitewise']) {
+      if (typeof query?.[key] === 'string') params.set(key, query[key])
+    }
+    if (book === 'accounting') params.set('book', book)
+    const search = params.toString()
+    return `/dashboard/customers/${id}/payments${search ? `?${search}` : ''}`
+  }
+  return (
+    <nav aria-label="Ledger" className="mb-6 grid grid-cols-2 sm:inline-grid sm:min-w-[320px] gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+      {[['operations', 'Operations'], ['accounting', 'Accounting']].map(([book, label]) => (
+        <Link
+          key={book}
+          href={href(book)}
+          aria-current={active === book ? 'page' : undefined}
+          className={`px-4 py-2.5 rounded-lg text-center text-sm font-medium transition-colors ${
+            active === book ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
+          }`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperations, startOpen, query }) {
+  const canRecord = perms['accounting.receipts'] && perms['customers.payments']
+  const [ledger, details, sites, tenant, options] = await Promise.all([
+    getAccountingLedger(id, filters),
+    // Name, all challans and the operations balance: for the payment form
+    getAccountingCustomer(id, canOperations && canRecord),
+    getSitesByCustomer(id),
+    getTenant(),
+    canRecord ? getReceiptOptions(id) : null,
+  ])
+  const error = ledger.error || details.error || options?.error
+  if (error) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-600 dark:text-red-400">{error}</p>
+        <Link href="/dashboard/customers" className="text-brand hover:underline mt-4 inline-block font-medium">Back to Customers</Link>
+      </div>
+    )
+  }
+  const { customer } = details
+  const siteList = Array.isArray(sites) ? sites : []
+  const site = filters.siteId ? siteList.find(s => s.id === filters.siteId) : null
+
+  return (
+    <div>
+      <Link
+        href={canOperations ? '/dashboard/customers' : '/dashboard/accounting/balances'}
+        className="inline-flex items-center gap-2 text-brand hover:text-brand-dark mb-4 font-medium transition-colors"
+      >
+        <ArrowLeft size={20} />
+        {canOperations ? 'Back to Customers' : 'Back to Balances'}
+      </Link>
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{customer.name}</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-1">
+            {[customer.firm_name, customer.gstin && `GSTIN ${customer.gstin}`].filter(Boolean).join(' · ') || 'Tax invoices and receipts'}
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <DownloadLedgerButton
+            book="accounting"
+            customer={customer}
+            challans={ledger.invoices}
+            payments={ledger.receipts.map(r => ({ ...r, notes: [r.receipt_number, r.notes].filter(Boolean).join(' ') }))}
+            totalBilled={ledger.total_billed}
+            totalPaid={ledger.total_paid}
+            totalPending={ledger.total_pending}
+            site={site}
+            sites={siteList}
+            siteWise={siteWise}
+            tenant={tenant}
+            openingBalance={ledger.opening_balance}
+            periodStart={ledger.period_start}
+            periodEnd={ledger.period_end}
+          />
+          {canRecord && customer.is_accounting && (
+            <RecordPaymentButton
+              customerId={id}
+              customerName={customer.name}
+              totalPending={details.total_pending}
+              challans={details.challans}
+              sites={siteList}
+              accounting={options}
+              inAccounting
+              startOpen={startOpen}
+            />
+          )}
+        </div>
+      </div>
+
+      {canOperations && <BookTabs id={id} query={query} active="accounting" />}
+      <AccountingLedgerView
+        ledger={ledger}
+        siteName={site ? siteName(site) : null}
+        filters={<PaymentFilters customerId={id} sites={siteList} />}
+      />
     </div>
   )
 }

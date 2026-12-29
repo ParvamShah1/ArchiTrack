@@ -6,6 +6,7 @@ import { featureOffError, walkinOffError } from '@/lib/feature-guard'
 import { salespersonFieldsFromForm, attachSalespersonNames } from '@/lib/salespersons'
 import { normalizeRateUnit } from '@/lib/units'
 import { revalidatePath } from 'next/cache'
+import { receiptOfPayment } from '@/lib/receipt-guard'
 import { permissionError } from '@/lib/permission-guard'
 import { isPendingItemsEnabled, checkPendingLinks, cleanPendingQuantities, deliveredQty, pendingFingerprint, stockShortError, stockTaken } from '@/lib/pending-items'
 import { transliterateToHindi } from '@/lib/transliterate'
@@ -486,6 +487,20 @@ export async function updateChallan(challanId, formData) {
       return { error: 'Failed to fetch challan: ' + fetchError.message }
     }
 
+    // An advance that is in accounting as a receipt must stay as it is: this
+    // save would otherwise delete that payment and record a new one.
+    const advanceReceipt = await receiptOfPayment(supabase, tenantId, existingChallan.linked_payment_id)
+    if (advanceReceipt) {
+      const same = Number(formData.get('advance_paid') || 0) === Number(existingChallan.advance_paid)
+        && (formData.get('advance_payment_method') || 'Cash') === (existingChallan.advance_payment_method || 'Cash')
+        && formData.get('date') === existingChallan.date
+        && (formData.get('customer_id') || null) === existingChallan.customer_id
+        && (formData.get('is_walkin') === 'true') === !!existingChallan.is_walkin
+      if (!same || existingChallan.is_walkin) {
+        return { error: `The payment on this challan is in accounting as receipt ${advanceReceipt.receipt_number}. Cancel that receipt first, or leave the customer, date and advance as they were.` }
+      }
+    }
+
     // Pending items (see createChallan). A challan that already has pending
     // goods keeps them even if the feature was switched off since.
     const pendingOn = isPendingItemsEnabled(await getTenant())
@@ -593,7 +608,7 @@ export async function updateChallan(challanId, formData) {
     }
 
     // Wipe any previously-linked payment row — we'll recreate it if still applicable
-    if (existingChallan.linked_payment_id) {
+    if (existingChallan.linked_payment_id && !advanceReceipt) {
       await supabase
         .from('payments')
         .delete()
@@ -601,8 +616,8 @@ export async function updateChallan(challanId, formData) {
         .eq('tenant_id', tenantId)
     }
 
-    let newLinkedPaymentId = null
-    if (advancePaid > 0 && !isWalkin && customerId) {
+    let newLinkedPaymentId = advanceReceipt ? existingChallan.linked_payment_id : null
+    if (!advanceReceipt && advancePaid > 0 && !isWalkin && customerId) {
       const { data: payment, error: payErr } = await supabase
         .from('payments')
         .insert([{
@@ -807,6 +822,9 @@ export async function deleteChallan(id, { restoreStock = false } = {}) {
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle()
+
+  const receipt = await receiptOfPayment(supabase, tenantId, existing?.linked_payment_id)
+  if (receipt) return { error: `The payment on this challan is in accounting as receipt ${receipt.receipt_number}. Cancel that receipt first.` }
 
   // Lines to put back, read before the delete removes them
   let restoreById = new Map()

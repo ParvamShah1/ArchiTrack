@@ -490,6 +490,19 @@ export async function deleteCustomer(id) {
   return { success: true }
 }
 
+// The customer for their accounting ledger. With `forPayment`, also their
+// challans and operations balance, which the payment form shows.
+export async function getAccountingCustomer(customerId, forPayment = false) {
+  if (forPayment) return getCustomerWithPaymentDetails(customerId)
+  const denied = await permissionError('accounting.ledger')
+  if (denied) return { error: denied }
+  const supabase = await createClient()
+  const tenantId = await getTenantId()
+  const { data, error } = await supabase
+    .from('customers').select('*').eq('id', customerId).eq('tenant_id', tenantId).single()
+  return error ? { error: error.message } : { customer: data }
+}
+
 // Get customer with payment details (manager only)
 export async function getCustomerWithPaymentDetails(customerId, filters = {}) {
   const denied = await permissionError('customers.ledger')

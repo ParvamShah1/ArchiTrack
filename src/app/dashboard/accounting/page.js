@@ -1,9 +1,10 @@
 import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
+import { getPermissions } from '@/lib/permission-guard'
 import Link from 'next/link'
 import {
   FileText, ShoppingBag, ArrowDownCircle, ArrowUpCircle,
-  FileMinus, FilePlus, Truck,
+  FileMinus, FilePlus, Truck, Scale,
 } from 'lucide-react'
 
 // Every accounting route MUST call requireModule() — hiding the nav link is
@@ -11,10 +12,12 @@ import {
 export default async function AccountingPage() {
   await requireModule(MODULES.ACCOUNTING)
 
+  const perms = await getPermissions()
   const sections = [
     { href: '/dashboard/accounting/sales', label: 'Sales', icon: FileText, desc: 'GST tax invoices' },
     { href: '/dashboard/accounting/purchase', label: 'Purchase', icon: ShoppingBag, desc: 'Supplier invoices & ITC' },
-    { href: '/dashboard/accounting/receipts', label: 'Receipts', icon: ArrowDownCircle, desc: 'Money received against invoices' },
+    { href: '/dashboard/accounting/receipts', label: 'Receipts', icon: ArrowDownCircle, desc: 'Money received from customers', permission: 'accounting.ledger' },
+    { href: '/dashboard/accounting/balances', label: 'Balances', icon: Scale, desc: 'What each customer owes on invoices', permission: 'accounting.ledger' },
     { href: '/dashboard/accounting/payments', label: 'Payments', icon: ArrowUpCircle, desc: 'Money paid to suppliers' },
     { href: '/dashboard/accounting/credit-notes', label: 'Credit Notes', icon: FileMinus, desc: 'Sales returns & reductions' },
     { href: '/dashboard/accounting/debit-notes', label: 'Debit Notes', icon: FilePlus, desc: 'Upward revisions' },
@@ -31,7 +34,7 @@ export default async function AccountingPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {sections.map(s => {
+        {sections.filter(s => !s.permission || perms[s.permission]).map(s => {
           const Icon = s.icon
           return (
             <Link

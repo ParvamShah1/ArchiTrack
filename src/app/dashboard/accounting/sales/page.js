@@ -2,6 +2,8 @@ import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
 import { can } from '@/lib/permission-guard'
 import { getSalesInvoices } from '@/app/actions/sales-invoices'
+import { getInvoicePayments } from '@/app/actions/receipts'
+import PaymentStatus from './payment-status'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, Plus, FileText } from 'lucide-react'
@@ -14,6 +16,8 @@ export default async function SalesInvoicesPage({ searchParams }) {
     getSalesInvoices({ page: params?.page }),
     can('accounting.create'),
   ])
+  // null for people who may not see balances
+  const payments = await getInvoicePayments(invoices.filter(i => i.status !== 'cancelled'))
 
   return (
     <div>
@@ -77,8 +81,9 @@ export default async function SalesInvoicesPage({ searchParams }) {
                       {inv.is_igst && <span className="ml-2 text-xs">IGST</span>}
                     </p>
                   </div>
-                  <p className={`flex-shrink-0 font-semibold tabular-nums ${inv.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>
+                  <p className={`flex-shrink-0 text-right font-semibold tabular-nums ${inv.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>
                     ₹{Number(inv.total_amount).toLocaleString('en-IN')}
+                    <PaymentStatus payment={payments?.[inv.id]} />
                   </p>
                 </div>
               </Link>
@@ -114,6 +119,7 @@ export default async function SalesInvoicesPage({ searchParams }) {
                     </td>
                     <td className={`px-6 py-4 text-right font-semibold tabular-nums whitespace-nowrap ${inv.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>
                       ₹{Number(inv.total_amount).toLocaleString('en-IN')}
+                      <PaymentStatus payment={payments?.[inv.id]} />
                     </td>
                   </tr>
                 ))}

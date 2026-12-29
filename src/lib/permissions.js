@@ -125,6 +125,9 @@ export const PERMISSION_MODULES = [
       { key: 'accounting.create', col: 'create', label: 'Make tax invoices', roles: NOT_VIEWER },
       { key: 'accounting.edit', col: 'edit', label: 'Edit tax invoices', roles: MANAGER },
       { key: 'accounting.cancel', label: 'Cancel tax invoices', roles: OWNER_ONLY },
+      { key: 'accounting.ledger', label: 'See receipts and accounting balances', roles: OWNER_ONLY },
+      { key: 'accounting.receipts', label: 'Put payments in accounting', hint: 'Makes a receipt and matches it to invoices', roles: OWNER_ONLY, needs: 'accounting.ledger' },
+      { key: 'accounting.receipts_cancel', label: 'Cancel receipts', roles: OWNER_ONLY, needs: 'accounting.ledger' },
     ],
   },
   {

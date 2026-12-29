@@ -2,6 +2,8 @@ import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
 import { getPermissions } from '@/lib/permission-guard'
 import { getSalesInvoice } from '@/app/actions/sales-invoices'
+import { getInvoicePayments } from '@/app/actions/receipts'
+import PaymentStatus from '../payment-status'
 import { getTenant } from '@/lib/tenant'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -18,6 +20,7 @@ export default async function SalesInvoiceViewPage({ params }) {
 
   if (!invoice) notFound()
   const cancelled = invoice.status === 'cancelled'
+  const payment = cancelled ? null : (await getInvoicePayments([invoice]))?.[invoice.id]
 
   return (
     <div>
@@ -58,6 +61,26 @@ export default async function SalesInvoiceViewPage({ params }) {
           </div>
         )}
       </div>
+
+      {payment && (
+        <div className="mb-6 print-hidden border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 max-w-xl">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Payment</h2>
+            <span className="text-right"><PaymentStatus payment={payment} /></span>
+          </div>
+          {payment.receipts.map(r => (
+            <Link key={r.id} href={`/dashboard/accounting/receipts/${r.id}`} className="flex items-center justify-between gap-3 mt-2 py-2 text-sm hover:text-brand">
+              <span><span className="font-mono font-medium">{r.receipt_number}</span> · {formatDate(r.receipt_date)} · {r.payment_method}</span>
+              <span className="font-semibold tabular-nums">₹{r.matched.toLocaleString('en-IN')}</span>
+            </Link>
+          ))}
+          {payment.due > 0 && invoice.customer_id && perms['accounting.receipts'] && perms['customers.payments'] && (
+            <Link href={`/dashboard/customers/${invoice.customer_id}/payments?book=accounting&record=1`} className="inline-block mt-2 py-2 text-sm font-medium text-brand hover:underline">
+              Record payment
+            </Link>
+          )}
+        </div>
+      )}
 
       <InvoicePrint invoice={invoice} tenant={tenant} />
     </div>
