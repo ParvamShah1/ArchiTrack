@@ -123,7 +123,6 @@ export default function BillForm({ suppliers, products, ownStateCode, bill = nul
     if (!supplierId && !bill) return setError('Select a supplier')
     if (items.length === 0) return setError('Add at least one item')
     if (totals.error) return setError(totals.error)
-    const fromPurchases = items.some(it => it.from_purchase)
     const sameTicks = selected.length === loaded.length && selected.every(id => loaded.includes(id))
     if (!bill && !sameTicks) return setError('You changed which purchases are ticked. Press Load items, or tick the same ones again.')
 
@@ -139,8 +138,8 @@ export default function BillForm({ suppliers, products, ownStateCode, bill = nul
       itc_eligible: itc && registered,
       printed_total: printedTotal,
       items: items.map(({ key, from_purchase, ...rest }) => rest),
-      // Nothing left from the purchases = not made from them
-      purchase_ids: fromPurchases ? loaded : [],
+      // Linked even if their lines were retyped, or they would count twice
+      purchase_ids: loaded,
       details,
       notes,
     }

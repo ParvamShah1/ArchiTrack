@@ -60,7 +60,7 @@ export default async function PurchasesPage({ searchParams }) {
                       <p className="font-mono font-semibold text-neutral-900 dark:text-neutral-100">
                         {p.purchase_number || '—'}
                       </p>
-                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}{p.purchase_bill && <OnBill number={p.purchase_bill.entry_number} />}</p>
+                      <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">{p.creditor?.name || '—'}{p.rates_pending && !p.purchase_bill && <RatesPending />}{p.purchase_bill && <OnBill number={p.purchase_bill.entry_number} />}</p>
                       <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(p.date)}</p>
                     </div>
                     <div className="flex-shrink-0 text-right">
@@ -118,7 +118,7 @@ export default async function PurchasesPage({ searchParams }) {
                         {p.purchase_number ? p.purchase_number : <span className="text-neutral-400 dark:text-neutral-500">—</span>}
                       </td>
                       <td className="px-6 py-4 text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{formatDate(p.date)}</td>
-                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}{p.rates_pending && <RatesPending />}{p.purchase_bill && <OnBill number={p.purchase_bill.entry_number} />}</td>
+                      <td className="px-6 py-4 font-medium text-neutral-900 dark:text-neutral-100">{p.creditor?.name || '—'}{p.rates_pending && !p.purchase_bill && <RatesPending />}{p.purchase_bill && <OnBill number={p.purchase_bill.entry_number} />}</td>
                       <td className="px-6 py-4 text-right tabular-nums text-neutral-700 dark:text-neutral-300">₹ {Number(p.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="px-6 py-4 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">₹ {Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="px-6 py-4">

@@ -50,7 +50,7 @@ export default async function PurchaseBillPage({ params }) {
         <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
           {[
             bill.due_date && `Due ${formatDate(bill.due_date)}`,
-            hasTax && (bill.itc_eligible ? 'ITC claimed' : 'ITC not claimed'),
+            hasTax && (bill.itc_eligible ? 'ITC eligible' : 'ITC not eligible'),
           ].filter(Boolean).join(' · ')}
         </p>
 
