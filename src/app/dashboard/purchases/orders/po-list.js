@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Sparkles, ChevronRight, X, Truck } from 'lucide-react'
 import Modal from '@/components/modal'
 import SearchableSelect from '@/components/searchable-select'
+import POItemSearch from './po-item-search'
 import { PO_STATUS, poDate } from '@/lib/purchase-orders'
 import { formatQty } from '@/lib/stock-levels'
 import { makePOsFromLowStock, setPOAutoCreate, createPurchaseOrder } from '@/app/actions/purchase-orders'
@@ -96,6 +97,8 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
 
       {message && <p className="text-sm text-neutral-700 dark:text-neutral-300">{message}</p>}
 
+      {/* While an item is searched, its POs take the place of the tabs and list */}
+      <POItemSearch>
       {/* Tabs */}
       <div className="inline-flex p-1 rounded-xl bg-neutral-100 dark:bg-white/5">
         {TABS.map(t => (
@@ -145,6 +148,7 @@ export default function POList({ tab, orders, counts, creditors, isOwner, autoCr
           </ul>
         )}
       </div>
+      </POItemSearch>
 
       {newOpen && <NewPOModal creditors={creditors} onClose={() => setNewOpen(false)} />}
     </div>

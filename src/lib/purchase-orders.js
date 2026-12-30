@@ -12,6 +12,13 @@ export const PO_STATUS = {
 
 export const OPEN_STATUSES = ['draft', 'sent', 'partly_received']
 
+/** Status of one item on a PO: a partly received PO can hold items that all came and items still to come. */
+export function poLineStatus(poStatus, quantity, received) {
+  if (['draft', 'closed', 'cancelled'].includes(poStatus)) return poStatus
+  if (Number(received) >= Number(quantity)) return 'received'
+  return Number(received) > 0 ? 'partly_received' : 'sent'
+}
+
 export const PO_NOTES_MAX = 1000
 
 /** Quantity typed in a PO: a number > 0 with up to 2 decimals, else undefined. */
