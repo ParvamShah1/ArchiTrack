@@ -1,4 +1,5 @@
 const TONE = {
+  Debited: 'text-neutral-600 dark:text-neutral-400',
   Credited: 'text-neutral-600 dark:text-neutral-400',
   Paid: 'text-green-600 dark:text-green-400',
   'Part paid': 'text-amber-600 dark:text-amber-400',

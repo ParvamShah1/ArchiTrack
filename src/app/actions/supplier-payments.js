@@ -7,7 +7,7 @@ import { permissionError } from '@/lib/permission-guard'
 import { hasModule } from './modules'
 import { MODULES } from '@/lib/modules'
 import { money, paymentStatus } from '@/lib/accounting-ledger'
-import { billLabel, buildSupplierLedger } from '@/lib/supplier-ledger'
+import { billLabel, buildSupplierLedger, supplierStatus } from '@/lib/supplier-ledger'
 
 // Money paid to suppliers in accounting (database/accounting_supplier_payments.sql).
 // A payment is in one ledger only: `creditor_payments` is Creditors,
@@ -32,8 +32,13 @@ function refresh() {
   revalidatePath('/dashboard/creditors', 'layout')
 }
 
+// Active debit notes of a supplier or of these bills
+const debitNotes = (supabase, tenantId, column, ids) => supabase.from('debit_notes')
+  .select('id, note_number, note_date, reason_code, total_amount, bill_id')
+  .eq('tenant_id', tenantId).eq('status', 'active').in(column, ids).order('note_date')
+
 async function loadBook(supabase, tenantId, creditorId) {
-  const [supplier, bills, payments] = await Promise.all([
+  const [supplier, bills, payments, notes] = await Promise.all([
     supabase.from('creditors')
       .select('id, name, firm_name, gstin, phone, is_accounting, accounting_ob_type, accounting_ob_amount, accounting_ob_date')
       .eq('id', creditorId).eq('tenant_id', tenantId).maybeSingle(),
@@ -45,11 +50,12 @@ async function loadBook(supabase, tenantId, creditorId) {
       .select('id, voucher_number, payment_date, amount, payment_method, reference_no, notes, allocations:supplier_payment_allocations(bill_id, amount)')
       .eq('tenant_id', tenantId).eq('creditor_id', creditorId).eq('status', 'active')
       .order('payment_date'),
+    debitNotes(supabase, tenantId, 'creditor_id', [creditorId]),
   ])
-  const error = supplier.error || bills.error || payments.error
+  const error = supplier.error || bills.error || payments.error || notes.error
   if (error) return { error: error.message }
   if (!supplier.data) return { error: 'Supplier not found' }
-  return { supplier: supplier.data, bills: bills.data, payments: payments.data }
+  return { supplier: supplier.data, bills: bills.data, payments: payments.data, debitNotes: notes.data }
 }
 
 /** The accounting ledger of a supplier: { supplier, ledger } or { error }. */
@@ -226,10 +232,15 @@ export async function getBillPayments(bills) {
   if (!bills.length || (await guard())) return null
   const supabase = await createClient()
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.from('supplier_payment_allocations')
-    .select('bill_id, amount, payment:supplier_payments(id, voucher_number, payment_date, payment_method)')
-    .eq('tenant_id', tenantId)
-    .in('bill_id', bills.map(b => b.id))
+  const ids = bills.map(b => b.id)
+  const [{ data, error: payError }, notes] = await Promise.all([
+    supabase.from('supplier_payment_allocations')
+      .select('bill_id, amount, payment:supplier_payments(id, voucher_number, payment_date, payment_method)')
+      .eq('tenant_id', tenantId)
+      .in('bill_id', ids),
+    debitNotes(supabase, tenantId, 'bill_id', ids),
+  ])
+  const error = payError || notes.error
   if (error) {
     console.error('Error fetching bill payments:', error)
     return null
@@ -237,7 +248,11 @@ export async function getBillPayments(bills) {
   return Object.fromEntries(bills.map(b => {
     const rows = data.filter(a => a.bill_id === b.id)
     return [b.id, {
-      ...paymentStatus(b.total_amount, rows.reduce((s, a) => s + Number(a.amount), 0)),
+      ...supplierStatus(paymentStatus(
+        b.total_amount,
+        rows.reduce((s, a) => s + Number(a.amount), 0),
+        notes.data.filter(n => n.bill_id === b.id).reduce((s, n) => s + Number(n.total_amount), 0),
+      )),
       payments: rows.map(a => ({ ...a.payment, matched: Number(a.amount) })),
     }]
   }))

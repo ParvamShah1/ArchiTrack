@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createCreditNote } from '@/app/actions/credit-notes'
+import { createDebitNote } from '@/app/actions/debit-notes'
+import { DEBIT_REASONS } from '@/lib/debit-note'
 import { buildCreditNote, gstCreditDeadline, CREDIT_REASONS } from '@/lib/credit-note'
 import { formatDate, todayLocal } from '@/lib/utils'
 
@@ -20,8 +22,13 @@ function fromReturns(lines, returns, picked) {
   return values
 }
 
-/** invoice, lines, leftTotal and returns come from getCreditNoteForm. */
-export default function CreditNoteForm({ invoice, lines, leftTotal, returns, startReturn }) {
+/**
+ * invoice, lines, leftTotal and returns come from getCreditNoteForm.
+ * supplier: a debit note on a supplier's GST bill instead, from getDebitNoteForm.
+ */
+export default function CreditNoteForm({ invoice, lines, leftTotal, returns, startReturn, supplier = false }) {
+  const note = supplier ? 'debit note' : 'credit note'
+  const reasons = supplier ? DEBIT_REASONS : CREDIT_REASONS
   const router = useRouter()
   const start = startReturn && returns.some(r => r.id === startReturn) ? [startReturn] : returns.map(r => r.id)
   const [kind, setKind] = useState('return')
@@ -31,7 +38,8 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
   const [date, setDate] = useState(() => (todayLocal() < invoice.date ? invoice.date : todayLocal()))
   const [notes, setNotes] = useState('')
   const [reason, setReason] = useState('02')
-  const [buyerNote, setBuyerNote] = useState('')
+  const [buyerNote, setBuyerNote] = useState('') // the other side's own note
+  const [theirDate, setTheirDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -56,15 +64,15 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
     setSaving(true)
     setError('')
     try {
-      const result = await createCreditNote({
+      const result = await (supplier ? createDebitNote : createCreditNote)({
         invoice_id: invoice.id, kind, reason_code: reason, note_date: date, values, notes,
-        buyer_debit_note_no: buyerNote,
+        ...(supplier ? { supplier_note_no: buyerNote, supplier_note_date: theirDate } : { buyer_debit_note_no: buyerNote }),
         return_ids: returned ? picked : [],
       })
       if (result?.error) return setError(result.error)
-      router.push(`/dashboard/accounting/credit-notes/${result.id}`)
+      router.push(`/dashboard/accounting/${supplier ? 'debit' : 'credit'}-notes/${result.id}`)
     } catch {
-      setError('Could not reach the server. Check the Credit Notes list to see if it was saved before trying again.')
+      setError(`Could not reach the server. Check the ${supplier ? 'Debit' : 'Credit'} Notes list to see if it was saved before trying again.`)
     } finally {
       setSaving(false)
     }
@@ -85,14 +93,14 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
 
       {returned && returns.length > 0 && (
         <div className={CARD}>
-          <h2 className="font-semibold mb-1">Returns waiting for a credit note</h2>
+          <h2 className="font-semibold mb-1">Returns waiting for a {note}</h2>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {returns.map(r => (
               <li key={r.id}>
                 <label className="flex items-start gap-3 py-3 cursor-pointer">
                   <input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggleReturn(r.id)} className="mt-0.5 w-5 h-5 shrink-0 accent-brand" />
                   <span className="min-w-0 text-sm">
-                    <span className="block font-medium">{r.number} · {formatDate(r.date)} · Challan #{r.challan_number}</span>
+                    <span className="block font-medium">{r.number} · {formatDate(r.date)}{!supplier && ` · Challan #${r.challan_number}`}</span>
                     <span className="block text-neutral-600 dark:text-neutral-400 break-words">{r.goods.join(', ')}{r.reason && `. ${r.reason}`}</span>
                   </span>
                 </label>
@@ -103,7 +111,7 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
       )}
       {missing.length > 0 && (
         <p className="p-4 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-sm text-amber-800 dark:text-amber-300">
-          Not matched to an invoice line: {missing.join(', ')}. Enter the quantity on the right line below.
+          Not matched to {supplier ? 'a bill' : 'an invoice'} line: {missing.join(', ')}. Enter the quantity on the right line below.
         </p>
       )}
 
@@ -111,7 +119,9 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
         <h2 className="font-semibold">{returned ? 'Quantity returned' : 'Amount to reduce, before GST'}</h2>
         {returned && returns.length === 0 && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-            This doesn&apos;t change stock. To put goods back in stock, record the return on the challan first.
+            This doesn&apos;t change stock. {supplier
+              ? 'To take the goods out of stock, press Return goods on the purchase first.'
+              : 'To put goods back in stock, record the return on the challan first.'}
           </p>
         )}
         <ul className="mt-2 divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -128,7 +138,7 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
                   </span>
                 </label>
                 {done ? (
-                  <span className="text-sm text-neutral-600 dark:text-neutral-400 shrink-0">{returned ? 'All returned' : 'Fully credited'}</span>
+                  <span className="text-sm text-neutral-600 dark:text-neutral-400 shrink-0">{returned ? 'All returned' : supplier ? 'Nothing left' : 'Fully credited'}</span>
                 ) : (
                   <span className="flex items-center gap-2 shrink-0">
                     {!returned && <span aria-hidden>₹</span>}
@@ -147,18 +157,25 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="note_date" className="block text-sm font-medium mb-2">Credit note date *</label>
+          <label htmlFor="note_date" className="block text-sm font-medium mb-2">{supplier ? 'Debit' : 'Credit'} note date *</label>
           <input id="note_date" type="date" required min={invoice.date} value={date} onChange={e => setDate(e.target.value)} className={FIELD} />
         </div>
         <div>
-          <label htmlFor="buyer_note" className="block text-sm font-medium mb-2">Buyer&apos;s debit note no. (optional)</label>
+          <label htmlFor="buyer_note" className="block text-sm font-medium mb-2">{supplier ? 'Supplier’s credit note no.' : 'Buyer’s debit note no.'} (optional)</label>
           <input id="buyer_note" value={buyerNote} maxLength={40} onChange={e => setBuyerNote(e.target.value)} className={FIELD} />
+          {supplier && <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">You can add it later, when they send it.</p>}
         </div>
+        {supplier && buyerNote.trim() && (
+          <div>
+            <label htmlFor="their_date" className="block text-sm font-medium mb-2">Date on their credit note *</label>
+            <input id="their_date" type="date" required min={invoice.date} value={theirDate} onChange={e => setTheirDate(e.target.value)} className={FIELD} />
+          </div>
+        )}
         {!returned && (
           <div>
             <label htmlFor="reason_code" className="block text-sm font-medium mb-2">Reason *</label>
             <select id="reason_code" value={reason} onChange={e => setReason(e.target.value)} className={FIELD}>
-              {Object.entries(CREDIT_REASONS).filter(([code]) => code !== '01').map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              {Object.entries(reasons).filter(([code]) => code !== '01').map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           </div>
         )}
@@ -168,12 +185,17 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
             placeholder={returned ? 'e.g. damaged sheets' : 'e.g. rate agreed later'} className={FIELD} />
         </div>
       </div>
-      {!returned && reason === '02' && invoice.registered && (
+      {supplier && invoice.claimed && (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          Take the GST on this debit note off the input tax credit you claimed for this bill.
+        </p>
+      )}
+      {!supplier && !returned && reason === '02' && invoice.registered && (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Tell the buyer to reverse the GST credit they took on this discount. Without that, your GST on it isn&apos;t reduced.
         </p>
       )}
-      {date > deadline && (
+      {!supplier && date > deadline && (
         <p className="p-4 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-sm text-amber-800 dark:text-amber-300">
           GST on this invoice can usually be lowered only up to {formatDate(deadline)}, or until that year&apos;s annual return is filed if that is earlier. Ask your CA before saving.
         </p>
@@ -191,7 +213,7 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
             <div key={label} className="flex justify-between"><dt>{label}</dt><dd className="tabular-nums">{rupees(value)}</dd></div>
           ))}
           <div className="flex justify-between font-bold text-base pt-2 border-t border-neutral-300 dark:border-neutral-700">
-            <dt>Credit to customer</dt><dd className="tabular-nums">{rupees(totals.total_amount)}</dd>
+            <dt>{supplier ? 'Less to pay the supplier' : 'Credit to customer'}</dt><dd className="tabular-nums">{rupees(totals.total_amount)}</dd>
           </div>
         </dl>
       )}
@@ -202,7 +224,7 @@ export default function CreditNoteForm({ invoice, lines, leftTotal, returns, sta
           className="flex-1 py-3 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium disabled:opacity-50">Cancel</button>
         <button type="submit" disabled={saving || !!built.error || !(totals?.total_amount > 0)}
           className="flex-1 py-3 bg-brand hover:bg-brand-dark text-brand-contrast rounded-xl font-medium disabled:opacity-50">
-          {saving ? 'Saving...' : 'Save credit note'}
+          {saving ? 'Saving...' : `Save ${note}`}
         </button>
       </div>
     </form>

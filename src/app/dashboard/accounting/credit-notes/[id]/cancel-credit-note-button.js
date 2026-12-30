@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation'
 import { Ban } from 'lucide-react'
 import Modal from '@/components/modal'
 import { cancelCreditNote } from '@/app/actions/credit-notes'
+import { cancelDebitNote } from '@/app/actions/debit-notes'
 
-export default function CancelCreditNoteButton({ id, number }) {
+export default function CancelCreditNoteButton({ id, number, debit = false }) {
+  const note = debit ? 'debit note' : 'credit note'
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -19,7 +21,7 @@ export default function CancelCreditNoteButton({ id, number }) {
     setSaving(true)
     setError('')
     try {
-      const result = await cancelCreditNote(id, reason)
+      const result = await (debit ? cancelDebitNote : cancelCreditNote)(id, reason)
       if (result?.error) return setError(result.error)
       setOpen(false)
       router.refresh()
@@ -37,15 +39,15 @@ export default function CancelCreditNoteButton({ id, number }) {
         onClick={() => setOpen(true)}
         className="flex items-center gap-2 px-5 py-2.5 border border-red-300 dark:border-red-500/40 text-red-600 dark:text-red-400 rounded-xl font-medium hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
       >
-        <Ban size={18} /> Cancel credit note
+        <Ban size={18} /> Cancel {note}
       </button>
 
       {open && (
         <Modal onClose={() => !saving && setOpen(false)}>
           <form onSubmit={handleSubmit}>
-            <h2 className="text-lg font-semibold mb-1">Cancel credit note {number}?</h2>
+            <h2 className="text-lg font-semibold mb-1">Cancel {note} {number}?</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
-              The invoice is due again for this amount. The credit note stays in the list marked Cancelled, and stock doesn&apos;t change. This can&apos;t be undone.
+              The {debit ? 'bill' : 'invoice'} is due again for this amount. The {note} stays in the list marked Cancelled, and stock doesn&apos;t change. This can&apos;t be undone.
             </p>
             <label htmlFor="cancel_reason" className="block text-sm font-medium mb-2">Reason</label>
             <input
@@ -66,7 +68,7 @@ export default function CancelCreditNoteButton({ id, number }) {
               </button>
               <button type="submit" disabled={saving || !reason.trim()}
                 className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-medium disabled:opacity-50">
-                {saving ? 'Cancelling...' : 'Cancel credit note'}
+                {saving ? 'Cancelling...' : `Cancel ${note}`}
               </button>
             </div>
           </form>

@@ -11,6 +11,7 @@ import { hasModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
 import { getSupplierLedger, getSupplierPaymentOptions, getBilledPurchaseCount } from '@/app/actions/supplier-payments'
 import { getTenant } from '@/lib/tenant'
+import PurchaseReturns from '@/components/returns/purchase-returns'
 import BookTabs from '@/components/accounting/book-tabs'
 import AccountingLedgerView from '../../../customers/[id]/payments/accounting-ledger-view'
 import RecordReceiptButton from '../../../customers/[id]/payments/record-receipt-button'
@@ -55,7 +56,7 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
     )
   }
 
-  const { creditor, purchases, total_purchased, total_paid, total_pending } = result
+  const { creditor, purchases, returns, total_returned, total_purchased, total_paid, total_pending } = result
   const payments = paymentsResult.data || []
   const options = accountingOn && creditor.is_accounting && payments.length > 0 && perms['accounting.receipts'] && perms['creditors.payments']
     ? await getSupplierPaymentOptions(id) : null
@@ -106,6 +107,7 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
             <p className="text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               ₹{total_purchased.toLocaleString('en-IN')}
             </p>
+            {total_returned > 0 && <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">₹{total_returned.toLocaleString('en-IN')} returned</p>}
           </div>
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 dark:bg-none dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-xl p-6">
@@ -179,6 +181,13 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
         )}
       </div>
 
+      {returns.length > 0 && (
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
+          <h2 className="text-xl font-bold text-brand">Returned goods</h2>
+          <PurchaseReturns returns={returns} />
+        </div>
+      )}
+
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
         <CreditorPaymentHistory payments={payments} creditorId={id} canDelete={perms['creditors.payments_delete']} accounting={options && !options.error ? options : null} />
@@ -227,6 +236,8 @@ async function SupplierLedgerPage({ id, filters, perms, canCreditors, query }) {
             customer={supplier}
             challans={ledger.invoices}
             payments={ledger.receipts.map(r => ({ ...r, notes: [r.receipt_number, r.notes].filter(Boolean).join(' ') }))}
+            returns={ledger.credit_notes}
+            totalReturned={ledger.total_credited}
             totalBilled={ledger.total_billed}
             totalPaid={ledger.total_paid}
             totalPending={ledger.total_pending}

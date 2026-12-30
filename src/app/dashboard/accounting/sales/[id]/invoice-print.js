@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Printer, Share2 } from 'lucide-react'
 import { CREDIT_REASONS } from '@/lib/credit-note'
+import { DEBIT_REASONS } from '@/lib/debit-note'
 import { amountInWords, stateNameFromCode } from '@/lib/gst'
 
 async function loadCanvasLibs() {
@@ -18,7 +19,8 @@ const COPIES = ['Original for Recipient', 'Duplicate for Transporter', 'Triplica
 
 // `bill`: print a supplier's GST bill as our purchase voucher; `tenant` is then the supplier
 // `creditNote`: print that credit note instead, with its lines and amounts in `invoice`
-export default function InvoicePrint({ invoice, tenant, creditNote = null, bill = null }) {
+// `debitNote`: print that debit note, with the supplier as the buyer and the bill's number in `invoice`
+export default function InvoicePrint({ invoice, tenant, creditNote = null, bill = null, debitNote = null }) {
   const [isMobile, setIsMobile] = useState(false)
   const [isSharing, setIsSharing] = useState(false)
   const [copy, setCopy] = useState(COPIES[0])
@@ -97,7 +99,7 @@ export default function InvoicePrint({ invoice, tenant, creditNote = null, bill 
     }
   }
 
-  const fileName = `${bill ? 'Purchase' : creditNote ? 'Credit-Note' : 'Invoice'}-${String(bill?.entry_number || creditNote?.note_number || invoice.invoice_number).replace(/\//g, '-')}.pdf`
+  const fileName = `${bill ? 'Purchase' : debitNote ? 'Debit-Note' : creditNote ? 'Credit-Note' : 'Invoice'}-${String(bill?.entry_number || (debitNote || creditNote)?.note_number || invoice.invoice_number).replace(/\//g, '-')}.pdf`
 
   async function handleDownload() {
     const pdf = await buildPdf()
@@ -127,7 +129,7 @@ export default function InvoicePrint({ invoice, tenant, creditNote = null, bill 
   return (
     <div>
       <div className="mb-6 print-hidden flex gap-3 flex-wrap">
-        {!creditNote && !bill && (
+        {!creditNote && !debitNote && !bill && (
           <select value={copy} onChange={e => setCopy(e.target.value)} aria-label="Copy to print"
             className="px-4 py-2.5 text-base bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/10 rounded-xl">
             {COPIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -150,16 +152,16 @@ export default function InvoicePrint({ invoice, tenant, creditNote = null, bill 
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <InvoiceTemplate invoice={invoice} tenant={tenant} creditNote={creditNote} bill={bill} copy={copy} />
+        <InvoiceTemplate invoice={invoice} tenant={tenant} creditNote={creditNote} debitNote={debitNote} bill={bill} copy={copy} />
       </div>
     </div>
   )
 }
 
 // Black & white Tally-style tax invoice — no colours, no backgrounds.
-function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
+function InvoiceTemplate({ invoice, tenant, creditNote, debitNote, bill, copy }) {
   const sellerState = tenant?.state_code || tenant?.gstin?.slice(0, 2)
-  const taxSide = bill ? 'Input' : 'Output'
+  const taxSide = bill || debitNote ? 'Input' : 'Output'
   const ownName = bill ? invoice.buyer_name : tenant?.business_name || tenant?.name || ''
   const items = invoice.sales_invoice_items || []
   const igst = invoice.is_igst
@@ -205,6 +207,11 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
     ['Dispatched through', bill.details.despatched_through, 'Carrier LR No.', bill.details.lr_no],
     ['e-Way Bill No.', bill.details.eway_bill_no, 'Vehicle No.', bill.details.vehicle_no],
     ['Other Reference(s)', bill.details.other_references, 'Input Tax Credit', totalTax > 0 ? (bill.itc_eligible ? 'Eligible' : 'Not eligible') : ''],
+  ] : debitNote ? [
+    ['Debit Note No.', debitNote.note_number, 'Dated', dt(debitNote.note_date)],
+    ['Original Invoice No.', invoice.invoice_number, 'Original Invoice Date', dt(invoice.invoice_date)],
+    ["Supplier's Credit Note No.", debitNote.supplier_note_no, 'Dated', dt(debitNote.supplier_note_date)],
+    ['Reason', DEBIT_REASONS[debitNote.reason_code], 'Our Voucher No.', debitNote.bill.entry_number],
   ] : creditNote ? [
     ['Credit Note No.', creditNote.note_number, 'Dated', dt(creditNote.note_date)],
     ['Against Invoice No.', invoice.invoice_number, 'Invoice Date', dt(invoice.invoice_date)],
@@ -223,9 +230,9 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
     <div className="print-invoice w-max min-w-full bg-white text-black p-4 print:p-0">
       <div className="min-w-[180mm] max-w-[190mm] mx-auto text-[10px] leading-snug">
         <p className="text-center font-bold text-[13px] mb-1">
-          {bill ? 'Purchase Voucher' : creditNote ? 'Credit Note' : 'Tax Invoice'}{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
+          {bill ? 'Purchase Voucher' : debitNote ? 'Debit Note' : creditNote ? 'Credit Note' : 'Tax Invoice'}{invoice.status === 'cancelled' ? ' (CANCELLED)' : ''}
         </p>
-        {!creditNote && !bill && <p className="text-right italic text-[9px] leading-none mb-2">({copy.toUpperCase()})</p>}
+        {!creditNote && !debitNote && !bill && <p className="text-right italic text-[9px] leading-none mb-2">({copy.toUpperCase()})</p>}
 
         <table className="w-full border-collapse border border-black">
           <tbody>
@@ -277,7 +284,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
               )}
               <td className={`${cell} p-0`} colSpan={2}>
                 <div className="px-1.5 py-1 min-h-[22mm]">
-                  <div className={label}>Buyer (Bill to)</div>
+                  <div className={label}>{debitNote ? 'Supplier' : 'Buyer (Bill to)'}</div>
                   <p className="font-bold text-[11px]">{invoice.buyer_firm_name || invoice.buyer_name}</p>
                   {invoice.buyer_address_line1 && <p>{invoice.buyer_address_line1}</p>}
                   {invoice.buyer_address_line2 && <p>{invoice.buyer_address_line2}</p>}
@@ -291,7 +298,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
                     State Name : {invoice.buyer_state || stateNameFromCode(invoice.buyer_state_code) || ''}
                     {invoice.buyer_state_code ? `, Code : ${invoice.buyer_state_code}` : ''}
                   </p>
-                  {!ship && !invoice.buyer_gstin && (
+                  {!ship && !debitNote && !invoice.buyer_gstin && (
                     <p>Delivery Address : {invoice.destination || [invoice.buyer_address_line1, invoice.buyer_address_line2, invoice.buyer_city, invoice.buyer_pincode].filter(Boolean).join(', ')}</p>
                   )}
                   <p>Place of Supply : {stateNameFromCode(invoice.place_of_supply_code) || ''}</p>
@@ -377,7 +384,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
 
         {/* Amount in words */}
         <div className="border border-black border-t-0 px-1.5 py-1">
-          <span className={label}>{bill ? 'Amount (in words)' : creditNote ? 'Amount Credited (in words)' : 'Amount Chargeable (in words)'}</span>
+          <span className={label}>{bill || debitNote ? 'Amount (in words)' : creditNote ? 'Amount Credited (in words)' : 'Amount Chargeable (in words)'}</span>
           <span className="float-right text-[8px] italic">E. &amp; O.E</span>
           <p className="font-bold">{amountInWords(invoice.total_amount)}</p>
         </div>
@@ -459,17 +466,17 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
           <span className="font-bold">{amountInWords(totalTax)}</span>
         </div>
 
-        {!creditNote && !bill && (
+        {!creditNote && !debitNote && !bill && (
           <div className="border border-black border-t-0 px-1.5 py-1">
             <span className={label}>Tax payable on reverse charge : </span>
             <span className="font-semibold">No</span>
           </div>
         )}
 
-        {(creditNote || bill)?.notes && (
+        {(creditNote || debitNote || bill)?.notes && (
           <div className="border border-black border-t-0 px-1.5 py-1">
             <span className={label}>Remarks : </span>
-            <span className="font-semibold">{(creditNote || bill).notes}</span>
+            <span className="font-semibold">{(creditNote || debitNote || bill).notes}</span>
           </div>
         )}
 
@@ -488,8 +495,8 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
           <div className="w-1/2 px-1.5 py-1 border-r border-black">
             {!bill && <p className={`${label} underline`}>Declaration</p>}
             <p className="text-[8px] leading-tight mt-0.5">
-              {bill ? "Our record of the supplier's bill. Not a tax invoice." : creditNote
-                ? 'We declare that all particulars of this credit note are true and correct.'
+              {bill ? "Our record of the supplier's bill. Not a tax invoice." : creditNote || debitNote
+                ? `We declare that all particulars of this ${debitNote ? 'debit' : 'credit'} note are true and correct.`
                 : 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.'}
             </p>
             {invoice.terms_of_delivery && (
@@ -502,7 +509,7 @@ function InvoiceTemplate({ invoice, tenant, creditNote, bill, copy }) {
           </div>
         </div>
 
-        <p className="text-center text-[8px] mt-1">This is a Computer Generated {bill ? 'Voucher' : creditNote ? 'Credit Note' : 'Invoice'}</p>
+        <p className="text-center text-[8px] mt-1">This is a Computer Generated {bill ? 'Voucher' : debitNote ? 'Debit Note' : creditNote ? 'Credit Note' : 'Invoice'}</p>
       </div>
     </div>
   )

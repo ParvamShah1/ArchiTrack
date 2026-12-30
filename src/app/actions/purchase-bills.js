@@ -10,6 +10,7 @@ import {
   financialYearOf, isInterState, computeInvoiceLine, stateCodeFromGstin, stateNameFromCode, isGstRate,
 } from '@/lib/gst'
 import { BILL_DETAILS, billTotals } from '@/lib/purchase-bill'
+import { loadPurchaseReturns } from '@/lib/purchase-returns'
 
 async function guard(permission = 'accounting.view') {
   if (!(await hasModule(MODULES.ACCOUNTING))) {
@@ -98,7 +99,9 @@ export async function getUnbilledPurchases(creditorId) {
     console.error('Error fetching unbilled purchases:', error)
     return { error: 'The purchases could not be loaded. Pick the supplier again.' }
   }
-  return { data }
+  const returns = await loadPurchaseReturns(supabase, tenantId, { purchaseIds: data.map(p => p.id) })
+  if (returns.error) return { error: returns.error }
+  return { data: data.map(p => ({ ...p, returns: returns.data.filter(r => r.purchase_id === p.id).map(r => ({ items: r.items })) })) }
 }
 
 /** The purchase "Make GST bill" was pressed on, with its supplier. */

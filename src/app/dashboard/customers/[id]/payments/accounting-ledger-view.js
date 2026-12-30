@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { formatDate } from '@/lib/utils'
 import { CREDIT_REASONS } from '@/lib/credit-note'
+import { DEBIT_REASONS } from '@/lib/debit-note'
 
 const rupees = (n) => `₹${Math.abs(Number(n)).toLocaleString('en-IN')}`
 const STATUS = {
+  Debited: 'text-neutral-600 dark:text-neutral-400',
   Paid: 'text-green-600 dark:text-green-400',
   'Part paid': 'text-amber-600 dark:text-amber-400',
   Credited: 'text-neutral-600 dark:text-neutral-400',
@@ -22,7 +24,7 @@ function Figure({ label, value, tone = '' }) {
 
 /**
  * The Accounting side of a customer's ledger: balance, tax invoices, credit notes and receipts.
- * supplier: a supplier's instead, with GST bills and payments.
+ * supplier: a supplier's instead, with GST bills, debit notes and payments.
  */
 export default function AccountingLedgerView({ ledger, filters, siteName, supplier = false }) {
   const { invoices, receipts, credit_notes, total_billed, total_paid, total_credited, total_pending, opening_balance, period_start } = ledger
@@ -46,7 +48,7 @@ export default function AccountingLedgerView({ ledger, filters, siteName, suppli
         )}
         <div className={`grid grid-cols-1 gap-3 sm:gap-6 ${total_credited > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
           <Figure label={supplier ? 'Billed' : 'Invoiced'} value={total_billed} />
-          {total_credited > 0 && <Figure label="Credited" value={total_credited} tone="text-violet-600 dark:text-violet-400" />}
+          {total_credited > 0 && <Figure label={supplier ? 'Debit notes' : 'Credited'} value={total_credited} tone="text-violet-600 dark:text-violet-400" />}
           <Figure label={supplier ? 'Paid' : 'Received'} value={total_paid} tone="text-green-600 dark:text-green-400" />
           <Figure label={total_pending < 0 ? (supplier ? 'Advance paid' : 'Advance') : (supplier ? 'To pay' : 'Balance due')} value={total_pending}
             tone={total_pending < 0 ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'} />
@@ -81,14 +83,14 @@ export default function AccountingLedgerView({ ledger, filters, siteName, suppli
 
       {credit_notes.length > 0 && (
         <div className={`${CARD} mb-8`}>
-          <h2 className="text-xl font-bold text-brand mb-4">Credit notes</h2>
+          <h2 className="text-xl font-bold text-brand mb-4">{supplier ? 'Debit notes' : 'Credit notes'}</h2>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {credit_notes.map(n => (
               <li key={n.id}>
-                <Link href={`/dashboard/accounting/credit-notes/${n.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
+                <Link href={`/dashboard/accounting/${supplier ? 'debit' : 'credit'}-notes/${n.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
                   <span className="min-w-0">
                     <span className="block font-mono font-semibold">{n.return_number}</span>
-                    <span className="block text-sm text-neutral-600 dark:text-neutral-400">{formatDate(n.return_date)} · {CREDIT_REASONS[n.reason_code]}</span>
+                    <span className="block text-sm text-neutral-600 dark:text-neutral-400">{formatDate(n.return_date)} · {(supplier ? DEBIT_REASONS : CREDIT_REASONS)[n.reason_code]}</span>
                   </span>
                   <span className="text-right">
                     <span className="block font-semibold tabular-nums text-violet-600 dark:text-violet-400">{rupees(n.total_amount)}</span>

@@ -19,7 +19,7 @@ export default async function EditPurchasePage({ params }) {
   const stockEnabled = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory')
 
   if (!purchase) notFound()
-  if (purchase.purchase_bill) redirect(`/dashboard/purchases/${id}`)
+  if (purchase.purchase_bill || purchase.returns.length) redirect(`/dashboard/purchases/${id}`)
 
   // Pre-fetch products for the currently selected creditor so the dropdown is populated immediately
   const initialProducts = purchase.creditor_id

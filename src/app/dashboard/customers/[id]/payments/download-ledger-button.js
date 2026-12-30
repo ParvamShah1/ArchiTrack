@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { groupLedgerBySite, siteName } from '@/lib/site-ledger'
 import { CREDIT_REASONS } from '@/lib/credit-note'
+import { DEBIT_REASONS } from '@/lib/debit-note'
 
 // The accounting ledger is the same PDF with invoices and receipts in it
 const BOOKS = {
@@ -172,24 +173,28 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         pdf.text(title, margin, y)
         y += 8
 
+        const withReason = book !== 'operations'
+        // A supplier's bill has two numbers, so it needs more room
+        const at = book === 'supplier' ? [35, 65, 122] : withReason ? [40, 75, 105] : [25, 60, 85]
+        const reasons = book === 'supplier' ? DEBIT_REASONS : CREDIT_REASONS
         const retCols = [
           { label: words.returnNo, x: margin },
-          { label: 'Date', x: margin + (book === 'accounting' ? 40 : 25) },
-          { label: `${words.bill} #`, x: margin + (book === 'accounting' ? 75 : 60) },
-          { label: book === 'accounting' ? 'Reason' : 'Items', x: margin + (book === 'accounting' ? 105 : 85) },
+          { label: 'Date', x: margin + at[0] },
+          { label: `${words.bill} #`, x: margin + at[1] },
+          { label: withReason ? 'Reason' : 'Items', x: margin + at[2] },
         ]
         pdf.setFontSize(10)
         pdf.setFillColor(245, 245, 245)
         pdf.rect(margin, y - 4, contentWidth, 8, 'F')
         retCols.forEach(col => pdf.text(col.label, col.x, y))
-        pdf.text('Credit', pageWidth - margin, y, { align: 'right' })
+        pdf.text(book === 'supplier' ? 'Amount' : 'Credit', pageWidth - margin, y, { align: 'right' })
         y += 8
 
         pdf.setFont('helvetica', 'normal')
         const chronologicalReturns = [...returns].sort((a, b) => String(a.return_date).localeCompare(String(b.return_date)))
         chronologicalReturns.forEach((ret) => {
           checkPageBreak(8)
-          const items = CREDIT_REASONS[ret.reason_code] || (ret.challan_return_items || [])
+          const items = reasons[ret.reason_code] || (ret.challan_return_items || [])
             .map(it => `${Number(it.quantity).toLocaleString('en-IN')} x ${it.description}`)
             .join(', ')
           const truncated = items.length > 45 ? items.substring(0, 42) + '...' : items

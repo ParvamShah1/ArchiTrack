@@ -26,7 +26,7 @@ export default async function BalancesPage({ searchParams }) {
         {picking
           ? `Pick the ${supplier ? 'supplier' : 'customer'} to record the payment.`
           : supplier
-            ? 'Opening balance + GST bills − payments, for each GST supplier.'
+            ? 'Opening balance + GST bills − debit notes − payments, for each GST supplier.'
             : 'Opening balance + tax invoices − credit notes − receipts, for each GST customer.'}
       </p>
       {!picking && (

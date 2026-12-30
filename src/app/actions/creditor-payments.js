@@ -5,6 +5,7 @@ import { getTenantId } from '@/lib/tenant'
 import { featureOffError } from '@/lib/feature-guard'
 import { revalidatePath } from 'next/cache'
 import { permissionError } from '@/lib/permission-guard'
+import { loadPurchaseReturns } from '@/lib/purchase-returns'
 
 async function verifyAccess(key = 'creditors.ledger') {
   const denied = await permissionError(key)
@@ -165,10 +166,18 @@ export async function getCreditorBalance(creditorId) {
 
   const total_paid = payments?.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0) || 0
 
+  // Goods sent back, except from purchases on a GST bill
+  const returns = await loadPurchaseReturns(supabase, tenantId, { creditorId })
+  if (returns.error) return { error: returns.error }
+  const total_returned = returns.data.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)
+
   return {
+    returns: returns.data,
     total_purchased,
+    total_returned,
     total_paid,
-    total_pending: total_purchased - total_paid,
+    // In whole paise, so a settled account is exactly zero
+    total_pending: Math.round((total_purchased - total_returned - total_paid) * 100) / 100,
   }
 }
 
@@ -235,10 +244,13 @@ export async function getCreditorWithPaymentDetails(creditorId, filters = {}) {
   const { data: purchases } = await purchaseQuery
 
   const balance = await getCreditorBalance(creditorId)
+  if (balance.error) return { error: balance.error }
 
   return {
     creditor,
     purchases: purchases || [],
+    returns: balance.returns,
+    total_returned: balance.total_returned,
     total_purchased: balance.total_purchased || 0,
     total_paid: balance.total_paid || 0,
     total_pending: balance.total_pending || 0,

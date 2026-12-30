@@ -10,8 +10,10 @@ import { stateCodeFromGstin } from '@/lib/gst'
 import { formatDate } from '@/lib/utils'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, FileMinus, Pencil } from 'lucide-react'
 import InvoicePrint from '../../sales/[id]/invoice-print'
+import { getBillDebitNotes } from '@/app/actions/debit-notes'
+import { DEBIT_REASONS } from '@/lib/debit-note'
 import CancelBillButton from './cancel-bill-button'
 
 export default async function PurchaseBillPage({ params }) {
@@ -20,7 +22,10 @@ export default async function PurchaseBillPage({ params }) {
   const [bill, tenant, perms] = await Promise.all([getPurchaseBill(id), getTenant(), getPermissions()])
   if (!bill) notFound()
   const cancelled = bill.status === 'cancelled'
-  const payment = cancelled ? null : (await getBillPayments([bill]))?.[bill.id]
+  const [payments, debitNotes] = await Promise.all([cancelled ? null : getBillPayments([bill]), getBillDebitNotes(id)])
+  const payment = payments?.[bill.id]
+  // A debit note is made from the bill as it is, so it can't change under it
+  const activeNote = debitNotes.some(n => n.status === 'active')
   const ledger = `/dashboard/creditors/${bill.creditor_id}/payments`
   const canPay = payment?.due > 0 && perms['accounting.receipts']
   // Money already paid in Creditors, more than its purchases there: likely for this bill
@@ -68,15 +73,21 @@ export default async function PurchaseBillPage({ params }) {
             <p className="font-semibold">Cancelled on {formatDate(bill.cancelled_at)}</p>
             {bill.cancel_reason && <p className="mt-0.5">{bill.cancel_reason}</p>}
           </div>
-        ) : (perms['accounting.edit'] || perms['accounting.cancel']) && (
+        ) : (perms['accounting.edit'] || perms['accounting.cancel'] || perms['accounting.credit_notes']) && (
           <div className="mt-4 flex flex-wrap gap-3">
-            {perms['accounting.edit'] && (
+            {perms['accounting.credit_notes'] && (
+              <Link href={`/dashboard/accounting/debit-notes/create?bill=${bill.id}`}
+                className="flex items-center gap-2 px-5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
+                <FileMinus size={18} /> Make debit note
+              </Link>
+            )}
+            {!activeNote && perms['accounting.edit'] && (
               <Link href={`/dashboard/accounting/purchase/${bill.id}/edit`}
                 className="flex items-center gap-2 px-5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl font-medium hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors">
                 <Pencil size={18} /> Edit
               </Link>
             )}
-            {perms['accounting.cancel'] && <CancelBillButton id={bill.id} number={bill.entry_number} hasPurchases={bill.purchases.length > 0} hasPayments={payment?.paid > 0} />}
+            {!activeNote && perms['accounting.cancel'] && <CancelBillButton id={bill.id} number={bill.entry_number} hasPurchases={bill.purchases.length > 0} hasPayments={payment?.paid > 0} />}
           </div>
         )}
       </div>
@@ -90,6 +101,19 @@ export default async function PurchaseBillPage({ params }) {
               <span className="tabular-nums">₹{Number(p.total_amount).toLocaleString('en-IN')}</span>
             </Link>
           ))}
+        </div>
+      )}
+
+      {debitNotes.length > 0 && (
+        <div className="mb-6 print-hidden border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 max-w-xl">
+          <h2 className="font-semibold">Debit notes</h2>
+          {debitNotes.map(n => (
+            <Link key={n.id} href={`/dashboard/accounting/debit-notes/${n.id}`} className="flex items-center justify-between gap-3 mt-2 py-2 text-sm hover:text-brand">
+              <span><span className="font-mono font-medium">{n.note_number}</span> · {formatDate(n.note_date)} · {n.status === 'cancelled' ? 'Cancelled' : DEBIT_REASONS[n.reason_code]}</span>
+              <span className={`font-semibold tabular-nums ${n.status === 'cancelled' ? 'line-through text-neutral-400' : ''}`}>₹{Number(n.total_amount).toLocaleString('en-IN')}</span>
+            </Link>
+          ))}
+          {activeNote && <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">To edit or cancel this bill, cancel its debit notes first.</p>}
         </div>
       )}
 

@@ -153,6 +153,8 @@ export default function BillForm({ suppliers, products, ownStateCode, bill = nul
     setSaving(false)
   }
 
+  // Goods that already went back, on the purchases now on the bill
+  const wentBack = purchases.filter(p => loaded.includes(p.id)).flatMap(p => p.returns || []).flatMap(r => r.items)
   const unpriced = items.filter(it => !(Number(it.rate) > 0)).length
   const row = (label, value) => <div className="flex justify-between"><span>{label}</span><span className="tabular-nums">{value}</span></div>
 
@@ -317,6 +319,12 @@ export default function BillForm({ suppliers, products, ownStateCode, bill = nul
             </tbody>
           </table>
         </div>
+      )}
+
+      {wentBack.length > 0 && (
+        <p className="mb-4 text-sm text-amber-700 dark:text-amber-400">
+          Already sent back: {wentBack.map(i => `${Number(i.quantity)} × ${i.description}`).join(', ')}. Enter the quantities printed on the supplier&apos;s bill. If the bill includes these goods, make a debit note after saving it.
+        </p>
       )}
 
       {unpriced > 0 && (
