@@ -9,7 +9,8 @@ import { featureOffError } from '@/lib/feature-guard'
 import { isFeatureEnabled } from '@/lib/features'
 import { productKey, realItemName } from '@/lib/item-name-key'
 import { loadStockOptions } from '@/lib/stock-options'
-import { parsePOQuantity, OPEN_STATUSES, PO_NOTES_MAX, poSupplierName } from '@/lib/purchase-orders'
+import { getItemNameData } from './item-names'
+import { parsePOQuantity, OPEN_STATUSES, PO_NOTES_MAX, poSupplierName, poLineStatus } from '@/lib/purchase-orders'
 
 // Purchase orders (feature 'purchase_orders', switched on per business by the
 // super admin), part of Purchases. A PO goes to a SUPPLIER (a creditor) and
@@ -637,6 +638,70 @@ export async function cancelPurchaseOrder(poId) {
   if (error) return { error: error.message }
   revalidate(poId)
   return { success: true }
+}
+
+// ---------------------------------------------------------------------------
+// Item search on the Purchase orders page
+// ---------------------------------------------------------------------------
+
+/**
+ * Every item with the POs it's on, newest first; an item on no PO has an empty
+ * `pos`. The page loads this once, when the search box is first used.
+ * { items: [{ key, name, aliases, pos: [{ id, poNumber, supplierName, status, ticked, quantity, received, date, sent }] }] }
+ */
+export async function getPOSearchItems() {
+  const ctx = await context()
+  if (ctx.error) return { error: ctx.error, items: [] }
+
+  async function loadLines() {
+    const rows = []
+    const PAGE = 1000
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await ctx.supabase
+        .from('purchase_order_items')
+        .select('id, product_key, description, quantity, received, selected, po:purchase_orders!inner(id, po_number, creditor_name, company_name, status, sent_at, created_at)')
+        .eq('tenant_id', ctx.tenantId)
+        .order('id')
+        .range(from, from + PAGE - 1)
+      if (error) throw new Error(error.message)
+      rows.push(...(data || []))
+      if (!data || data.length < PAGE) return rows
+    }
+  }
+
+  let lines, options, names
+  try {
+    [lines, options, { names }] = await Promise.all([
+      loadLines(),
+      loadStockOptions(ctx.supabase, ctx.tenantId),
+      getItemNameData(),
+    ])
+  } catch (e) {
+    return { error: e.message, items: [] }
+  }
+
+  const byKey = new Map(options.map(o => [o.key, { key: o.key, name: o.name, aliases: names[o.key] || [], pos: [] }]))
+  for (const l of lines) {
+    // Lines left unticked when the PO was sent were never ordered
+    if (!l.selected && l.po.status !== 'draft') continue
+    // The item may since have been removed from stock: keep its PO name
+    if (!byKey.has(l.product_key)) {
+      byKey.set(l.product_key, { key: l.product_key, name: l.description, aliases: names[l.product_key] || [], pos: [] })
+    }
+    byKey.get(l.product_key).pos.push({
+      id: l.po.id,
+      poNumber: l.po.po_number,
+      supplierName: poSupplierName(l.po),
+      status: poLineStatus(l.po.status, l.quantity, l.received),
+      ticked: l.selected,
+      quantity: Number(l.quantity),
+      received: Number(l.received),
+      date: l.po.sent_at || l.po.created_at,
+      sent: !!l.po.sent_at,
+    })
+  }
+  for (const i of byKey.values()) i.pos.sort((a, b) => new Date(b.date) - new Date(a.date))
+  return { items: [...byKey.values()] }
 }
 
 // ---------------------------------------------------------------------------
