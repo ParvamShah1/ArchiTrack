@@ -125,7 +125,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
         // Table header
         const challanCols = [
           { label: `${words.bill} #`, x: margin, width: 35 },
-          { label: 'Date', x: margin + 40, width: 45 },
+          { label: 'Date', x: margin + (book === 'supplier' ? 90 : 40), width: 45 },
           { label: 'Amount', x: pageWidth - margin - 40, width: 40, align: 'right' },
         ]
 

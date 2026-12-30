@@ -38,7 +38,7 @@ async function loadBook(supabase, tenantId, creditorId) {
       .select('id, name, firm_name, gstin, phone, is_accounting, accounting_ob_type, accounting_ob_amount, accounting_ob_date')
       .eq('id', creditorId).eq('tenant_id', tenantId).maybeSingle(),
     supabase.from('purchase_bills')
-      .select('id, entry_number, supplier_invoice_no, entry_date, total_amount')
+      .select('id, entry_number, supplier_invoice_no, supplier_invoice_date, entry_date, total_amount')
       .eq('tenant_id', tenantId).eq('creditor_id', creditorId).eq('status', 'active')
       .order('entry_date').order('entry_number'),
     supabase.from('supplier_payments')
@@ -79,10 +79,11 @@ export async function getSupplierPaymentOptions(creditorId) {
   if (book.error) return book
   if (banks.error) return { error: banks.error.message }
   const ledger = buildSupplierLedger(book)
+  const billDate = new Map(book.bills.map(b => [b.id, b.supplier_invoice_date]))
   return {
     balance: ledger.total_pending,
     invoices: ledger.invoices.filter(i => i.due > 0).reverse()
-      .map(i => ({ id: i.id, number: i.challan_number, date: i.date, due: i.due })),
+      .map(i => ({ id: i.id, number: i.challan_number, date: billDate.get(i.id), due: i.due })),
     banks: banks.data.map(b => ({ id: b.id, label: bankLabel(b.bank_name, b.account_number) })),
   }
 }
@@ -179,8 +180,9 @@ export async function cancelSupplierPayment(id, reason, toCreditors = false) {
   return { success: true }
 }
 
-const BILL = 'id, entry_number, supplier_invoice_no, entry_date, total_amount'
-const asInvoice = (b) => b && ({ id: b.id, invoice_number: billLabel(b), invoice_date: b.entry_date, total_amount: b.total_amount })
+// The date is the one on the supplier's bill, as printed next to its number
+const BILL = 'id, entry_number, supplier_invoice_no, supplier_invoice_date, total_amount'
+const asInvoice = (b) => b && ({ id: b.id, invoice_number: billLabel(b), invoice_date: b.supplier_invoice_date, total_amount: b.total_amount })
 const asReceipt = ({ voucher_number, payment_date, allocations, ...p }) => ({
   ...p,
   receipt_number: voucher_number,
