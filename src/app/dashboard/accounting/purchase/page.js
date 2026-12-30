@@ -2,6 +2,8 @@ import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
 import { can } from '@/lib/permission-guard'
 import { getPurchaseBills } from '@/app/actions/purchase-bills'
+import { getBillPayments } from '@/app/actions/supplier-payments'
+import PaymentStatus from '../sales/payment-status'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, Plus, ShoppingBag } from 'lucide-react'
@@ -16,6 +18,7 @@ export default async function PurchaseBillsPage({ searchParams }) {
     getPurchaseBills({ page: params?.page }),
     can('accounting.create'),
   ])
+  const payments = await getBillPayments(bills.filter(b => b.status !== 'cancelled'))
   const amount = (b) => `₹${Number(b.total_amount).toLocaleString('en-IN')}`
   const struck = (b) => b.status === 'cancelled' ? 'line-through text-neutral-400' : ''
 
@@ -65,7 +68,10 @@ export default async function PurchaseBillsPage({ searchParams }) {
                     </p>
                     <p className="font-mono text-sm">{b.entry_number}{b.status === 'cancelled' && <Cancelled />}</p>
                   </div>
-                  <p className={`flex-shrink-0 font-semibold tabular-nums ${struck(b)}`}>{amount(b)}</p>
+                  <div className="flex-shrink-0 text-right">
+                    <p className={`font-semibold tabular-nums ${struck(b)}`}>{amount(b)}</p>
+                    <PaymentStatus payment={payments?.[b.id]} />
+                  </div>
                 </div>
               </Link>
             ))}
@@ -98,7 +104,10 @@ export default async function PurchaseBillsPage({ searchParams }) {
                       {b.supplier_gstin || '—'}
                       {b.is_igst && <span className="ml-2 text-xs text-neutral-500">IGST</span>}
                     </td>
-                    <td className={`px-6 py-4 text-right font-semibold tabular-nums whitespace-nowrap ${struck(b)}`}>{amount(b)}</td>
+                    <td className={`px-6 py-4 text-right font-semibold tabular-nums whitespace-nowrap`}>
+                      <span className={struck(b)}>{amount(b)}</span>
+                      <PaymentStatus payment={payments?.[b.id]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

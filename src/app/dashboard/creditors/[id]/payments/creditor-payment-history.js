@@ -5,8 +5,13 @@ import { deleteCreditorPayment } from '@/app/actions/creditor-payments'
 import { useRouter } from 'next/navigation'
 import { formatDate } from '@/lib/utils'
 import { Trash2 } from 'lucide-react'
+import MoveToAccountingButton from '../../../customers/[id]/payments/move-to-accounting-button'
 
-export default function CreditorPaymentHistory({ payments, creditorId, canDelete = true }) {
+export default function CreditorPaymentHistory({ payments, creditorId, canDelete = true, accounting = null }) {
+  // accounting: options for the move, when this supplier and member can use it
+  const move = (payment) => accounting && (
+    <MoveToAccountingButton supplier payment={payment} customerId={creditorId} options={accounting} />
+  )
   const [deletingId, setDeletingId] = useState(null)
   const router = useRouter()
 
@@ -50,6 +55,7 @@ export default function CreditorPaymentHistory({ payments, creditorId, canDelete
             {payment.notes && (
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{payment.notes}</p>
             )}
+            {move(payment)}
           </div>
           {canDelete && (
           <button
@@ -88,6 +94,7 @@ export default function CreditorPaymentHistory({ payments, creditorId, canDelete
               </td>
               <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">
                 {payment.payment_method}
+                {accounting && <div>{move(payment)}</div>}
               </td>
               <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm">
                 {payment.notes || '—'}

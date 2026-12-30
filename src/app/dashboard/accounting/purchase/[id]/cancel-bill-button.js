@@ -6,7 +6,7 @@ import { Ban } from 'lucide-react'
 import Modal from '@/components/modal'
 import { cancelPurchaseBill } from '@/app/actions/purchase-bills'
 
-export default function CancelBillButton({ id, number, hasPurchases }) {
+export default function CancelBillButton({ id, number, hasPurchases, hasPayments }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -45,7 +45,7 @@ export default function CancelBillButton({ id, number, hasPurchases }) {
           <form onSubmit={handleSubmit}>
             <h2 className="text-lg font-semibold mb-1">Cancel bill {number}?</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
-              It stays in the list marked Cancelled, and its number is not used again.{hasPurchases && ' Its purchases count in the Creditors balance again.'} This can&apos;t be undone.
+              It stays in the list marked Cancelled, and its number is not used again.{hasPurchases && ' Its purchases count in the Creditors balance again.'}{hasPayments && ' What is paid on it stays in accounting, on account.'} This can&apos;t be undone.
             </p>
             <label htmlFor="cancel_reason" className="block text-sm font-medium mb-2">Reason</label>
             <input

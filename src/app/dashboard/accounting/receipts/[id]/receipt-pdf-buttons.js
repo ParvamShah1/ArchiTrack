@@ -9,8 +9,9 @@ import { money } from '@/lib/accounting-ledger'
 // The PDF's built-in font has no ₹ sign
 const rs = (n) => `Rs. ${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// Laid out like Tally's formal receipt, plus GSTIN and the invoices it is for
-async function buildPdf(receipt, tenant) {
+// Laid out like Tally's formal receipt, plus GSTIN and the invoices it is for.
+// supplier: a payment voucher for money paid to a supplier.
+async function buildPdf(receipt, tenant, supplier) {
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' })
   const width = pdf.internal.pageSize.getWidth()
@@ -38,7 +39,7 @@ async function buildPdf(receipt, tenant) {
   centred(tenant?.address, 9)
   centred([tenant?.gstin && `GSTIN: ${tenant.gstin}`, tenant?.phone && `Tel.: ${tenant.phone}`, tenant?.email && `E-Mail: ${tenant.email}`].filter(Boolean).join('   '), 9)
   y += 3
-  centred(cancelled ? 'RECEIPT (CANCELLED)' : 'RECEIPT', 12, true)
+  centred(`${supplier ? 'PAYMENT VOUCHER' : 'RECEIPT'}${cancelled ? ' (CANCELLED)' : ''}`, 12, true)
   y += 3
 
   const line = (label, value) => {
@@ -50,7 +51,7 @@ async function buildPdf(receipt, tenant) {
     pdf.setFont('helvetica', 'bold').text(lines, left + 48, y)
     y += lines.length * 5 + 1.5
   }
-  line('Received with thanks from', [
+  line(supplier ? 'Paid to' : 'Received with thanks from', [
     receipt.party_firm_name || receipt.party_name,
     receipt.party_address,
     receipt.party_gstin && `GSTIN: ${receipt.party_gstin}`,
@@ -60,13 +61,13 @@ async function buildPdf(receipt, tenant) {
     receipt.payment_method,
     receipt.reference_no && `no. ${receipt.reference_no}`,
     receipt.instrument_date && `dated ${formatDate(receipt.instrument_date)}`,
-    receipt.party_bank && `drawn on ${receipt.party_bank}`,
+    receipt.party_bank && (supplier ? `to ${receipt.party_bank.replace('••', 'A/c ending ')}` : `drawn on ${receipt.party_bank}`),
   ].filter(Boolean).join(' '))
-  line('Received in', receipt.bank_label && receipt.bank_label.replace('••', 'A/c ending '))
+  line(supplier ? 'Paid from' : 'Received in', receipt.bank_label && receipt.bank_label.replace('••', 'A/c ending '))
   const onAccount = money(Number(receipt.amount) - receipt.allocations.reduce((s, a) => s + Number(a.amount), 0))
   if (!cancelled) {
     line('Towards', [
-      ...receipt.allocations.map(a => `Invoice ${a.invoice?.invoice_number} dated ${formatDate(a.invoice?.invoice_date)} (${rs(a.amount)})`),
+      ...receipt.allocations.map(a => `${supplier ? 'Bill' : 'Invoice'} ${a.invoice?.invoice_number} dated ${formatDate(a.invoice?.invoice_date)} (${rs(a.amount)})`),
       onAccount > 0 && `On account (${rs(onAccount)})`,
     ].filter(Boolean).join(', '))
   }
@@ -74,22 +75,23 @@ async function buildPdf(receipt, tenant) {
 
   pdf.setFont('helvetica', 'bold').setFontSize(12).text(rs(receipt.amount), left, height - 16)
   pdf.setFont('helvetica', 'normal').setFontSize(9)
-  if (cheque && !cancelled) pdf.text('Subject to realisation', left, height - 10)
+  if (supplier) pdf.text("Receiver's Signature", left, height - 10)
+  else if (cheque && !cancelled) pdf.text('Subject to realisation', left, height - 10)
   pdf.text(`for ${tenant?.business_name || tenant?.name || ''}`, right, height - 20, { align: 'right' })
   pdf.text('Authorised Signatory', right, height - 10, { align: 'right' })
   return pdf
 }
 
-export default function ReceiptPdfButtons({ receipt, tenant }) {
+export default function ReceiptPdfButtons({ receipt, tenant, supplier = false }) {
   const [busy, setBusy] = useState(false)
   const [canShare, setCanShare] = useState(false)
   useEffect(() => { setCanShare(!!navigator.canShare) }, [])
-  const fileName = `Receipt-${receipt.receipt_number.replace(/\//g, '-')}.pdf`
+  const fileName = `${supplier ? 'Payment' : 'Receipt'}-${receipt.receipt_number.replace(/\//g, '-')}.pdf`
 
   async function run(share) {
     setBusy(true)
     try {
-      const pdf = await buildPdf(receipt, tenant)
+      const pdf = await buildPdf(receipt, tenant, supplier)
       const file = new File([pdf.output('blob')], fileName, { type: 'application/pdf' })
       if (share && navigator.canShare?.({ files: [file] })) {
         try {

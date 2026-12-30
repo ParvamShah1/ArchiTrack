@@ -10,6 +10,7 @@ const BOOKS = {
   operations: { title: 'Customer Ledger', bill: 'Challan', bills: 'Challans', returns: 'Goods Returned', returned: 'Returned', returnNo: 'Return #', payments: 'Payments', history: 'Payment History', noSite: undefined, file: 'Ledger' },
   accounting: { title: 'Accounting Ledger', bill: 'Invoice', bills: 'Tax Invoices', returns: 'Credit Notes', returned: 'Credited', returnNo: 'Credit note', payments: 'Receipts', history: 'Receipts',
     noSite: { none: 'Invoices without one site', account: 'Receipts not tied to one site' }, file: 'Accounting_Ledger' },
+  supplier: { title: 'Supplier Ledger', bill: 'Bill', bills: 'GST Bills', returns: 'Debit Notes', returned: 'Debited', returnNo: 'Debit note', payments: 'Payments', history: 'Payments', party: 'Supplier', negative: 'Advance', file: 'Supplier_Ledger' },
 }
 
 export default function DownloadLedgerButton({ book = 'operations', customer, challans, payments, returns = [], totalReturned = 0, totalBilled, totalPaid, totalPending, site, sites = [], siteWise = false, tenant, openingBalance = null, periodStart = null, periodEnd = null }) {
@@ -61,10 +62,10 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
       // Customer info
       pdf.setFontSize(11)
       pdf.setFont('helvetica', 'bold')
-      pdf.text(`Customer: ${(book === 'accounting' && customer.firm_name) || customer.name}`, margin, y)
+      pdf.text(`${words.party || 'Customer'}: ${(book !== 'operations' && customer.firm_name) || customer.name}`, margin, y)
       y += 6
       pdf.setFont('helvetica', 'normal')
-      if (book === 'accounting' && customer.gstin) {
+      if (book !== 'operations' && customer.gstin) {
         pdf.text(`GSTIN: ${customer.gstin}`, margin, y)
         y += 6
       }
@@ -95,7 +96,7 @@ export default function DownloadLedgerButton({ book = 'operations', customer, ch
       y += 8
 
       const formatAmt = (amt) => `Rs. ${Number(amt).toLocaleString('en-IN')}`
-      const formatBalance = (amt) => amt < 0 ? `${formatAmt(Math.abs(amt))} (Credit)` : formatAmt(amt)
+      const formatBalance = (amt) => amt < 0 ? `${formatAmt(Math.abs(amt))} (${words.negative || 'Credit'})` : formatAmt(amt)
       const hasOpening = openingBalance !== null && openingBalance !== undefined
 
       // Balance carried forward from before the selected period

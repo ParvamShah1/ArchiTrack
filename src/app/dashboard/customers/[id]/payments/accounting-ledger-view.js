@@ -20,8 +20,11 @@ function Figure({ label, value, tone = '' }) {
   )
 }
 
-/** The Accounting side of a customer's ledger: balance, tax invoices, credit notes and receipts. */
-export default function AccountingLedgerView({ ledger, filters, siteName }) {
+/**
+ * The Accounting side of a customer's ledger: balance, tax invoices, credit notes and receipts.
+ * supplier: a supplier's instead, with GST bills and payments.
+ */
+export default function AccountingLedgerView({ ledger, filters, siteName, supplier = false }) {
   const { invoices, receipts, credit_notes, total_billed, total_paid, total_credited, total_pending, opening_balance, period_start } = ledger
   return (
     <>
@@ -33,7 +36,7 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
         {opening_balance != null && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
             {period_start ? `Carried forward from before ${formatDate(period_start)}` : 'Opening balance'}:{' '}
-            <b>{rupees(opening_balance)}{opening_balance > 0 ? ' due' : opening_balance < 0 ? ' advance' : ''}</b>. It is included in the balance.
+            <b>{rupees(opening_balance)}{opening_balance > 0 ? (supplier ? ' to pay' : ' due') : opening_balance < 0 ? (supplier ? ' advance paid' : ' advance') : ''}</b>. It is included in the balance.
           </p>
         )}
         {siteName && (
@@ -42,23 +45,23 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
           </p>
         )}
         <div className={`grid grid-cols-1 gap-3 sm:gap-6 ${total_credited > 0 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
-          <Figure label="Invoiced" value={total_billed} />
+          <Figure label={supplier ? 'Billed' : 'Invoiced'} value={total_billed} />
           {total_credited > 0 && <Figure label="Credited" value={total_credited} tone="text-violet-600 dark:text-violet-400" />}
-          <Figure label="Received" value={total_paid} tone="text-green-600 dark:text-green-400" />
-          <Figure label={total_pending < 0 ? 'Advance' : 'Balance due'} value={total_pending}
+          <Figure label={supplier ? 'Paid' : 'Received'} value={total_paid} tone="text-green-600 dark:text-green-400" />
+          <Figure label={total_pending < 0 ? (supplier ? 'Advance paid' : 'Advance') : (supplier ? 'To pay' : 'Balance due')} value={total_pending}
             tone={total_pending < 0 ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'} />
         </div>
       </div>
 
       <div className={`${CARD} mb-8`}>
-        <h2 className="text-xl font-bold text-brand mb-4">Tax invoices</h2>
+        <h2 className="text-xl font-bold text-brand mb-4">{supplier ? 'GST bills' : 'Tax invoices'}</h2>
         {invoices.length === 0 ? (
-          <p className="text-neutral-600 dark:text-neutral-400 text-center py-6">No tax invoices here</p>
+          <p className="text-neutral-600 dark:text-neutral-400 text-center py-6">{supplier ? 'No GST bills here' : 'No tax invoices here'}</p>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {invoices.map(i => (
               <li key={i.id}>
-                <Link href={`/dashboard/accounting/sales/${i.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
+                <Link href={`/dashboard/accounting/${supplier ? 'purchase' : 'sales'}/${i.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
                   <span>
                     <span className="block font-mono font-semibold">{i.challan_number}</span>
                     <span className="block text-sm text-neutral-600 dark:text-neutral-400">{formatDate(i.date)}</span>
@@ -99,16 +102,18 @@ export default function AccountingLedgerView({ ledger, filters, siteName }) {
       )}
 
       <div className={CARD}>
-        <h2 className="text-xl font-bold text-brand mb-4">Receipts</h2>
+        <h2 className="text-xl font-bold text-brand mb-4">{supplier ? 'Payments' : 'Receipts'}</h2>
         {receipts.length === 0 ? (
           <p className="text-neutral-600 dark:text-neutral-400 text-center py-6">
-            No receipts here. Use Record Payment, or move an earlier payment here from the Operations tab.
+            {supplier
+              ? 'No payments here. Use Record Payment, or move an earlier payment here from the Creditors tab.'
+              : 'No receipts here. Use Record Payment, or move an earlier payment here from the Operations tab.'}
           </p>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {receipts.map(r => (
               <li key={r.id}>
-                <Link href={`/dashboard/accounting/receipts/${r.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
+                <Link href={`/dashboard/accounting/${supplier ? 'payments' : 'receipts'}/${r.id}`} className="flex items-center justify-between gap-3 py-3 hover:text-brand">
                   <span className="min-w-0">
                     <span className="block font-mono font-semibold">{r.receipt_number}</span>
                     <span className="block text-sm text-neutral-600 dark:text-neutral-400">{formatDate(r.payment_date)} · {r.payment_method}</span>

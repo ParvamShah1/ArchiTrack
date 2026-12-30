@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import Modal from '@/components/modal'
 import { saveReceipt } from '@/app/actions/receipts'
+import { saveSupplierPayment } from '@/app/actions/supplier-payments'
 import { siteName } from '@/lib/site-ledger'
 import { todayLocal } from '@/lib/utils'
 import { InvoiceMatch, ReceiptDetails, receiptDetails, emptyMatch, toAllocations, matchProblem, rupees } from '@/components/accounting/receipt-fields'
@@ -14,7 +15,8 @@ const METHODS = ['Cash', 'Cheque', 'Bank Transfer', 'UPI', 'Card', 'Other']
 
 // Record Payment on the accounting side: saved as a receipt, not in operations.
 // options: { balance, invoices, banks } from getReceiptOptions
-export default function RecordReceiptButton({ customerId, customerName, options, sites = [], startOpen = false }) {
+// supplier: money paid to a supplier instead, with options from getSupplierPaymentOptions
+export default function RecordReceiptButton({ customerId, customerName, options, sites = [], startOpen = false, supplier = false }) {
   const router = useRouter()
   const blank = () => ({
     amount: '', date: todayLocal(), method: '', notes: '', site: '',
@@ -48,13 +50,13 @@ export default function RecordReceiptButton({ customerId, customerName, options,
   async function handleSubmit(e) {
     e.preventDefault()
     if (saving) return
-    const problem = matchProblem(match, options.invoices, amount)
+    const problem = matchProblem(match, options.invoices, amount, supplier)
     if (problem) return setError(problem)
     setSaving(true)
     setError('')
     try {
-      const result = await saveReceipt({
-        customer_id: customerId,
+      const result = await (supplier ? saveSupplierPayment : saveReceipt)({
+        [supplier ? 'creditor_id' : 'customer_id']: customerId,
         payment: { amount, date: form.date, method: form.method, notes: form.notes, site_id: form.site || null },
         ...receiptDetails(form, form.method),
         allocations: toAllocations(match),
@@ -82,9 +84,9 @@ export default function RecordReceiptButton({ customerId, customerName, options,
         <Modal onClose={close} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full p-6 max-h-[90dvh] overflow-y-auto">
           <div className="flex justify-between items-start gap-3 mb-4">
             <div>
-              <h2 className="text-2xl font-bold text-brand">Accounting payment</h2>
+              <h2 className="text-2xl font-bold text-brand">{supplier ? 'Pay supplier' : 'Accounting payment'}</h2>
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-                {customerName} · {rupees(Math.abs(options.balance))} {options.balance < 0 ? 'advance' : 'due'}
+                {customerName} · {rupees(Math.abs(options.balance))} {options.balance < 0 ? (supplier ? 'advance paid' : 'advance') : (supplier ? 'to pay' : 'due')}
               </p>
             </div>
             <button type="button" onClick={close} aria-label="Close" className="p-2 -m-2 text-neutral-500 dark:text-neutral-400"><X size={24} /></button>
@@ -96,7 +98,7 @@ export default function RecordReceiptButton({ customerId, customerName, options,
               <input id="receipt_amount" type="number" inputMode="decimal" step="0.01" min="0.01" required autoFocus
                 value={form.amount} onChange={set('amount')} className={FIELD} />
             </div>
-            <InvoiceMatch match={match} onChange={setMatch} invoices={options.invoices} received={amount} />
+            <InvoiceMatch match={match} onChange={setMatch} invoices={options.invoices} received={amount} supplier={supplier} />
             <div>
               <label htmlFor="receipt_date" className="block text-sm font-medium mb-2">Payment date *</label>
               <input id="receipt_date" type="date" required value={form.date} onChange={set('date')} className={FIELD} />
@@ -109,7 +111,7 @@ export default function RecordReceiptButton({ customerId, customerName, options,
               </select>
             </div>
             {form.method && (
-              <ReceiptDetails value={form} onChange={v => setForm(f => ({ ...f, ...v }))} banks={options.banks} method={form.method} />
+              <ReceiptDetails value={form} onChange={v => setForm(f => ({ ...f, ...v }))} banks={options.banks} method={form.method} supplier={supplier} />
             )}
             {sites.length > 0 && (
               <div>

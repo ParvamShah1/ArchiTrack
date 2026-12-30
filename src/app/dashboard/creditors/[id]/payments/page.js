@@ -7,6 +7,16 @@ import { ArrowLeft } from 'lucide-react'
 import RecordCreditorPaymentButton from './record-creditor-payment-button'
 import CreditorPaymentFilters from './creditor-payment-filters'
 import CreditorPaymentHistory from './creditor-payment-history'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
+import { getSupplierLedger, getSupplierPaymentOptions, getBilledPurchaseCount } from '@/app/actions/supplier-payments'
+import { getTenant } from '@/lib/tenant'
+import BookTabs from '@/components/accounting/book-tabs'
+import AccountingLedgerView from '../../../customers/[id]/payments/accounting-ledger-view'
+import RecordReceiptButton from '../../../customers/[id]/payments/record-receipt-button'
+import DownloadLedgerButton from '../../../customers/[id]/payments/download-ledger-button'
+
+const TABS = ['Creditors', 'Accounting']
 
 export default async function CreditorPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -19,11 +29,19 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
 
   // The ledger is owner-only unless the owner gave this member access
   const perms = await getPermissions()
-  if (!perms['creditors.ledger']) redirect('/dashboard/creditors')
+  // Two ledgers: Creditors (purchases) and, with the accounting module,
+  // accounting (GST bills). Each has its own permission.
+  const accountingOn = perms['accounting.ledger'] && await hasModule(MODULES.ACCOUNTING)
+  const canCreditors = perms['creditors.ledger']
+  if (!canCreditors && !accountingOn) redirect('/dashboard/creditors')
+  if (accountingOn && (!canCreditors || resolvedSearchParams?.book === 'accounting')) {
+    return <SupplierLedgerPage id={id} filters={{ filter, year, startDate, endDate }} perms={perms} canCreditors={canCreditors} query={resolvedSearchParams} />
+  }
 
-  const [result, paymentsResult] = await Promise.all([
+  const [result, paymentsResult, billedCount] = await Promise.all([
     getCreditorWithPaymentDetails(id, { filter, year, startDate, endDate }),
     getCreditorPayments(id, { filter, year, startDate, endDate }),
+    accountingOn ? getBilledPurchaseCount(id) : 0,
   ])
 
   if (result.error) {
@@ -39,6 +57,8 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
 
   const { creditor, purchases, total_purchased, total_paid, total_pending } = result
   const payments = paymentsResult.data || []
+  const options = accountingOn && creditor.is_accounting && payments.length > 0 && perms['accounting.receipts'] && perms['creditors.payments']
+    ? await getSupplierPaymentOptions(id) : null
 
   return (
     <div>
@@ -69,6 +89,10 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
           )}
         </div>
       </div>
+
+      {accountingOn && (creditor.is_accounting || billedCount > 0) && (
+        <BookTabs path={`/dashboard/creditors/${id}/payments`} query={resolvedSearchParams} names={TABS} />
+      )}
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
         <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
@@ -111,6 +135,11 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 mb-8">
         <h2 className="text-xl font-bold text-brand mb-4">Purchases</h2>
+        {billedCount > 0 && (
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 -mt-2 mb-4">
+            {billedCount} {billedCount === 1 ? 'purchase is' : 'purchases are'} on GST bills, so {billedCount === 1 ? 'it counts' : 'they count'} in Accounting.
+          </p>
+        )}
         {purchases.length === 0 ? (
           <p className="text-neutral-600 dark:text-neutral-400 text-center py-8">No purchases recorded for this creditor</p>
         ) : (
@@ -152,8 +181,68 @@ export default async function CreditorPaymentsPage({ params, searchParams }) {
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6">
         <h2 className="text-xl font-bold text-brand mb-6">Payment History</h2>
-        <CreditorPaymentHistory payments={payments} creditorId={id} canDelete={perms['creditors.payments_delete']} />
+        <CreditorPaymentHistory payments={payments} creditorId={id} canDelete={perms['creditors.payments_delete']} accounting={options && !options.error ? options : null} />
       </div>
+    </div>
+  )
+}
+
+async function SupplierLedgerPage({ id, filters, perms, canCreditors, query }) {
+  const canRecord = perms['accounting.receipts']
+  const [result, options, tenant] = await Promise.all([
+    getSupplierLedger(id, filters),
+    canRecord ? getSupplierPaymentOptions(id) : null,
+    getTenant(),
+  ])
+  const error = result.error || options?.error
+  if (error) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-600 dark:text-red-400">{error}</p>
+        <Link href="/dashboard/creditors" className="text-brand hover:underline mt-4 inline-block font-medium">Back to Creditors</Link>
+      </div>
+    )
+  }
+  const { supplier, ledger } = result
+
+  return (
+    <div>
+      <Link
+        href={canCreditors ? `/dashboard/creditors/${id}` : '/dashboard/accounting/balances?side=suppliers'}
+        className="inline-flex items-center gap-2 text-brand hover:text-brand-dark mb-4 font-medium transition-colors"
+      >
+        <ArrowLeft size={20} />
+        {canCreditors ? 'Back to Creditor' : 'Back to Balances'}
+      </Link>
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand">{supplier.name}</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mt-1">
+            {[supplier.firm_name, supplier.gstin && `GSTIN ${supplier.gstin}`].filter(Boolean).join(' · ') || 'GST bills and payments'}
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <DownloadLedgerButton
+            book="supplier"
+            customer={supplier}
+            challans={ledger.invoices}
+            payments={ledger.receipts.map(r => ({ ...r, notes: [r.receipt_number, r.notes].filter(Boolean).join(' ') }))}
+            totalBilled={ledger.total_billed}
+            totalPaid={ledger.total_paid}
+            totalPending={ledger.total_pending}
+            tenant={tenant}
+            openingBalance={ledger.opening_balance}
+            periodStart={ledger.period_start}
+            periodEnd={ledger.period_end}
+          />
+          {canRecord && supplier.is_accounting && (
+            <RecordReceiptButton supplier customerId={id} customerName={supplier.name} options={options} startOpen={query?.record === '1'} />
+          )}
+        </div>
+      </div>
+
+      {canCreditors && <BookTabs path={`/dashboard/creditors/${id}/payments`} query={query} active="accounting" names={TABS} />}
+      <AccountingLedgerView supplier ledger={ledger} filters={<CreditorPaymentFilters creditorId={id} />} />
     </div>
   )
 }

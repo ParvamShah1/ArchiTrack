@@ -22,6 +22,7 @@ import { getAccountingLedger, getReceiptOptions, getInvoicedChallanCount } from 
 import { siteName } from '@/lib/site-ledger'
 import AccountingLedgerView from './accounting-ledger-view'
 import RecordReceiptButton from './record-receipt-button'
+import BookTabs from '@/components/accounting/book-tabs'
 
 export default async function CustomerPaymentsPage({ params, searchParams }) {
   const { id } = await params
@@ -140,7 +141,7 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
         </div>
       </div>
 
-      {accountingOn && (customer.is_accounting || invoicedCount > 0) && <BookTabs id={id} query={resolvedSearchParams} />}
+      {accountingOn && (customer.is_accounting || invoicedCount > 0) && <BookTabs path={`/dashboard/customers/${id}/payments`} query={resolvedSearchParams} />}
 
       {pendingCount > 0 && (
         <Link
@@ -260,35 +261,6 @@ export default async function CustomerPaymentsPage({ params, searchParams }) {
   )
 }
 
-// Switches ledger and keeps the period and site that are picked
-function BookTabs({ id, query, active = 'operations' }) {
-  const href = (book) => {
-    const params = new URLSearchParams()
-    for (const key of ['filter', 'year', 'startDate', 'endDate', 'site', 'sitewise']) {
-      if (typeof query?.[key] === 'string') params.set(key, query[key])
-    }
-    if (book === 'accounting') params.set('book', book)
-    const search = params.toString()
-    return `/dashboard/customers/${id}/payments${search ? `?${search}` : ''}`
-  }
-  return (
-    <nav aria-label="Ledger" className="mb-6 grid grid-cols-2 sm:inline-grid sm:min-w-[320px] gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
-      {[['operations', 'Operations'], ['accounting', 'Accounting']].map(([book, label]) => (
-        <Link
-          key={book}
-          href={href(book)}
-          aria-current={active === book ? 'page' : undefined}
-          className={`px-4 py-2.5 rounded-lg text-center text-sm font-medium transition-colors ${
-            active === book ? 'bg-brand text-brand-contrast shadow-sm' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
-          }`}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
-
 async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperations, startOpen, query }) {
   const canRecord = perms['accounting.receipts']
   const [ledger, details, sites, tenant, options] = await Promise.all([
@@ -358,7 +330,7 @@ async function AccountingLedgerPage({ id, filters, siteWise, perms, canOperation
         </div>
       </div>
 
-      {canOperations && <BookTabs id={id} query={query} active="accounting" />}
+      {canOperations && <BookTabs path={`/dashboard/customers/${id}/payments`} query={query} active="accounting" />}
       <AccountingLedgerView
         ledger={ledger}
         siteName={site ? siteName(site) : null}

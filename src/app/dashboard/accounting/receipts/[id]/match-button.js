@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/modal'
 import { matchReceipt } from '@/app/actions/receipts'
+import { matchSupplierPayment } from '@/app/actions/supplier-payments'
 import { money } from '@/lib/accounting-ledger'
 import { InvoiceMatch, toAllocations, matchProblem } from '@/components/accounting/receipt-fields'
 
-export default function MatchButton({ receipt, openInvoices }) {
+export default function MatchButton({ receipt, openInvoices, supplier = false }) {
   const router = useRouter()
   const amount = Number(receipt.amount)
 
@@ -33,12 +34,12 @@ export default function MatchButton({ receipt, openInvoices }) {
   async function handleSubmit(e) {
     e.preventDefault()
     if (saving) return
-    const problem = matchProblem(match, invoices, amount)
+    const problem = matchProblem(match, invoices, amount, supplier)
     if (problem) return setError(problem)
     setSaving(true)
     setError('')
     try {
-      const result = await matchReceipt(receipt.id, toAllocations(match))
+      const result = await (supplier ? matchSupplierPayment : matchReceipt)(receipt.id, toAllocations(match))
       if (result?.error) return setError(result.error)
       setOpen(false)
       router.refresh()
@@ -58,7 +59,7 @@ export default function MatchButton({ receipt, openInvoices }) {
         <Modal onClose={() => !saving && setOpen(false)}>
           <form onSubmit={handleSubmit}>
             <h2 className="text-lg font-semibold mb-4">What is this ₹{amount.toLocaleString('en-IN')} for?</h2>
-            <InvoiceMatch match={match} onChange={setMatch} invoices={invoices} received={amount} />
+            <InvoiceMatch match={match} onChange={setMatch} invoices={invoices} received={amount} supplier={supplier} />
             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400 mt-3">{error}</p>}
             <div className="flex gap-3 mt-5">
               <button type="button" onClick={() => setOpen(false)} disabled={saving}

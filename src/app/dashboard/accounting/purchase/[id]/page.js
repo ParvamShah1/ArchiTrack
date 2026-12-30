@@ -2,6 +2,9 @@ import { requireModule } from '@/app/actions/modules'
 import { MODULES } from '@/lib/modules'
 import { getPermissions } from '@/lib/permission-guard'
 import { getPurchaseBill } from '@/app/actions/purchase-bills'
+import { getBillPayments } from '@/app/actions/supplier-payments'
+import { getCreditorBalance } from '@/app/actions/creditor-payments'
+import PaymentStatus from '../../sales/payment-status'
 import { getTenant } from '@/lib/tenant'
 import { stateCodeFromGstin } from '@/lib/gst'
 import { formatDate } from '@/lib/utils'
@@ -17,6 +20,12 @@ export default async function PurchaseBillPage({ params }) {
   const [bill, tenant, perms] = await Promise.all([getPurchaseBill(id), getTenant(), getPermissions()])
   if (!bill) notFound()
   const cancelled = bill.status === 'cancelled'
+  const payment = cancelled ? null : (await getBillPayments([bill]))?.[bill.id]
+  const ledger = `/dashboard/creditors/${bill.creditor_id}/payments`
+  const canPay = payment?.due > 0 && perms['accounting.receipts']
+  // Money already paid in Creditors, more than its purchases there: likely for this bill
+  const creditors = canPay && perms['creditors.ledger'] && perms['creditors.payments'] ? await getCreditorBalance(bill.creditor_id) : null
+  const paidBefore = creditors?.total_pending < 0 ? -creditors.total_pending : 0
   const hasTax = Number(bill.cgst_amount) + Number(bill.sgst_amount) + Number(bill.igst_amount) > 0
   const s = bill.supplier_details || {}
   const ownState = stateCodeFromGstin(tenant?.gstin)
@@ -67,7 +76,7 @@ export default async function PurchaseBillPage({ params }) {
                 <Pencil size={18} /> Edit
               </Link>
             )}
-            {perms['accounting.cancel'] && <CancelBillButton id={bill.id} number={bill.entry_number} hasPurchases={bill.purchases.length > 0} />}
+            {perms['accounting.cancel'] && <CancelBillButton id={bill.id} number={bill.entry_number} hasPurchases={bill.purchases.length > 0} hasPayments={payment?.paid > 0} />}
           </div>
         )}
       </div>
@@ -81,6 +90,32 @@ export default async function PurchaseBillPage({ params }) {
               <span className="tabular-nums">₹{Number(p.total_amount).toLocaleString('en-IN')}</span>
             </Link>
           ))}
+        </div>
+      )}
+
+      {payment && (
+        <div className="mb-6 print-hidden border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 max-w-xl">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Payment</h2>
+            <span className="text-right"><PaymentStatus payment={payment} /></span>
+          </div>
+          {payment.payments.map(p => (
+            <Link key={p.id} href={`/dashboard/accounting/payments/${p.id}`} className="flex items-center justify-between gap-3 mt-2 py-2 text-sm hover:text-brand">
+              <span><span className="font-mono font-medium">{p.voucher_number}</span> · {formatDate(p.payment_date)} · {p.payment_method}</span>
+              <span className="font-semibold tabular-nums">₹{p.matched.toLocaleString('en-IN')}</span>
+            </Link>
+          ))}
+          {paidBefore > 0 && (
+            <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
+              ₹{paidBefore.toLocaleString('en-IN')} already paid to this supplier is still in Creditors. If it was for this bill,{' '}
+              <Link href={ledger} className="font-medium text-brand hover:underline">move it to accounting</Link>.
+            </p>
+          )}
+          {canPay && (
+            <Link href={`${ledger}?book=accounting&record=1`} className="inline-block mt-2 py-2 text-sm font-medium text-brand hover:underline">
+              Record payment
+            </Link>
+          )}
         </div>
       )}
 

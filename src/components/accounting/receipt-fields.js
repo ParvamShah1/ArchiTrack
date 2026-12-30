@@ -15,17 +15,18 @@ export function toAllocations(match) {
 }
 
 /** Why this can't be saved yet, or null. */
-export function matchProblem(match, invoices, received) {
+export function matchProblem(match, invoices, received, supplier = false) {
+  const word = supplier ? 'bill' : 'invoice'
   if (match.mode !== 'invoice') return null
   const rows = toAllocations(match)
-  if (rows.length === 0) return 'Pick at least one invoice, or choose On account'
+  if (rows.length === 0) return `Pick at least one ${word}, or choose On account`
   for (const row of rows) {
     const invoice = invoices.find(i => i.id === row.invoice_id)
-    if (!(row.amount > 0)) return `Enter an amount for invoice ${invoice?.number}`
-    if (money(row.amount) > invoice?.due) return `Invoice ${invoice.number} has only ${rupees(invoice.due)} due`
+    if (!(row.amount > 0)) return `Enter an amount for ${word} ${invoice?.number}`
+    if (money(row.amount) > invoice?.due) return `${supplier ? 'Bill' : 'Invoice'} ${invoice.number} has only ${rupees(invoice.due)} due`
   }
   if (money(rows.reduce((s, r) => s + r.amount, 0)) > money(received)) {
-    return 'The invoice amounts add up to more than the money received'
+    return `The ${word} amounts add up to more than the money ${supplier ? 'paid' : 'received'}`
   }
   return null
 }
@@ -43,8 +44,12 @@ export function fillInvoices(invoices, received) {
   return amounts
 }
 
-/** On account, or against one or more unpaid invoices. invoices: [{ id, number, date, due }], oldest first. */
-export function InvoiceMatch({ match, onChange, invoices, received }) {
+/**
+ * On account, or against one or more unpaid invoices. invoices: [{ id, number, date, due }], oldest first.
+ * supplier: they are a supplier's GST bills and the money is paid, not received.
+ */
+export function InvoiceMatch({ match, onChange, invoices, received, supplier = false }) {
+  const word = supplier ? 'bill' : 'invoice'
   const used = money(toAllocations(match).reduce((s, r) => s + r.amount, 0))
   const left = money(received - used)
 
@@ -58,7 +63,7 @@ export function InvoiceMatch({ match, onChange, invoices, received }) {
   return (
     <div>
       <div className="grid grid-cols-2 gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
-        {[['account', 'On account'], ['invoice', 'Against invoice']].map(([key, label]) => (
+        {[['account', 'On account'], ['invoice', `Against ${word}`]].map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -75,10 +80,10 @@ export function InvoiceMatch({ match, onChange, invoices, received }) {
 
       {match.mode === 'account' ? (
         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-          Lowers the accounting balance. You can match it to an invoice later.
+          Lowers the accounting balance. You can match it to {supplier ? 'a bill' : 'an invoice'} later.
         </p>
       ) : invoices.length === 0 ? (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2">This customer has no unpaid invoices.</p>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2">This {supplier ? 'supplier' : 'customer'} has no unpaid {word}s.</p>
       ) : (
         <>
           <div className="mt-2 border border-neutral-200 dark:border-neutral-700 rounded-xl divide-y divide-neutral-200 dark:divide-neutral-700 max-h-64 overflow-y-auto">
@@ -96,7 +101,7 @@ export function InvoiceMatch({ match, onChange, invoices, received }) {
                   {picked && (
                     <input
                       type="number" inputMode="decimal" step="0.01" min="0.01" max={i.due}
-                      aria-label={`Amount for invoice ${i.number}`}
+                      aria-label={`Amount for ${word} ${i.number}`}
                       value={match.amounts[i.id]}
                       onChange={e => onChange({ ...match, amounts: { ...match.amounts, [i.id]: e.target.value } })}
                       className="w-28 px-3 py-2 text-base text-right border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900"
@@ -135,13 +140,13 @@ export const receiptDetails = (value, method) => (method === 'Cash' ? {} : {
 })
 
 /** Bank account and cheque/UPI details of a receipt. */
-export function ReceiptDetails({ value, onChange, banks, method }) {
+export function ReceiptDetails({ value, onChange, banks, method, supplier = false }) {
   const cash = method === 'Cash'
   return (
     <div className="space-y-4">
       {!cash && banks.length > 0 && (
         <div>
-          <label htmlFor="receipt_bank" className="block text-sm font-medium mb-2">Received in</label>
+          <label htmlFor="receipt_bank" className="block text-sm font-medium mb-2">{supplier ? 'Paid from' : 'Received in'}</label>
           <select id="receipt_bank" value={value.bank} onChange={e => onChange({ ...value, bank: e.target.value })} className={FIELD}>
             <option value="">Not in these accounts</option>
             {banks.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
@@ -164,11 +169,11 @@ export function ReceiptDetails({ value, onChange, banks, method }) {
             <input id="receipt_cheque_date" type="date" value={value.instrumentDate || ''}
               onChange={e => onChange({ ...value, instrumentDate: e.target.value })} className={FIELD} />
           </div>
-          <div>
+          {!supplier && <div>
             <label htmlFor="receipt_party_bank" className="block text-sm font-medium mb-2">Customer&apos;s bank (optional)</label>
             <input id="receipt_party_bank" value={value.partyBank || ''} maxLength={100}
               onChange={e => onChange({ ...value, partyBank: e.target.value })} className={FIELD} />
-          </div>
+          </div>}
         </div>
       )}
     </div>
