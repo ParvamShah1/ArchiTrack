@@ -166,14 +166,17 @@ BEGIN
   FROM jsonb_populate_recordset(NULL::purchase_return_items, p_items) x;
 
   -- Nothing can go back that didn't come on this purchase
-  SELECT min(r.description) INTO v_text
-  FROM purchase_return_items r JOIN purchase_returns pr ON pr.id = r.return_id
-  WHERE pr.purchase_id = p.id
-  GROUP BY r.inventory_id, lower(btrim(r.description))
-  HAVING sum(r.quantity) > COALESCE((
+  SELECT r.description INTO v_text
+  FROM (
+    SELECT x.inventory_id, lower(btrim(x.description)) AS name, min(x.description) AS description, sum(x.quantity) AS quantity
+    FROM purchase_return_items x JOIN purchase_returns pr ON pr.id = x.return_id
+    WHERE pr.purchase_id = p.id
+    GROUP BY 1, 2
+  ) r
+  WHERE r.quantity > COALESCE((
     SELECT sum(b.quantity) FROM purchase_items b
     WHERE b.purchase_id = p.id AND b.inventory_id IS NOT DISTINCT FROM r.inventory_id
-      AND lower(btrim(b.description)) = lower(btrim(r.description))), 0) + 0.0005
+      AND lower(btrim(b.description)) = r.name), 0) + 0.0005
   LIMIT 1;
   IF v_text IS NOT NULL THEN RAISE EXCEPTION 'More of "%" would go back than was bought', v_text; END IF;
   IF (SELECT sum(total_amount) FROM purchase_returns WHERE purchase_id = p.id) > round(p.total_amount, 2) + 0.005 THEN
