@@ -1,12 +1,25 @@
 import { getCreditorsPage } from '@/app/actions/creditors'
 import CreditorsList from './creditors-list'
+import { getCreditor } from '@/app/actions/creditors'
+import { hasModule } from '@/app/actions/modules'
+import { MODULES } from '@/lib/modules'
+import { can } from '@/lib/permission-guard'
+import { todayLocal } from '@/lib/utils'
 
 export default async function CreditorsPage({ searchParams }) {
   const resolvedSearchParams = await searchParams
   const page = parseInt(resolvedSearchParams?.page, 10) || 1
   const q = resolvedSearchParams?.q || ''
 
-  const creditorsPage = await getCreditorsPage({ page, search: q })
+  // ?edit=<creditor>&purchase=<purchase>: sent here from "Make GST bill" to add
+  // the supplier's GST details first, then back to the bill
+  const { edit, purchase } = resolvedSearchParams || {}
+  const [creditorsPage, accountingEnabled, showBalance, editFirst] = await Promise.all([
+    getCreditorsPage({ page, search: q }),
+    hasModule(MODULES.ACCOUNTING),
+    can('accounting.ledger'),
+    edit ? getCreditor(edit) : null,
+  ])
 
   return (
     <div>
@@ -20,6 +33,9 @@ export default async function CreditorsPage({ searchParams }) {
         totalCount={creditorsPage.count}
         pageSize={creditorsPage.pageSize}
         hasSearch={!!q}
+        accounting={accountingEnabled ? { showBalance, todayStr: todayLocal() } : null}
+        editFirst={editFirst}
+        billPurchaseId={editFirst && purchase ? purchase : null}
       />
     </div>
   )

@@ -8,6 +8,7 @@ import { permissionError } from '@/lib/permission-guard'
 import { getTenant } from '@/lib/tenant'
 import { isFeatureEnabled } from '@/lib/features'
 import { loadStockOptions } from '@/lib/stock-options'
+import { lockedPurchaseError } from '@/lib/purchase-bill'
 
 const PAGE_SIZE = 50
 
@@ -19,6 +20,18 @@ const PAGE_SIZE = 50
 async function stockBillsOn() {
   const tenant = await getTenant()
   return isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory')
+}
+
+// A purchase on a GST bill counts in accounting, so it can't change under the bill
+async function billLock(supabase, tenantId, id) {
+  const { data, error } = await supabase
+    .from('purchases')
+    .select('purchase_bill:purchase_bills(entry_number)')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle()
+  if (error) return error.message
+  return data?.purchase_bill ? lockedPurchaseError(data.purchase_bill) : null
 }
 
 const blank = (v) => v === '' || v === null || v === undefined
@@ -107,7 +120,7 @@ export async function getPurchasesPage({ page = 1, pageSize = PAGE_SIZE } = {}) 
 
   const query = supabase
     .from('purchases')
-    .select('*, creditor:creditors(id, name)', { count: 'estimated' })
+    .select('*, creditor:creditors(id, name), purchase_bill:purchase_bills(id, entry_number)', { count: 'estimated' })
     .eq('tenant_id', tenantId)
 
   const { data, count, error } = await query.order('date', { ascending: false }).order('created_at', { ascending: false }).range(from, to)
@@ -124,7 +137,7 @@ export async function getPurchase(id) {
 
   const { data: purchase, error } = await supabase
     .from('purchases')
-    .select('*, creditor:creditors(id, name, phone)')
+    .select('*, creditor:creditors(id, name, phone), purchase_bill:purchase_bills(id, entry_number)')
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .single()
@@ -228,6 +241,8 @@ export async function updatePurchase(id, formData) {
 
   const denied = await permissionError('purchases.edit')
   if (denied) return { error: denied }
+  const locked = await billLock(supabase, tenantId, id)
+  if (locked) return { error: locked }
 
   const creditor_id = formData.get('creditor_id')
   if (!creditor_id) return { error: 'Select a creditor' }
@@ -311,6 +326,8 @@ export async function deletePurchase(id) {
 
   const denied = await permissionError('purchases.delete')
   if (denied) return { error: denied }
+  const locked = await billLock(supabase, tenantId, id)
+  if (locked) return { error: locked }
 
   const { error } = await supabase
     .from('purchases')

@@ -121,10 +121,10 @@ export const PERMISSION_MODULES = [
   {
     key: 'accounting', label: 'Accounting', paidModule: 'accounting',
     permissions: [
-      { key: 'accounting.view', col: 'view', label: 'See tax invoices', roles: ALL },
-      { key: 'accounting.create', col: 'create', label: 'Make tax invoices', roles: NOT_VIEWER },
-      { key: 'accounting.edit', col: 'edit', label: 'Edit tax invoices', roles: MANAGER },
-      { key: 'accounting.cancel', label: 'Cancel tax invoices', roles: OWNER_ONLY },
+      { key: 'accounting.view', col: 'view', label: 'See tax invoices and GST purchase bills', roles: ALL },
+      { key: 'accounting.create', col: 'create', label: 'Make tax invoices and enter GST purchase bills', roles: NOT_VIEWER },
+      { key: 'accounting.edit', col: 'edit', label: 'Edit tax invoices and GST purchase bills', roles: MANAGER },
+      { key: 'accounting.cancel', label: 'Cancel tax invoices and GST purchase bills', roles: OWNER_ONLY },
       { key: 'accounting.ledger', label: 'See receipts and accounting balances', roles: OWNER_ONLY },
       { key: 'accounting.receipts', label: 'Record accounting payments', hint: 'Makes a receipt and matches it to invoices', roles: OWNER_ONLY, needs: 'accounting.ledger' },
       { key: 'accounting.receipts_cancel', label: 'Cancel receipts', roles: OWNER_ONLY, needs: 'accounting.ledger' },

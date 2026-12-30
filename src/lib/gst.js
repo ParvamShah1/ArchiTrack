@@ -85,13 +85,13 @@ export function validateAccountingParty({ firm_name, gstin, pan, address_line1, 
   if (g && p) return 'Enter either a GSTIN or a PAN, not both'
   if (g && !isValidGstin(g)) return 'Invalid GSTIN format (e.g. 27AAAAA0000A1Z5)'
   if (p && !isValidPan(p)) return 'Invalid PAN format (e.g. AAAAA0000A)'
-  if (!state_code) return 'State is required for accounting customers'
+  if (!state_code) return 'State is required for accounting'
   if (g && stateCodeFromGstin(g) !== state_code) {
     return "GSTIN's state code does not match the selected state"
   }
   if (g || p) {
-    if (!firm_name?.trim()) return 'Firm name is required for accounting customers'
-    if (!address_line1?.trim()) return 'Address is required for accounting customers'
+    if (!firm_name?.trim()) return 'Firm name is required for accounting'
+    if (!address_line1?.trim()) return 'Address is required for accounting'
     if (!city?.trim()) return 'Enter the city in the address part of the form. Tax invoices need it.'
     if (!pin) return 'A valid 6-digit pincode is required'
   }

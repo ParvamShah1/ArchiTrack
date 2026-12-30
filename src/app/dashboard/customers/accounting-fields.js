@@ -9,8 +9,10 @@ import { Calculator } from 'lucide-react'
  * have the module. The GSTIN and city come from the main part of the form, so
  * they are typed once. With a GSTIN or PAN the full address is needed; a buyer
  * who is not registered needs only a state.
+ * `supplier`: for a creditor instead. Adds the city (creditors have no address
+ * box), credit days and bank details. `showBalance`: may see the opening balance.
  */
-export default function CustomerAccountingFields({ customer = null, openingBalance = null, todayStr }) {
+export default function CustomerAccountingFields({ customer = null, openingBalance = null, todayStr, supplier = false, showBalance = true }) {
   const rootRef = useRef(null)
   const [isAccounting, setIsAccounting] = useState(!!customer?.is_accounting)
   // What is typed in the form's GSTIN box
@@ -57,10 +59,10 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
         <span>
           <span className="flex items-center gap-2 font-medium text-neutral-900 dark:text-neutral-100">
             <Calculator size={16} className="text-brand" />
-            Use this customer for Accounting (GST)
+            Use this {supplier ? 'supplier' : 'customer'} for Accounting (GST)
           </span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Needed to make tax invoices for this customer.
+            {supplier ? 'Needed to enter GST bills from this supplier.' : 'Needed to make tax invoices for this customer.'}
           </span>
         </span>
       </label>
@@ -106,7 +108,7 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
                 />
               ) : (
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-                  Only the state is needed. For an invoice of ₹50,000 or more, add the address, city and pincode too.
+                  {supplier ? 'Only the state is needed.' : 'Only the state is needed. For an invoice of ₹50,000 or more, add the address, city and pincode too.'}
                 </p>
               )}
             </div>
@@ -144,6 +146,13 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
             />
           </div>
 
+          {supplier && (
+            <div>
+              <label htmlFor="city" className="block text-sm font-medium mb-2">City {mark}</label>
+              <input type="text" id="city" name="city" required={needsAddress} maxLength={80} defaultValue={customer?.city || ''} className={inputClass} />
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="state_code" className="block text-sm font-medium mb-2">State {req}</label>
@@ -171,23 +180,27 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
             </div>
           </div>
 
+          {supplier && <SupplierTerms supplier={customer} inputClass={inputClass} />}
+
           {/* Opening balance for the ACCOUNTING ledger — separate from the
               operational opening balance further down the form */}
-          <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
+          {showBalance && <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
             <label className="block text-sm font-medium mb-2">
               Accounting Opening Balance <span className="text-neutral-400 dark:text-neutral-500">(Optional)</span>
             </label>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
-              Starting balance for this customer&rsquo;s GST ledger, carried over from your previous accounting system.
-              Tracked separately from the operational opening balance.
+              {supplier
+                ? 'What was still to be paid on this supplier’s GST bills when you started here. Kept apart from the normal Creditors balance.'
+                : 'Starting balance for this customer’s GST ledger, carried over from your previous accounting system. Tracked separately from the operational opening balance.'}
             </p>
 
             <input type="hidden" name="accounting_ob_type" value={obType} />
             <div className="grid grid-cols-3 gap-2 mb-3">
               {[
                 { value: '', label: 'None' },
-                { value: 'debit', label: 'Owes us (Debit)' },
-                { value: 'credit', label: 'Advance (Credit)' },
+                ...(supplier
+                  ? [{ value: 'credit', label: 'We owe (Credit)' }, { value: 'debit', label: 'Advance paid (Debit)' }]
+                  : [{ value: 'debit', label: 'Owes us (Debit)' }, { value: 'credit', label: 'Advance (Credit)' }]),
               ].map(opt => (
                 <button
                   key={opt.value}
@@ -227,7 +240,35 @@ export default function CustomerAccountingFields({ customer = null, openingBalan
                 </div>
               </div>
             )}
-          </div>
+          </div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SupplierTerms({ supplier, inputClass }) {
+  const bank = supplier?.bank_details || {}
+  const [showBank, setShowBank] = useState(!!supplier?.bank_details)
+  const box = (name, label, props = {}) => (
+    <div>
+      <label htmlFor={name} className="block text-sm font-medium mb-2">{label}</label>
+      <input type="text" id={name} name={name} className={inputClass} autoComplete="off" {...props} />
+    </div>
+  )
+  return (
+    <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 space-y-4">
+      {box('credit_days', 'Credit days (optional)', { type: 'number', min: 0, max: 365, step: 1, placeholder: 'e.g. 30', defaultValue: supplier?.credit_days ?? '' })}
+      <label className="flex items-center gap-3 cursor-pointer text-sm font-medium">
+        <input type="checkbox" name="has_bank" value="true" checked={showBank} onChange={e => setShowBank(e.target.checked)} className="w-5 h-5 shrink-0 accent-brand" />
+        Add their bank details
+      </label>
+      {showBank && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {box('bank_name', 'Bank name', { required: true, maxLength: 100, defaultValue: bank.bank_name || '' })}
+          {box('bank_account_number', 'Account number', { required: true, inputMode: 'numeric', maxLength: 20, defaultValue: bank.account_number || '' })}
+          {box('bank_ifsc', 'IFSC', { required: true, maxLength: 11, defaultValue: bank.ifsc || '', className: `${inputClass} font-mono uppercase` })}
+          {box('bank_account_holder', 'Account holder (optional)', { maxLength: 150, defaultValue: bank.account_holder || '' })}
         </div>
       )}
     </div>

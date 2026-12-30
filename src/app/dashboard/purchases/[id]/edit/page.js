@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getPurchase } from '@/app/actions/purchases'
 import { getCreditors, getCreditorProducts } from '@/app/actions/creditors'
 import { getTenant } from '@/lib/tenant'
@@ -19,6 +19,7 @@ export default async function EditPurchasePage({ params }) {
   const stockEnabled = isFeatureEnabled(tenant, 'purchase_orders') && isFeatureEnabled(tenant, 'inventory')
 
   if (!purchase) notFound()
+  if (purchase.purchase_bill) redirect(`/dashboard/purchases/${id}`)
 
   // Pre-fetch products for the currently selected creditor so the dropdown is populated immediately
   const initialProducts = purchase.creditor_id

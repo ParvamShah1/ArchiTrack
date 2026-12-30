@@ -10,14 +10,15 @@ import Modal from '@/components/modal'
 import { useCan } from '@/components/permissions-context'
 import SearchInput from '@/app/components/search-input'
 import Pagination from '@/app/components/pagination'
+import AccountingFields from '../customers/accounting-fields'
 
-export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch }) {
+export default function CreditorsList({ creditors, currentPage, totalCount, pageSize, hasSearch, accounting = null, editFirst = null, billPurchaseId = null }) {
   const can = useCan()
   const canEdit = can('creditors.edit')
   const canDelete = can('creditors.delete')
   const router = useRouter()
-  const [showModal, setShowModal] = useState(false)
-  const [editing, setEditing] = useState(null)
+  const [showModal, setShowModal] = useState(!!editFirst && canEdit)
+  const [editing, setEditing] = useState(canEdit ? editFirst : null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const handleEnterNav = useEnterNavigation()
 
@@ -49,6 +50,10 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
     } else {
       setIsSubmitting(false)
       closeModal()
+      if (billPurchaseId && editing?.id === editFirst?.id && formData.get('is_accounting') === 'true') {
+        router.push(`/dashboard/accounting/purchase/create?purchase=${encodeURIComponent(billPurchaseId)}`)
+        return
+      }
       router.refresh()
     }
   }
@@ -205,7 +210,7 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
       )}
 
       {showModal && (
-        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto">
+        <Modal onClose={closeModal} panelClassName="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-lg w-full max-h-[90dvh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-brand">
                 {editing ? 'Edit Creditor' : 'Add Creditor'}
@@ -256,6 +261,19 @@ export default function CreditorsList({ creditors, currentPage, totalCount, page
                   maxLength={15}
                 />
               </div>
+              {accounting && (
+                <AccountingFields
+                  supplier
+                  customer={editing}
+                  showBalance={accounting.showBalance}
+                  todayStr={accounting.todayStr}
+                  openingBalance={editing?.accounting_ob_type ? {
+                    balance_type: editing.accounting_ob_type,
+                    amount: editing.accounting_ob_amount,
+                    as_on_date: editing.accounting_ob_date,
+                  } : null}
+                />
+              )}
               <div className="flex gap-3 pt-2">
                 <button
                   type="submit"

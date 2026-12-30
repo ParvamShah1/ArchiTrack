@@ -15,7 +15,7 @@ export default async function AccountingPage() {
   const perms = await getPermissions()
   const sections = [
     { href: '/dashboard/accounting/sales', label: 'Sales', icon: FileText, desc: 'GST tax invoices' },
-    { href: '/dashboard/accounting/purchase', label: 'Purchase', icon: ShoppingBag, desc: 'Supplier invoices & ITC' },
+    { href: '/dashboard/accounting/purchase', label: 'Purchase', icon: ShoppingBag, desc: 'GST bills from suppliers' },
     { href: '/dashboard/accounting/receipts', label: 'Receipts', icon: ArrowDownCircle, desc: 'Money received from customers', permission: 'accounting.ledger' },
     { href: '/dashboard/accounting/balances', label: 'Balances', icon: Scale, desc: 'What each customer owes on invoices', permission: 'accounting.ledger' },
     { href: '/dashboard/accounting/payments', label: 'Payments', icon: ArrowUpCircle, desc: 'Money paid to suppliers' },

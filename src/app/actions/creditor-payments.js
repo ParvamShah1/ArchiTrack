@@ -149,6 +149,7 @@ export async function getCreditorBalance(creditorId) {
     .select('total_amount')
     .eq('tenant_id', tenantId)
     .eq('creditor_id', creditorId)
+    .is('purchase_bill_id', null) // on a GST bill = counted in accounting
 
   if (purErr) return { error: purErr.message }
 
@@ -191,6 +192,7 @@ export async function getCreditorWithPaymentDetails(creditorId, filters = {}) {
     .select('*')
     .eq('tenant_id', tenantId)
     .eq('creditor_id', creditorId)
+    .is('purchase_bill_id', null)
     .order('date', { ascending: false })
 
   const filterType = filters.filter || 'all'
