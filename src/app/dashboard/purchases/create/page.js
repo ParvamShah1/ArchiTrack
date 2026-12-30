@@ -31,7 +31,7 @@ export default async function CreatePurchasePage({ searchParams }) {
         </h1>
         <p className="text-neutral-600 dark:text-neutral-400 mt-1">
           {fromPO
-            ? `From ${fromPO.po.creditor_name}. Change the quantities to what actually arrived, remove what didn't come, and add rates now or later. Saving adds the stock.`
+            ? `From ${fromPO.po.creditor_name}. Enter the quantity that arrived for each item and leave the rest at 0. Add rates now or later. Saving adds the stock.`
             : stockEnabled
               ? 'Log items bought from a creditor. Items added from stock go into your inventory when you save.'
               : 'Log items bought from a creditor'}

@@ -15,7 +15,8 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
   const handleEnterNav = useEnterNavigation()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Receiving goods from a PO: supplier fixed, pending lines pre-filled
+  // Receiving goods from a PO: supplier fixed, pending lines listed at 0 so only
+  // what is counted in goes to stock
   const [selectedCreditorId, setSelectedCreditorId] = useState(prefill?.po?.creditor_id || '')
   const [products, setProducts] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(false)
@@ -23,9 +24,8 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
   const [date, setDate] = useState(todayLocal)
   const [purchaseNumber, setPurchaseNumber] = useState('')
   const [items, setItems] = useState(() => (prefill?.lines || []).map((l, i) => {
-    const q = Number(l.quantity) || 0
     const r = l.rate === '' || l.rate == null ? '' : Number(l.rate)
-    return { id: `po-${i}`, creditor_product_id: null, inventory_id: l.inventory_id, po_item_id: l.po_item_id, description: l.description, quantity: q, rate: r, amount: q * (Number(r) || 0) }
+    return { id: `po-${i}`, creditor_product_id: null, inventory_id: l.inventory_id, po_item_id: l.po_item_id, description: l.description, pending: Number(l.quantity) || 0, quantity: 0, rate: r, amount: 0 }
   }))
   const [cgstPercentage, setCgstPercentage] = useState(0)
   const [sgstPercentage, setSgstPercentage] = useState(0)
@@ -304,6 +304,7 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
                         min="0"
                         step={item.inventory_id ? 1 : 0.001}
                         value={item.quantity}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                         className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand bg-white dark:bg-neutral-900"
                         required
@@ -373,6 +374,7 @@ export default function CreatePurchaseForm({ creditors, stockEnabled = false, pr
                           min="0"
                           step={item.inventory_id ? 1 : 0.001}
                           value={item.quantity}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => updateItem(item.id, 'quantity', item.inventory_id && e.target.value !== '' ? String(Math.trunc(Number(e.target.value))) : e.target.value)}
                           className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand"
                           required
